@@ -1,0 +1,133 @@
+{
+  "slots": {
+    "refreshFlip": "/sfx/ui/refresh_flip.wav",
+    "levelUp": "/sfx/ui/level_up.wav",
+    "freeze": "/sfx/ui/freeze.wav",
+    "cardHover": "/sfx/ui/card_hover.wav",
+    "heroPower": "/sfx/ui/hero_power.wav",
+    "heroPowerFlip": "/sfx/ui/hero_power_flip.wav",
+    "buyCardAdd": "/sfx/ui/buy_card_add.wav",
+    "endTurn": "/sfx/ui/end_turn.wav",
+    "endTurnDown": "/sfx/ui/end_turn_down.wav",
+    "buttonClick": "/sfx/ui/button_click.wav",
+    "buttonHover": "/sfx/ui/button_hover.wav",
+    "error": "/sfx/ui/error.wav",
+    "crowdCheer": "/sfx/combat/crowd_cheer.wav",
+    "attackLight": "/sfx/combat/attack_light.wav",
+    "attackMedium": "/sfx/combat/attack_medium.wav",
+    "refresh": "/sfx/ui/refresh.wav",
+    "rope": "/sfx/ui/rope.wav",
+    "playSpell": "/sfx/ui/play_spell.wav",
+    "triple": "/sfx/combat/triple.wav",
+    "bgmRecruit": "/sfx/bgm/bg_recruit_1.wav",
+    "bgmCombat": "/sfx/bgm/bg_combat_1.wav",
+    "buy": "/sfx/ui/buy.wav",
+    "sell": "/sfx/ui/sell.wav",
+    "upgrade": "/sfx/ui/upgrade.wav",
+    "playMinion": "/sfx/ui/play_minion.wav",
+    "phaseRecruit": "/sfx/ui/phase_recruit.wav",
+    "phaseCombat": "/sfx/ui/phase_combat.wav",
+    "victory": "/sfx/combat/victory.wav",
+    "victoryFirst": "/sfx/combat/victory_first.wav",
+    "defeat": "/sfx/combat/defeat.wav",
+    "unfreeze": "/sfx/ui/unfreeze.wav",
+    "magnetic": "/sfx/ui/magnetic.wav",
+    "discover": "/sfx/ui/discover.wav",
+    "deathrattle": "/sfx/combat/deathrattle.wav",
+    "buff": "/sfx/combat/buff.wav",
+    "magneticLink": "/sfx/ui/magnetic_link.wav",
+    "shieldBreak": "/sfx/combat/shield_break.wav",
+    "venom": "/sfx/combat/venom.wav",
+    "reborn": "/sfx/combat/reborn.wav",
+    "death": "/sfx/combat/death.wav",
+    "attackHeavy": "/sfx/combat/attack_heavy.wav",
+    "heroHit": "/sfx/combat/hero_hit.wav"
+  },
+  "voices": {
+    "bobRecruit": [
+      "/sfx/voice/bobRecruit_1.wav",
+      "/sfx/voice/bobRecruit_2.wav",
+      "/sfx/voice/bobRecruit_3.wav"
+    ],
+    "bobBuy": [
+      "/sfx/voice/bobBuy_1.wav",
+      "/sfx/voice/bobBuy_2.wav",
+      "/sfx/voice/bobBuy_3.wav",
+      "/sfx/voice/bobBuy_4.wav"
+    ],
+    "bobSell": [
+      "/sfx/voice/bobSell_1.wav",
+      "/sfx/voice/bobSell_2.wav"
+    ],
+    "bobUpgrade": [
+      "/sfx/voice/bobUpgrade_1.wav",
+      "/sfx/voice/bobUpgrade_2.wav",
+      "/sfx/voice/bobUpgrade_3.wav"
+    ],
+    "bobTriple": [
+      "/sfx/voice/bobTriple_1.wav",
+      "/sfx/voice/bobTriple_2.wav",
+      "/sfx/voice/bobTriple_3.wav"
+    ],
+    "bobFreeze": [
+      "/sfx/voice/bobFreeze_1.wav",
+      "/sfx/voice/bobFreeze_2.wav"
+    ],
+    "bobWin": [
+      "/sfx/voice/bobWin_1.wav",
+      "/sfx/voice/bobWin_2.wav",
+      "/sfx/voice/bobWin_3.wav"
+    ],
+    "bobLoss": [
+      "/sfx/voice/bobLoss_1.wav",
+      "/sfx/voice/bobLoss_2.wav",
+      "/sfx/voice/bobLoss_3.wav"
+    ],
+    "bobFirstPlace": [
+      "/sfx/voice/bobFirstPlace_1.wav",
+      "/sfx/voice/bobFirstPlace_2.wav",
+      "/sfx/voice/bobFirstPlace_3.wav"
+    ],
+    "bobFlavor": [
+      "/sfx/voice/bobFlavor_1.wav",
+      "/sfx/voice/bobFlavor_2.wav",
+      "/sfx/voice/bobFlavor_3.wav",
+      "/sfx/voice/bobFlavor_4.wav"
+    ]
+  },
+  "pools": {
+    "boardTap": [
+      "/sfx/ui/board_tap_1.wav",
+      "/sfx/ui/board_tap_2.wav",
+      "/sfx/ui/board_tap_3.wav",
+      "/sfx/ui/board_tap_4.wav",
+      "/sfx/ui/board_tap_5.wav"
+    ],
+    "minionDrop": [
+      "/sfx/ui/minion_drop_1.wav",
+      "/sfx/ui/minion_drop_2.wav",
+      "/sfx/ui/minion_drop_3.wav",
+      "/sfx/ui/minion_drop_4.wav"
+    ],
+    "drawDeal": [
+      "/sfx/ui/draw_deal_1.wav",
+      "/sfx/ui/draw_deal_2.wav",
+      "/sfx/ui/draw_deal_3.wav"
+    ],
+    "cardPickup": [
+      "/sfx/ui/card_pickup_1.wav",
+      "/sfx/ui/card_pickup_2.wav",
+      "/sfx/ui/card_pickup_3.wav"
+    ],
+    "woodTap": [
+      "/sfx/ui/wood_tap_1.wav",
+      "/sfx/ui/wood_tap_2.wav",
+      "/sfx/ui/wood_tap_3.wav"
+    ],
+    "brazierTap": [
+      "/sfx/ui/brazier_tap_1.wav",
+      "/sfx/ui/brazier_tap_2.wav",
+      "/sfx/ui/brazier_tap_3.wav"
+    ]
+  }
+}

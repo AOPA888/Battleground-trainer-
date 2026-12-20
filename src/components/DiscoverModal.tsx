@@ -1,0 +1,301 @@
+import React, { useMemo, useState } from 'react';
+import { TRIBE_LABELS_ZH } from '../engine/constants';
+import { createMinionInstance } from '../engine/enchantments';
+import type { ActiveCatalog, PendingChoice, PlayerState } from '../engine/types';
+import { CardArt } from './CardArt';
+import { HearthstoneCard } from './HearthstoneCard';
+
+interface DiscoverModalProps {
+  choice: PendingChoice;
+  catalog: ActiveCatalog;
+  player?: PlayerState;
+  maxCapMode?: boolean;
+  minionPool?: Record<string, number>;
+  activeTribes?: string[];
+  onSelect: (optionId: string) => void;
+}
+
+export const DiscoverModal: React.FC<DiscoverModalProps> = ({
+  choice,
+  catalog,
+  player,
+  maxCapMode = false,
+  minionPool,
+  activeTribes,
+  onSelect,
+}) => {
+  const [hidden, setHidden] = useState(false);
+  const [fullPoolMode, setFullPoolMode] = useState(false);
+  const [search, setSearch] = useState('');
+  const [tribeFilter, setTribeFilter] = useState('ALL_FILTER');
+
+  const canFullPool =
+    maxCapMode && !!choice.allEligibleOptions && choice.allEligibleOptions.length > choice.options.length;
+
+  const filteredEligible = useMemo(() => {
+    if (!choice.allEligibleOptions) return [];
+    const q = search.trim().toLowerCase();
+    return choice.allEligibleOptions.filter((opt) => {
+      if (q && !opt.label.toLowerCase().includes(q) && !opt.description.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (tribeFilter !== 'ALL_FILTER' && opt.kind === 'MINION' && opt.cardId) {
+        const def = catalog.minionById[opt.cardId];
+        if (tribeFilter === 'NEUTRAL') return (def?.races.length ?? 0) === 0;
+        return !!def && (def.races.includes(tribeFilter) || def.races.includes('ALL'));
+      }
+      return true;
+    });
+  }, [choice.allEligibleOptions, search, tribeFilter, catalog.minionById]);
+
+  if (hidden) {
+    return (
+      <div style={{ position: 'fixed', bottom: 166, right: 20, zIndex: 160 }}>
+        <button className="btn-primary" style={{ padding: '8px 20px', borderRadius: 999 }} onClick={() => setHidden(false)}>
+          显示：{choice.title}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="modal-backdrop">
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, maxWidth: '94vw' }}>
+        <h3
+          style={{
+            color: '#fde047',
+            fontSize: 22,
+            fontWeight: 900,
+            letterSpacing: 1.5,
+            textShadow: '0 3px 12px #000',
+          }}
+        >
+          {choice.title}
+        </h3>
+
+        {canFullPool && (
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <button
+              className={fullPoolMode ? '' : 'btn-primary'}
+              style={{ padding: '6px 18px', borderRadius: 999 }}
+              onClick={() => setFullPoolMode((v) => !v)}
+            >
+              {fullPoolMode
+                ? '返回 3 选 1'
+                : `✨ 切换为全池自选（共 ${choice.allEligibleOptions!.length} 张可选）`}
+            </button>
+          </div>
+        )}
+
+        {fullPoolMode && canFullPool ? (
+          <div className="discover-fullpool-box">
+            <div className="custom-shop-filters">
+              {choice.kind === 'DISCOVER_MINION' && (
+                <select value={tribeFilter} onChange={(e) => setTribeFilter(e.target.value)}>
+                  <option value="ALL_FILTER">全部合法种族</option>
+                  {(activeTribes ?? catalog.activeTribes).map((tr) => (
+                    <option key={tr} value={tr}>{TRIBE_LABELS_ZH[tr] ?? tr}</option>
+                  ))}
+                  <option value="NEUTRAL">中立</option>
+                </select>
+              )}
+              <input
+                placeholder="搜索卡名 / 效果..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                style={{ flex: 1, minWidth: 160 }}
+              />
+            </div>
+            <div className="custom-shop-grid" style={{ maxHeight: '54vh' }}>
+              {filteredEligible.map((opt) => {
+                const cid = opt.cardId ?? '';
+                const isMinion = opt.kind === 'MINION';
+                const drawnCount = choice.options.some((o) => o.cardId === cid) ? 1 : 0;
+                const rem = isMinion && minionPool ? (minionPool[cid] ?? 0) + drawnCount : null;
+                const def = isMinion ? catalog.minionById[cid] : undefined;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`custom-pick-card ${isMinion ? '' : 'spell'}`}
+                    onClick={() => onSelect(opt.id)}
+                    title={opt.description}
+                  >
+                    <div className="custom-pick-art">
+                      <CardArt cardId={cid} name={opt.label} tribe={isMinion ? (def?.races[0] ?? 'NEUTRAL') : 'NAGA'} />
+                      <span className="custom-pick-tier">★{opt.techLevel ?? 1}</span>
+                      {rem !== null && <span className={`custom-pick-rem ${rem <= 2 ? 'low' : ''}`}>余 {rem}</span>}
+                    </div>
+                    <div className="custom-pick-name">{opt.label}</div>
+                    <div className="custom-pick-meta">
+                      {isMinion ? (
+                        <>
+                          <span style={{ color: '#fde047' }}>{opt.attack}</span>/<span style={{ color: '#fca5a5' }}>{opt.health}</span>
+                        </>
+                      ) : (
+                        <span style={{ color: '#fde047' }}>费用 {opt.cost ?? 0}</span>
+                      )}
+                    </div>
+                    {opt.sublabel && <div className="custom-pick-sublabel">🌑 {opt.sublabel}</div>}
+                    <div className="custom-pick-text">{opt.description}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 26, flexWrap: 'wrap' }}>
+            {choice.options.map((opt) => {
+              const dgLabel = typeof opt.customPayload?.darkGiftLabel === 'string' ? opt.customPayload.darkGiftLabel : undefined;
+              const dgDesc = typeof opt.customPayload?.darkGiftDesc === 'string' ? opt.customPayload.darkGiftDesc : undefined;
+              const extraNotes: Array<{ text: string; desc?: string; tone: 'darkgift' | 'bonus' | 'warn' }> = [];
+              if (dgLabel) {
+                extraNotes.push({ text: `🌑 ${dgLabel}`, desc: dgDesc, tone: 'darkgift' });
+              } else if (opt.sublabel) {
+                extraNotes.push({ text: opt.sublabel, tone: 'bonus' });
+              }
+              if (choice.effectKey === 'TW_DISCOVER_DR_REBORN') {
+                extraNotes.push({ text: '✨ 附加效果：复生', tone: 'bonus' });
+              } else if (choice.effectKey === 'TW_EVOLVE_T6') {
+                extraNotes.push({ text: '⚡ 变身并设为 40/40', tone: 'bonus' });
+              } else if (choice.effectKey === 'BG34_330_DISCOVER') {
+                extraNotes.push({ text: '🔒 锁定 1 回合后可用', tone: 'warn' });
+              } else if (choice.effectKey === 'BG34_888_DISCOVER') {
+                extraNotes.push({ text: '☠ 打出当回合结束时死亡', tone: 'warn' });
+              } else if (choice.effectKey === 'BG26_525_DISCOVER') {
+                extraNotes.push({ text: `🩸 英雄受到 ${opt.techLevel ?? '?'} 点伤害`, tone: 'warn' });
+              } else if (choice.effectKey === 'extra_hero_discover_locked') {
+                extraNotes.push({ text: `🔒 锁定 ${choice.effectData?.lockedTurns ?? 2} 回合后解锁`, tone: 'warn' });
+              } else if (choice.effectKey === 'extra_hero_thorim_pick') {
+                extraNotes.push({ text: '🔒 花费 60 铸币后解锁', tone: 'warn' });
+              } else if (choice.effectKey === 'extra_hero_telestras') {
+                extraNotes.push({ text: '🔒 第 7 回合解锁', tone: 'warn' });
+              }
+
+              if ((opt.kind === 'MINION' || opt.kind === 'SPELL') && opt.cardId) {
+                return (
+                  <div key={opt.id} className="hs-discover-option-wrap">
+                    <HearthstoneCard
+                      kind={opt.kind}
+                      cardId={opt.cardId}
+                      catalog={catalog}
+                      minion={opt.kind === 'MINION' ? createMinionInstance(`disc_prev_${opt.cardId}`, catalog, opt.cardId, false) : undefined}
+                      player={player}
+                      cost={opt.kind === 'SPELL' ? opt.cost : undefined}
+                      size="discover"
+                      onClick={() => onSelect(opt.id)}
+                    />
+                    {extraNotes.length > 0 && (
+                      <div className="hs-discover-extra-stack">
+                        {extraNotes.map((n, i) => (
+                          <div key={i} className={`hs-discover-extra-pill tone-${n.tone}`}>
+                            <div className="hs-discover-extra-title">{n.text}</div>
+                            {n.desc && <div className="hs-discover-extra-desc">{n.desc}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              if (opt.kind === 'HAND_CARD' && opt.cardId) {
+                const cardKind = catalog.minionById[opt.cardId] || catalog.timewarpedMinionById[opt.cardId] ? 'MINION' : 'SPELL';
+                return (
+                  <div key={opt.id} className="hs-discover-option-wrap">
+                    <HearthstoneCard
+                      kind={cardKind}
+                      cardId={opt.cardId}
+                      catalog={catalog}
+                      minion={cardKind === 'MINION' ? createMinionInstance(`disc_prev_${opt.cardId}`, catalog, opt.cardId, false) : undefined}
+                      player={player}
+                      nameOverride={opt.label}
+                      size="discover"
+                      onClick={() => onSelect(opt.id)}
+                    />
+                    {extraNotes.length > 0 && (
+                      <div className="hs-discover-extra-stack">
+                        {extraNotes.map((n, i) => (
+                          <div key={i} className={`hs-discover-extra-pill tone-${n.tone}`}>
+                            <div className="hs-discover-extra-title">{n.text}</div>
+                            {n.desc && <div className="hs-discover-extra-desc">{n.desc}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              if (opt.kind === 'HERO_POWER') {
+                const twDef = opt.cardId ? catalog.timewarpedById[opt.cardId] : undefined;
+                const directHero = opt.heroId ? catalog.heroById[opt.heroId] : undefined;
+                const hpArtId =
+                  directHero?.heroPowerId ||
+                  twDef?.secondHeroPowerId ||
+                  (opt.id.includes('_HP_') || opt.id.includes('_HERO_') ? opt.id : undefined) ||
+                  opt.cardId ||
+                  opt.id;
+                const matchedHero =
+                  directHero ?? catalog.heroes.find((h) => h.heroPowerId === hpArtId || h.id === hpArtId);
+                const hpCost = opt.cost ?? matchedHero?.heroPowerCost;
+                const descText =
+                  twDef && matchedHero?.heroPowerText ? matchedHero.heroPowerText : opt.description;
+                const isPassive =
+                  descText.includes('被动') || (hpCost === 0 && matchedHero?.heroPowerText?.includes('被动'));
+                return (
+                  <div
+                    key={opt.id}
+                    className="hs-card hs-card-discover hs-card-spell hs-card-hp-choice"
+                    onClick={() => onSelect(opt.id)}
+                  >
+                    <div className="hs-discover-hp-coin">
+                      <div className="hs-discover-hp-art">
+                        <CardArt cardId={hpArtId} name={opt.label} tribe="NEUTRAL" />
+                      </div>
+                      <div className="hs-discover-hp-ring" />
+                      {hpCost !== undefined && (
+                        <div className="hs-discover-hp-cost">{isPassive ? '被' : hpCost}</div>
+                      )}
+                    </div>
+                    <div className="hs-card-ribbon spell-ribbon" style={{ marginTop: 2 }}>
+                      <span>{opt.label}</span>
+                    </div>
+                    <div className="hs-card-textbox">{descText}</div>
+                    {hpCost !== undefined && (
+                      <div className="hs-card-tribe-plate spell-plate">
+                        {isPassive ? '被动英雄技能' : `消耗 ${hpCost} 铸币`}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              const fallbackArtId = opt.cardId || choice.sourceCardId || '';
+              return (
+                <div
+                  key={opt.id}
+                  className="hs-card hs-card-discover hs-card-hp-choice"
+                  onClick={() => onSelect(opt.id)}
+                >
+                  {fallbackArtId ? (
+                    <div className="hs-discover-choice-medallion">
+                      <CardArt cardId={fallbackArtId} name={opt.label} tribe="NEUTRAL" />
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 32 }}>✦</div>
+                  )}
+                  <div className="hs-card-ribbon" style={{ marginTop: 2 }}>
+                    <span>{opt.label}</span>
+                  </div>
+                  <div className="hs-card-textbox">{opt.description}</div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <button style={{ padding: '7px 26px', borderRadius: 999 }} onClick={() => setHidden(true)}>
+          隐藏
+        </button>
+      </div>
+    </div>
+  );
+};

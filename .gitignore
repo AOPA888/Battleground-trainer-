@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.venv-audio/
+scripts/audio-scan-index.json
+*.tmp.json
+mobile_recruit.png
+手机预览.bat
+Microsoft/

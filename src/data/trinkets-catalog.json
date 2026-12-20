@@ -1,0 +1,1960 @@
+{
+  "source": "Local Hearthstone Client dbf.unity3d (Official Live Solo Battlegrounds Trinket Pool)",
+  "counts": {
+    "lesser": 98,
+    "greater": 101,
+    "total": 199
+  },
+  "lesser": [
+    {
+      "id": "BG32_MagicItem_817",
+      "dbfId": 120154,
+      "name": "伦德尔标签",
+      "text": "偷取酒馆中\n等级最高的牌。在每个回合结束时，重复此效果。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_300",
+      "dbfId": 133340,
+      "name": "冰寒之花",
+      "text": "在你刷新后，升级酒馆所需的铸币减少（1）枚。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_271",
+      "dbfId": 121120,
+      "name": "华丽的时钟",
+      "text": "获得2枚铸币。在下个回合购买你的大型饰品，而非第9回合。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_804",
+      "dbfId": 110957,
+      "name": "古老的许愿叉骨",
+      "text": "你的英雄技能会触发两次。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_411",
+      "dbfId": 134325,
+      "name": "复苏之光",
+      "text": "发现一项第二英雄技能。获得3枚铸币。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_400",
+      "dbfId": 111427,
+      "name": "异变神龛",
+      "text": "随机将你的\n所有随从变形成为等级4的随从。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_390",
+      "dbfId": 134199,
+      "name": "投球手肖像",
+      "text": "获取一张火焰投球手或冰雪投球手。在每个回合开始时，重复此效果。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_424",
+      "dbfId": 134640,
+      "name": "捣蛋鬼标签",
+      "text": "每有一个友方金色随从，获得1枚铸币。在你的回合开始时，重复此效果。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_858",
+      "dbfId": 120139,
+      "name": "探险者的望远镜",
+      "text": "随机获取三张等级4的随从牌。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_430",
+      "dbfId": 112079,
+      "name": "摇滚音乐盒",
+      "text": "随机获取一张\n战吼随从牌。在每个回合开始时，再获取一张。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_423",
+      "dbfId": 111999,
+      "name": "旅店老板的酒杯",
+      "text": "每当酒馆刷新时，会额外提供一个更高等级的随从。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_300",
+      "dbfId": 120827,
+      "name": "普崔塞德标签",
+      "text": "制造一个自定义的亡灵。每2个回合，在回合开始时，重复此效果。（还剩2回合！）",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_816",
+      "dbfId": 130834,
+      "name": "未知宝珠",
+      "text": "随机获取一项小型\n饰品。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_700",
+      "dbfId": 117794,
+      "name": "死亡护命匣",
+      "text": "发现一个亡语随从。每场战斗中你的第一个亡语额外触发一次。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_851",
+      "dbfId": 130889,
+      "name": "水车",
+      "text": "在你使用一张元素牌后，随机获取一张酒馆法术牌。（每回合两次。）在你使用一张元素牌后，随机获取一张酒馆法术牌。（还剩2次！）",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_814",
+      "dbfId": 130832,
+      "name": "满当当的钱包",
+      "text": "当你升至等级6时，获得14枚铸币。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_435",
+      "dbfId": 112082,
+      "name": "点金补给",
+      "text": "每3个回合，在回合结束时，获取一张点金术。（还剩3回合！）每3个回合，在回合结束时，获取一张点金术。（就是这回合！）",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_871",
+      "dbfId": 130877,
+      "name": "熊妈妈标签",
+      "text": "每当你召唤一只野兽，使其获得+7/+7。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "BEAST"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_211",
+      "dbfId": 133399,
+      "name": "爱心吊坠",
+      "text": "在你对一个友方随从施放法术后，本饰品对另一个友方随从施放该法术。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_411",
+      "dbfId": 111514,
+      "name": "猪猪储蓄罐",
+      "text": "战斗开始时：\n使你的野猪人获得“亡语：获取2张鲜血宝石。”",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "QUILBOAR"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_810",
+      "dbfId": 133062,
+      "name": "磁感旋刃",
+      "text": "在你的回合结束时，获取一张6/6的磁力卫星。（在本回合中你每施放一个酒馆法术都会提升！）",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "MECHANICAL"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_428",
+      "dbfId": 112075,
+      "name": "磨损的藏宝图",
+      "text": "两回合后，获得10枚铸币。（每局对战限一次）两回合后，获得10枚铸币。（还剩2回合！）",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_902",
+      "dbfId": 111401,
+      "name": "神圣重槌",
+      "text": "战斗开始时：使你最左边和最右边的随从获得圣盾。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_276",
+      "dbfId": 121121,
+      "name": "神秘墓碑",
+      "text": "在每个回合结束时，你的亡灵在本局对战中拥有+2攻击力（无论它们在哪）。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_818",
+      "dbfId": 130836,
+      "name": "神秘宝珠",
+      "text": "获得10枚铸币。\n你的下一件饰品为小型饰品。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_888",
+      "dbfId": 112895,
+      "name": "纪念品货架",
+      "text": "当你购买大型饰品时，本饰品变形成为它的复制。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_823",
+      "dbfId": 130841,
+      "name": "老旧的烛台",
+      "text": "发现一张来自小型时空扭曲的消耗为2的随从牌。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_547",
+      "dbfId": 112399,
+      "name": "舒适的棺椁",
+      "text": "每当你施放一个酒馆法术，你的亡灵在本局对战中拥有+1攻击力（无论它们在哪）。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_425",
+      "dbfId": 112001,
+      "name": "艾泽拉斯星球仪",
+      "text": "每两个回合，在回合开始时获得2枚铸币并发现一个等级6的随从。（还剩2回合！）",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_924",
+      "dbfId": 110993,
+      "name": "藏宝海湾美酒",
+      "text": "每当你花费铸币，使两个友方海盗获得+3/+3。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_850",
+      "dbfId": 130888,
+      "name": "袋中旋风",
+      "text": "施放乘借东风。在每个回合开始时，再施放一次。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_150",
+      "dbfId": 131276,
+      "name": "被诅咒的水晶",
+      "text": "在酒馆刷新后，在本回合中使酒馆中的随从获得+2/+2。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_544",
+      "dbfId": 112392,
+      "name": "诺米标签",
+      "text": "在你使用一张元素牌后，使酒馆中的元素在本局对战中获得+3/+2。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_841",
+      "dbfId": 111092,
+      "name": "辐光护手",
+      "text": "酒馆中的随从拥有+3/+3。酒馆中始终会有7张牌。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_988",
+      "dbfId": 112013,
+      "name": "野猪之神标签",
+      "text": "获取3张鲜血宝石。你的鲜血宝石使随从额外获得+2/+1。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "QUILBOAR"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_220",
+      "dbfId": 133696,
+      "name": "闪光水晶",
+      "text": "在你的回合开始时，每有一个不同的友方随从类型，获得1枚铸币。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_973",
+      "dbfId": 111962,
+      "name": "随从诱饵",
+      "text": "每当酒馆刷新时，总会额外提供2个\n92。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_410",
+      "dbfId": 111512,
+      "name": "鬃尖笔墨套装",
+      "text": "复仇（3）：在本局对战中，你的鲜血宝石使随从额外获得+1生命值。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": [
+        "QUILBOAR"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_821",
+      "dbfId": 110966,
+      "name": "鱼的肖像",
+      "text": "获取一张恩佐斯的鱼。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_998",
+      "dbfId": 113101,
+      "name": "鲍勃摇头玩偶",
+      "text": "获得3枚铸币。酒馆中不会再提供等级1和等级2的牌。",
+      "cost": 0,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_301",
+      "dbfId": 133341,
+      "name": "上锁宝箱肖像",
+      "text": "获取一张上锁宝箱。如果你已有宝箱，改为使其提前2回合打开。在每个回合开始时，重复此效果。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_416",
+      "dbfId": 111556,
+      "name": "古神信物",
+      "text": "塑造法术：选择一个随从，将其变形成为你另选的高一级的随从。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": [
+        "NAGA",
+        "ABERRATION"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_847",
+      "dbfId": 111448,
+      "name": "地精钱包",
+      "text": "在每个回合\n结束时，你的铸币上限提高1枚。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_301",
+      "dbfId": 130879,
+      "name": "废铁回收机标签",
+      "text": "随机获取一张磁力机械牌。在每个回合开始时，再获取\n一张。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": [
+        "MECHANICAL"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_609",
+      "dbfId": 134642,
+      "name": "戏法手套",
+      "text": "在你购买一个随从后，获得1枚铸币。（然后切换为酒馆法术！）在你购买一个酒馆法术后，获得1枚铸币。（然后切换为随从！）",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_891",
+      "dbfId": 112991,
+      "name": "旅途兑换券",
+      "text": "2回合后，选择一个大型饰品并购买以替换本饰品。（还剩2回合！）2回合后，选择一个大型饰品并购买以替换本饰品。（就在下回合！）",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_900",
+      "dbfId": 110985,
+      "name": "滑翔龙翼",
+      "text": "每当你使用一张牌时，使一条友方的龙获得+4/+4。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": [
+        "DRAGON"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_434",
+      "dbfId": 130904,
+      "name": "珠宝盒",
+      "text": "获取一张能使野猪人获得嘲讽，圣盾或复生的鲜血宝石。在每个回合开始时，重复此效果。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": [
+        "QUILBOAR"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_931",
+      "dbfId": 131003,
+      "name": "转录打字机",
+      "text": "获取你购买的下2个随从的各一张额外复制。（还剩2个！）获取你购买的下2个随从的各一张额外复制。（已完成！）",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_917",
+      "dbfId": 111557,
+      "name": "锈蚀的三叉戟",
+      "text": "战斗开始时：使你的纳迦获得“亡语：随机获取一张塑造法术的法术牌。”",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_811",
+      "dbfId": 133063,
+      "name": "防护龟壳",
+      "text": "每回合中，你使用的第一个随从获得\n圣盾。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_800",
+      "dbfId": 133060,
+      "name": "魔化血刀",
+      "text": "每当你施放一个酒馆法术，在本局对战中使酒馆中的随从获得+1/+1。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_815",
+      "dbfId": 130833,
+      "name": "魔术师的高帽",
+      "text": "获取等级1，2和3的随从牌各两张。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_914",
+      "dbfId": 110991,
+      "name": "鱼人语实用手册",
+      "text": "在你使用一张随从牌后，使你手牌中最左边的随从牌获得+5/+5。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": [
+        "MURLOC"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_420",
+      "dbfId": 111609,
+      "name": "麦迪文之书",
+      "text": "发现一张\n酒馆法术牌。在每个回合开始时，再发现一张。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_951",
+      "dbfId": 120809,
+      "name": "黄金吊坠",
+      "text": "随机使一个等级4或以下的友方随从变为金色。在每个回合开始时，重复此效果。",
+      "cost": 1,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_801",
+      "dbfId": 130028,
+      "name": "副厨师长标签",
+      "text": "每个回合你可以额外使用一次英雄技能。在你使用英雄技能后，获得（1）枚铸币。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_801",
+      "dbfId": 133061,
+      "name": "吞魔之爪",
+      "text": "每当友方恶魔\n吞食随从，还会获得其额外关键词和+5/+5。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": [
+        "DEMON"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_840",
+      "dbfId": 130886,
+      "name": "多彩之泪",
+      "text": "随机获取一张\n多彩幼龙。在每个回合开始时，重复此效果。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": [
+        "DRAGON"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_426",
+      "dbfId": 112002,
+      "name": "多彩罗盘",
+      "text": "随机获取一张92牌。在每个回合开始时，再获取一张。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_820",
+      "dbfId": 133064,
+      "name": "好斗的斥候肖像",
+      "text": "获取一张好斗的斥候。在你施放一个酒馆法术后，使你手牌和战队中的好斗的斥候获得+3/+3。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_203",
+      "dbfId": 133390,
+      "name": "巨龙头骨",
+      "text": "每当你触发一个战吼，使你最左边和最右边的随从获得+5/+5。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": [
+        "DRAGON"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_416",
+      "dbfId": 121037,
+      "name": "战鼓",
+      "text": "每回合中，有一个战吼会额外触发两次。（还剩1个！）",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_707",
+      "dbfId": 117860,
+      "name": "提克特斯标签",
+      "text": "发现一个等级3的暗月奖品。每三个回合，在回合开始时，重复此效果。（还剩3回合！）",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_403",
+      "dbfId": 134316,
+      "name": "暮光神锤",
+      "text": "你的随从拥有+1攻击力。（在本局对战中你每弃掉一张牌都会提升！）",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_422",
+      "dbfId": 111664,
+      "name": "游学者卷轴",
+      "text": "每当你对一个随从施放法术时，使其获得+4/+4。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_404",
+      "dbfId": 134317,
+      "name": "腐蚀的节杖",
+      "text": "在你施放一个酒馆法术后，使你的神明获得+4/+4。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_931",
+      "dbfId": 120617,
+      "name": "艾萨拉的雕像",
+      "text": "随机获取3张塑造法术的法术牌。在每个回合开始时，再获取3张。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_893",
+      "dbfId": 121140,
+      "name": "蓝鳃脚蹼",
+      "text": "每当你施放一个酒馆法术，使你手牌和战队中最左边的随从获得+3/+3。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_957",
+      "dbfId": 121036,
+      "name": "诈骗犯肖像",
+      "text": "获取一张\n金币诈骗犯。每回合你购买的第一个海盗免费。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_705",
+      "dbfId": 117854,
+      "name": "调酒机器人的油壶",
+      "text": "升级酒馆所需的铸币减少（3）枚。在每个回合开始时，重复此效果。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_981",
+      "dbfId": 112850,
+      "name": "达拉然之眼",
+      "text": "每当一个没有类型的友方随从死亡时，随机获取一张酒馆法术牌。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_803",
+      "dbfId": 120152,
+      "name": "金刚鹦鹉肖像",
+      "text": "获取一张巨大的金刚鹦鹉。你的巨大的金刚鹦鹉还会触发你的最左边的战吼。",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_822",
+      "dbfId": 121033,
+      "name": "集市标签",
+      "text": "每回合中，有一张酒馆法术牌可用生命值购买，而非铸币。（还剩1张！）",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_350",
+      "dbfId": 111387,
+      "name": "黄金残片",
+      "text": "当你拥有15枚铸币时，随机获取一张等级5的金色随从牌。（每局对战限一次）",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_302",
+      "dbfId": 133342,
+      "name": "黄金重槌",
+      "text": "在你的回合结束时，使你的随从获得+1/+1。（在本局对战中你每使用过一张金色随从牌都会提升！）",
+      "cost": 2,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_206",
+      "dbfId": 133393,
+      "name": "不祥之石",
+      "text": "发现一张具有黑暗之赐的你多数随从的类型的等级4的随从牌。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_306",
+      "dbfId": 131135,
+      "name": "典狱长标签",
+      "text": "塑造法术：消灭一个友方亡灵以随机获取一张亡灵牌。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": [
+        "NAGA",
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_831",
+      "dbfId": 120800,
+      "name": "商贩元素肖像",
+      "text": "获取一张商贩元素。在每个回合开始时，再获取一张。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_434",
+      "dbfId": 112855,
+      "name": "大教堂模型",
+      "text": "每个回合你的第一个法术会额外施放一次。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_437",
+      "dbfId": 112080,
+      "name": "天灾之杖",
+      "text": "复仇（5）：\n随机使一个友方亡灵获得复生。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": [
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_994",
+      "dbfId": 113104,
+      "name": "尤格糕点",
+      "text": "转动尤格-萨隆\n的命运之轮。在每个回合开始时，再次转动。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_360",
+      "dbfId": 120137,
+      "name": "怨毒熏香",
+      "text": "战斗开始时：使你最左边和最右边的亡灵获得复生。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": [
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_821",
+      "dbfId": 120698,
+      "name": "朝圣小鬼标签",
+      "text": "每回合中，有一张恶魔牌可用生命值购买，而非铸币。（还剩1张！）",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": [
+        "DEMON"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_400",
+      "dbfId": 134315,
+      "name": "腐蚀的铸币肖像",
+      "text": "获取两张腐蚀的铸币。",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_817",
+      "dbfId": 130835,
+      "name": "镜匣",
+      "text": "获取一张复映透镜。每2个回合，在回合开始时，重复此效果。（还剩2回合！）",
+      "cost": 3,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_868",
+      "dbfId": 110975,
+      "name": "回溯者肖像",
+      "text": "获取一张灵魂回溯者和一张愤怒编织者。你的灵魂回溯者还会获得攻击力。",
+      "cost": 4,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_412",
+      "dbfId": 134358,
+      "name": "基利的双星之蚀",
+      "text": "选择一个消耗（4）枚铸币或以下的小型饰品并购买。将本饰品和你的英雄技能变形成为该饰品的复制。",
+      "cost": 4,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_208",
+      "dbfId": 133395,
+      "name": "漂浮蜡烛套装",
+      "text": "塑造法术：触发一个友方随从的亡语。",
+      "cost": 4,
+      "tier": "LESSER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_200",
+      "dbfId": 133387,
+      "name": "牧人号角",
+      "text": "每当一个友方进击随从攻击时，获得一次免费刷新。",
+      "cost": 4,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_872",
+      "dbfId": 130908,
+      "name": "蛇首之杖",
+      "text": "塑造法术：使一只野兽获得+2/+2和\n复生。",
+      "cost": 4,
+      "tier": "LESSER",
+      "races": [
+        "BEAST",
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_305",
+      "dbfId": 131137,
+      "name": "螺号肖像",
+      "text": "获取一张克隆螺号。每2个回合，在回合开始时，重复此效果。（还剩2回合！）",
+      "cost": 4,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_892",
+      "dbfId": 121138,
+      "name": "鲜活气泡",
+      "text": "塑造法术：使一个鱼人随机获得一个额外关键词。",
+      "cost": 4,
+      "tier": "LESSER",
+      "races": [
+        "MURLOC",
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_962",
+      "dbfId": 111417,
+      "name": "参训证书",
+      "text": "战斗开始时：使你攻击力最低的两个随从的属性值翻倍。",
+      "cost": 5,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_361",
+      "dbfId": 111399,
+      "name": "口袋工厂",
+      "text": "发现一张等级4的具有类型的随从牌。在每个回合开始时，再获取一张它的复制。",
+      "cost": 5,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_706",
+      "dbfId": 117857,
+      "name": "映像吊坠",
+      "text": "获取一个随机友方随从的一张原始版复制。在每个回合开始时，重复此效果。",
+      "cost": 5,
+      "tier": "LESSER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_890",
+      "dbfId": 130890,
+      "name": "沉没的船锚",
+      "text": "随机获取2张悬赏令。在每个回合开始时，重复此\n效果。",
+      "cost": 5,
+      "tier": "LESSER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_703",
+      "dbfId": 117801,
+      "name": "神秘魔方",
+      "text": "免费从2个新的小型饰品中选择一个以替换本饰品。在每个回合开始时，重复此效果。",
+      "cost": 5,
+      "tier": "LESSER",
+      "races": []
+    }
+  ],
+  "greater": [
+    {
+      "id": "BG35_MagicItem_154",
+      "dbfId": 131282,
+      "name": "乌祖尔标签",
+      "text": "在你使用一张恶魔牌后，使另一个友方恶魔吞食酒馆中的一个随从并获得其属性值。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "DEMON"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_213",
+      "dbfId": 133401,
+      "name": "光羽标签",
+      "text": "战斗开始时：使你的进击随从获得圣盾。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_753",
+      "dbfId": 131306,
+      "name": "奔波尔霸标签",
+      "text": "在每个回合结束时，使你最左边的两个随从获得+1/+2。（在本局对战中你每触发一个战吼都会提升！）",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_820",
+      "dbfId": 130838,
+      "name": "安全徽章",
+      "text": "施放寒冰屏障。获得5枚铸币。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_998",
+      "dbfId": 121114,
+      "name": "巨怪肖像",
+      "text": "获取一张奥术巨怪。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_362t",
+      "dbfId": 121684,
+      "name": "旅店老板的炉火",
+      "text": "发现两张等级6的随从牌。将其属性值变为30/30。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_816t",
+      "dbfId": 131328,
+      "name": "未知宝珠",
+      "text": "随机获取一项大型饰品和4枚铸币。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_952",
+      "dbfId": 111500,
+      "name": "瓶装冰灵",
+      "text": "战斗开始时：\n使3个友方元素获得“亡语：召唤一个缤纷冰灵”。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_840",
+      "dbfId": 133068,
+      "name": "秘密图纸",
+      "text": "在你购买一个机械后，随机获取一张消耗为（2）或以上的酒馆法术牌。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "MECHANICAL"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_713",
+      "dbfId": 130894,
+      "name": "结实的撬棍",
+      "text": "每当你获取一张海盗牌，使你最左边的随从获得+20/+20。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_823t",
+      "dbfId": 130868,
+      "name": "老旧的烛台",
+      "text": "发现一张来自大型时空扭曲的消耗为2的随从牌。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_989t",
+      "dbfId": 117157,
+      "name": "艺匠之瓮",
+      "text": "你的亡灵拥有+20攻击力。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_850t",
+      "dbfId": 131329,
+      "name": "袋中旋风",
+      "text": "施放乘借东风，触发四次。在每个回合开始时，再施放\n两次。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_988t",
+      "dbfId": 115225,
+      "name": "野猪之神标签",
+      "text": "获取5张鲜血宝石。你的鲜血宝石使随从额外获得+3/+3。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "QUILBOAR"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_901",
+      "dbfId": 120159,
+      "name": "镀金罗盘",
+      "text": "使你购买的下一个92变为金色。获得5次免费的刷新。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_284",
+      "dbfId": 121132,
+      "name": "阿格姆标签",
+      "text": "在你的回合结束时，本饰品对每个类型的各一个友方随从使用7张鲜血宝石。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "QUILBOAR"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_831",
+      "dbfId": 133067,
+      "name": "魔钢战刃",
+      "text": "在你对酒馆中的随从施放法术后，随机使一个友方随从吞食该随从并获得其属性值。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_914t",
+      "dbfId": 115237,
+      "name": "鱼人语实用手册",
+      "text": "在你使用一张随从牌后，使你手牌中最左边的随从牌获得+10/+10。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": [
+        "MURLOC"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_996",
+      "dbfId": 112988,
+      "name": "鲍勃的小费罐",
+      "text": "获得4枚铸币。你的铸币上限提高4枚。",
+      "cost": 0,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_301",
+      "dbfId": 120942,
+      "name": "低音提琴鱼人肖像",
+      "text": "获取一张低音提琴鱼人。在战斗中，在你召唤一个鱼人后，使其获得圣盾。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": [
+        "MURLOC"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_361t",
+      "dbfId": 120925,
+      "name": "口袋工厂",
+      "text": "发现一张等级6的具有类型的随从牌。在每个回合开始时，再获取一张它的复制。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_205",
+      "dbfId": 121558,
+      "name": "噬渊施法者肖像",
+      "text": "获取一张噬渊施法者。在战斗之外，每当你消灭一个随从，获得1枚铸币。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_926",
+      "dbfId": 121111,
+      "name": "摩戈尔肖像",
+      "text": "获取一张潮汐先知摩戈尔。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_876",
+      "dbfId": 111207,
+      "name": "操纵者肖像",
+      "text": "获取一张\n无面操纵者。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_743",
+      "dbfId": 131141,
+      "name": "电极吸附器",
+      "text": "磁力机械牌消耗的铸币为（2）枚。每当酒馆刷新时，总会额外提供一个磁力机械。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": [
+        "MECHANICAL"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_712",
+      "dbfId": 130891,
+      "name": "私掠者肖像",
+      "text": "获取一张骄傲的私掠者和随机2张悬赏令。在每个回合开始时，再获取2张悬赏令。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_801",
+      "dbfId": 110928,
+      "name": "罪碑标签",
+      "text": "每回合中，在你前2次发现卡牌时，额外获取一张复制。（还剩2次！）",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_924t",
+      "dbfId": 115245,
+      "name": "藏宝海湾美酒",
+      "text": "每当你花费铸币，使两个友方海盗获得+8/+8。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_544t",
+      "dbfId": 115235,
+      "name": "诺米标签",
+      "text": "在你使用一张元素牌后，使酒馆中的元素在本局对战中获得+5/+5。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_710",
+      "dbfId": 130892,
+      "name": "迷你船模",
+      "text": "在你施放一个酒馆法术后，使你的海盗获得+4/+4。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_403",
+      "dbfId": 111488,
+      "name": "铁炉堡锻砧",
+      "text": "战斗开始时：使你没有类型的随从的属性值变为三倍。",
+      "cost": 1,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_733",
+      "dbfId": 131133,
+      "name": "典狱长标签",
+      "text": "塑造法术：消灭一个友方亡灵以随机获取2张亡灵牌。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": [
+        "NAGA",
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_426t",
+      "dbfId": 115250,
+      "name": "多彩罗盘",
+      "text": "随机获取2张92牌。在每个回合开始时，再获取2张。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_920",
+      "dbfId": 120606,
+      "name": "奇术师肖像",
+      "text": "获取2张杂耍奇术师。你的杂耍奇术师的塑造法术永久有效。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_930",
+      "dbfId": 131002,
+      "name": "战队口哨",
+      "text": "获得一次免费的刷新，其中会包含你的战队随从的原始版复制。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG31_MagicItem_903",
+      "dbfId": 120155,
+      "name": "智慧之球补给",
+      "text": "获取一张冒牌的智慧之球。在每个回合开始时，重复此\n效果。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_214",
+      "dbfId": 133402,
+      "name": "暴乱之刃",
+      "text": "在你的回合结束时，触发所有友方\n进击效果。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_422t",
+      "dbfId": 117416,
+      "name": "游学者卷轴",
+      "text": "每当你对一个随从施放法术时，使其获得+10/+10。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_204",
+      "dbfId": 133391,
+      "name": "疫病行尸肖像",
+      "text": "获取一张疫病行尸。在战斗之外，在你消灭一个疫病行尸后，获取一张它的原始版复制。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_810t",
+      "dbfId": 133694,
+      "name": "磁感旋刃",
+      "text": "在你的回合结束时，获取一张20/20的磁力卫星。（在本回合中你每施放一个酒馆法术都会提升！）",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": [
+        "MECHANICAL"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_919",
+      "dbfId": 117797,
+      "name": "纳沙塔尔明信片",
+      "text": "在你使用2张纳迦牌后，随机获取一张塑造法术的法术牌。（还剩2张）",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_812",
+      "dbfId": 130830,
+      "name": "腐蚀秘典",
+      "text": "获取一张三连奖品。每当你即将获取三连奖励时，改为获取三连奖品。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_830",
+      "dbfId": 133066,
+      "name": "血怒盾牌",
+      "text": "每当你施放一个酒馆法术，在你的下一次刷新中添加一个恶魔饲料。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": [
+        "DEMON"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_372",
+      "dbfId": 133712,
+      "name": "记忆之球",
+      "text": "在你的回合结束时，获取你施放的上一个酒馆法术的3张复制。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_711",
+      "dbfId": 130893,
+      "name": "防护戒指",
+      "text": "战斗开始时：随机使4个友方海盗获得圣盾。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_420t",
+      "dbfId": 115230,
+      "name": "麦迪文之书",
+      "text": "发现2张\n酒馆法术牌。在每个回合开始时，再发现2张。",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_302t",
+      "dbfId": 133343,
+      "name": "黄金重槌",
+      "text": "在你的回合结束时，使你的随从获得+4/+4。（在本局对战中你每使用过一张金色随从牌都会提升！）",
+      "cost": 2,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_417",
+      "dbfId": 134758,
+      "name": "代位神主",
+      "text": "塑造法术：选择一个随从。在本回合中，在该随从在战斗之外获得属性值后，你的神明也会获得等量属性值。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_361",
+      "dbfId": 133720,
+      "name": "侍从标签",
+      "text": "战斗开始时：使你最左边和最右边的纳迦的属性值翻倍。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_306",
+      "dbfId": 120926,
+      "name": "先锋标签",
+      "text": "战斗开始时：触发所有友方亡语。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_888",
+      "dbfId": 120705,
+      "name": "回收标签",
+      "text": "在你使用一张元素牌后，获得一次免费的刷新。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_993",
+      "dbfId": 113103,
+      "name": "帕格的鱼竿",
+      "text": "随机获取一张等级7的随从牌。在每个回合开始时，再获取一张。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_742",
+      "dbfId": 131140,
+      "name": "手风琴机器人肖像",
+      "text": "在每个回合结束时，对你最左边和最右边的机械各磁力吸附一个手风琴机器人。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": [
+        "MECHANICAL"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_403t",
+      "dbfId": 134320,
+      "name": "暮光神锤",
+      "text": "你的随从拥有+2/+1。（在本局对战中你每弃掉一张牌都会提升！）",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_942",
+      "dbfId": 117855,
+      "name": "机械加拉克苏斯标签",
+      "text": "随机获取2张磁力机械-恶魔牌。在每个回合开始时，再获取2张。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": [
+        "DEMON",
+        "MECHANICAL"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_701",
+      "dbfId": 130896,
+      "name": "獠牙脚链",
+      "text": "战斗开始时：在本场战斗中，你的野兽拥有+1/+1。在你召唤一只野兽后，永久提升此效果。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": [
+        "BEAST"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_310",
+      "dbfId": 112102,
+      "name": "瑞文戴尔肖像",
+      "text": "获取一张提图斯·瑞文戴尔。战斗开始时：使你的提图斯·瑞文戴尔的生命值翻倍。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_404t",
+      "dbfId": 134323,
+      "name": "腐蚀的节杖",
+      "text": "在你施放一个酒馆法术后，使你的神明获得+10/+10。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_217",
+      "dbfId": 133405,
+      "name": "葬礼花环",
+      "text": "在一个友方随从复生后，获取一张它的原始版复制。（每场战斗限3次。）在一个友方随从复生后，获取一张它的原始版复制。（还剩3次！）",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_309",
+      "dbfId": 133381,
+      "name": "蜡油长枪",
+      "text": "发现一张具有黑暗之赐的等级7的随从牌。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_418",
+      "dbfId": 111607,
+      "name": "铜须肖像",
+      "text": "获取一张布莱恩·铜须和一张随机战吼随从牌。你的布莱恩·铜须视为鱼人和龙。",
+      "cost": 3,
+      "tier": "GREATER",
+      "races": [
+        "DRAGON",
+        "MURLOC"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_200",
+      "dbfId": 120932,
+      "name": "全能辅食",
+      "text": "每当一只友方野兽攻击时，使其获得+4攻击力并永久提升此效果。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": [
+        "BEAST"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_602",
+      "dbfId": 134322,
+      "name": "古神面具",
+      "text": "在本局对战中，使你的神明变为金色。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": [
+        "ABERRATION"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_412t2",
+      "dbfId": 134463,
+      "name": "基利的双星之蚀",
+      "text": "选择一个消耗（4）枚铸币或以下的大型饰品并购买。将本饰品和你的英雄技能变形成为该饰品的复制。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_752",
+      "dbfId": 131305,
+      "name": "小瞎眼标签",
+      "text": "在你的回合结束时，触发你最左边和最右边的随从的\n战吼。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_215",
+      "dbfId": 133403,
+      "name": "巨龙之眼",
+      "text": "你的龙的战吼额外触发一次。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": [
+        "DRAGON"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_406",
+      "dbfId": 134319,
+      "name": "沙斯亚尔神坛",
+      "text": "在你弃掉一张法术牌后，随机获取一张畸变怪。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_212",
+      "dbfId": 133400,
+      "name": "狼头链锤",
+      "text": "在你的回合结束时，触发你最左边的两个亡语。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_172",
+      "dbfId": 120866,
+      "name": "砰砰的怪物肖像",
+      "text": "获取一张\n砰砰博士的怪物。在每个回合开始时，再获取一张。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_363",
+      "dbfId": 120870,
+      "name": "精灵龙鳞",
+      "text": "每当一条友方的龙攻击时，使其获得圣盾。（每场战斗限3次。）每当一条友方的龙攻击时，使其获得圣盾。（还剩3次！）",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": [
+        "DRAGON"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_547t",
+      "dbfId": 115226,
+      "name": "舒适的棺椁",
+      "text": "每当你施放一个酒馆法术，你的亡灵在本局对战中拥有+2攻击力（无论它们在哪）。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": [
+        "UNDEAD"
+      ]
+    },
+    {
+      "id": "BG32_MagicItem_364",
+      "dbfId": 120875,
+      "name": "诗心龙肖像",
+      "text": "获取一张时空扭曲诗心龙。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": [
+        "DRAGON"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_931t",
+      "dbfId": 131325,
+      "name": "转录打字机",
+      "text": "获取你购买的下4个随从的各一张额外复制。（还剩4个！）获取你购买的下4个随从的各一张额外复制。（已完成！）",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_416",
+      "dbfId": 134757,
+      "name": "邪恶试验",
+      "text": "在你的神明被唤醒后，使其获得复生。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_610",
+      "dbfId": 134748,
+      "name": "邪恶请柬",
+      "text": "发现一张具有黑暗之赐的你多数随从的类型的金色随从，该随从不会获取三连奖励。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_611",
+      "dbfId": 134641,
+      "name": "餐具肖像",
+      "text": "获取一张展馆餐具。在每个回合开始时，再获取一张。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_807",
+      "dbfId": 120145,
+      "name": "馆长标签",
+      "text": "获取一张金色混合体和一张10/10并具有烈毒的融合怪。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_362",
+      "dbfId": 133721,
+      "name": "骑手肖像",
+      "text": "获取一张显眼的骑手。你的显眼的骑手的亡语使随从永久获得属性值。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_367",
+      "dbfId": 120873,
+      "name": "鬼魅标签",
+      "text": "你的回合结束效果额外触发一次。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_922",
+      "dbfId": 120619,
+      "name": "魅音排箫",
+      "text": "在每个回合结束时，使你最左边的随从获得+3/+3。在你施放一个法术后，提升此效果。",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_923",
+      "dbfId": 130865,
+      "name": "魔力丝带",
+      "text": "每当你施放一个法术，使你的随从永久获得+1/+1。（战斗中改为+2/+4！）",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_750",
+      "dbfId": 131303,
+      "name": "魔鳍标签",
+      "text": "在你购买一个酒馆法术后，获取一张1/1的鱼人并教会它该法术。（每回合2次。）在你购买一个酒馆法术后，获取一张1/1的鱼人并教会它该法术。（还剩2次！）",
+      "cost": 4,
+      "tier": "GREATER",
+      "races": [
+        "MURLOC"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_755",
+      "dbfId": 131308,
+      "name": "切米尔拼贴画",
+      "text": "塑造法术：刷新酒馆，使其中变为战吼随从牌。这些牌的消耗为（1）。",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": [
+        "NAGA"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_414",
+      "dbfId": 134444,
+      "name": "加重护手",
+      "text": "在你的回合结束时，使你的随从获得+7/+7。（在每个回合开始时翻倍！）",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_373",
+      "dbfId": 133715,
+      "name": "多层护盾",
+      "text": "你的酒馆法术使随从额外获得+1/+2。（每有一个不同的友方随从类型都会提升！）",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_540",
+      "dbfId": 112381,
+      "name": "猛猿标签",
+      "text": "在战斗中，在你召唤一只野兽后，使其攻击力翻倍。",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": [
+        "BEAST"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_431",
+      "dbfId": 112400,
+      "name": "艾泽里特肖像",
+      "text": "获取一张活化艾泽里特。你的活化艾泽里特还会使友方元素获得属性值。",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG36_MagicItem_371",
+      "dbfId": 133722,
+      "name": "蜂巢之戒",
+      "text": "你的酒馆法术使随从额外获得+1/+1。在你对随从施放法术后，在本回合中提升此效果。",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_270t",
+      "dbfId": 121041,
+      "name": "邪恶魔典",
+      "text": "复仇（4）：你的酒馆法术在本局对战中使随从额外获得+1/+2。",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": [
+        "DEMON"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_995",
+      "dbfId": 112411,
+      "name": "青铜龙时钟",
+      "text": "战斗开始时：使你的每个随从获得等同于其攻击力的一半的生命值。",
+      "cost": 5,
+      "tier": "GREATER",
+      "races": [
+        "DRAGON"
+      ]
+    },
+    {
+      "id": "BG30_MagicItem_555",
+      "dbfId": 117905,
+      "name": "惊喜肖像",
+      "text": "获取一张惊喜元素。（在你意想不到的时候会出现更多……）",
+      "cost": 6,
+      "tier": "GREATER",
+      "races": [
+        "ELEMENTAL"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_754",
+      "dbfId": 131307,
+      "name": "戏剧鱼人标签",
+      "text": "战斗开始时：使你的鱼人获得你手牌中攻击力最高的随从牌的攻击力。",
+      "cost": 6,
+      "tier": "GREATER",
+      "races": [
+        "MURLOC"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_862",
+      "dbfId": 130874,
+      "name": "爆燃余烬",
+      "text": "在你刷新后，使酒馆中生命值最高的随从属性值翻倍。",
+      "cost": 6,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_924",
+      "dbfId": 130907,
+      "name": "碎地者肖像",
+      "text": "获取一张碎地者。你的碎地者还会使其左边的随从获得属性值。",
+      "cost": 6,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG32_MagicItem_925",
+      "dbfId": 121109,
+      "name": "黑客鱼人肖像",
+      "text": "获取一张黑客鱼人。在每个回合结束时，触发你的黑客鱼人的战吼。",
+      "cost": 6,
+      "tier": "GREATER",
+      "races": [
+        "MURLOC"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_741",
+      "dbfId": 131139,
+      "name": "B-Box拳手肖像",
+      "text": "获取一张极性B-Box拳手。",
+      "cost": 7,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_439",
+      "dbfId": 112990,
+      "name": "新潮眼罩",
+      "text": "你只需2个复制即可将海盗变为金色。",
+      "cost": 7,
+      "tier": "GREATER",
+      "races": [
+        "PIRATE"
+      ]
+    },
+    {
+      "id": "BG35_MagicItem_732",
+      "dbfId": 131132,
+      "name": "灵魂酵罐",
+      "text": "战斗开始时：消灭你最左边的3个随从。在你的最后一个随从死亡后，再次召唤消灭的随从。",
+      "cost": 7,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG36_MagicItem_370",
+      "dbfId": 133713,
+      "name": "玛卓克萨斯匕首",
+      "text": "发现一个友方随从的原始版复制，该复制具有黑暗之赐。每2个回合，在回合开始时，重复此效果。（还剩2回合！）",
+      "cost": 7,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG35_MagicItem_156",
+      "dbfId": 131284,
+      "name": "魔焰肖像",
+      "text": "获取一张魔焰执行者。每当你的魔焰执行者触发其效果时，还会使其相邻的随从获得等量的属性值。",
+      "cost": 7,
+      "tier": "GREATER",
+      "races": []
+    },
+    {
+      "id": "BG30_MagicItem_442",
+      "dbfId": 113096,
+      "name": "鲜血魔像标签",
+      "text": "每当一个友方野猪人死亡，召唤一个属性值等同于其鲜血宝石加成的魔像。",
+      "cost": 7,
+      "tier": "GREATER",
+      "races": [
+        "QUILBOAR"
+      ]
+    }
+  ]
+}
