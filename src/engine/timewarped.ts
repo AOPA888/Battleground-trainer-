@@ -16,13 +16,64 @@ import type {
 import { buildDiscoverMinionOptions, buildRecruitContext, isValidTarget, makeUid } from './recruit';
 import { applyTrinketOnPurchase, enqueueTrinketChoice } from './trinkets';
 
-export const DARK_GIFT_OPTIONS: Array<{ id: string; label: string; description: string }> = [
-  { id: 'dg_stats', label: '黑暗之赐：+4/+5', description: '获得永久 +4/+5。' },
-  { id: 'dg_ds_wf', label: '黑暗之赐：圣盾与风怒', description: '永久获得圣盾与风怒。' },
-  { id: 'dg_reborn_full', label: '黑暗之赐：满血复生', description: '永久获得复生，且复生时具有所有生命值。' },
-  { id: 'dg_taunt_reborn', label: '黑暗之赐：+2/+2、嘲讽与复生', description: '获得+2/+2、嘲讽与复生。' },
-  { id: 'dg_resilient_venom', label: '黑暗之赐：坚韧与烈毒', description: '永久获得坚韧与烈毒。' },
-  { id: 'dg_eot_44', label: '黑暗之赐：回合结束+4/+4', description: '获得“回响咆哮”（回合结束时成长）。' },
+export interface DarkGiftDef {
+  id: string;
+  label: string;
+  description: string;
+  minTurn: number;
+  maxTurn?: number;
+  rare?: boolean;
+  /** Optional restriction tags aligned with official Battlegrounds Dark Gift rules */
+  requireTribe?: string;
+  requireAnyTribe?: boolean;
+  requireNoTribe?: boolean;
+  banTribes?: string[];
+  requireKeyword?: 'DIVINE_SHIELD';
+  banKeyword?: 'TAUNT' | 'VENOMOUS';
+  requireMechanic?: 'DEATHRATTLE' | 'BATTLECRY';
+}
+
+/**
+ * Official Hearthstone Battlegrounds Dark Gifts catalog (aligned with official Blizzard CN dev blog).
+ */
+export const DARK_GIFT_OPTIONS: DarkGiftDef[] = [
+  { id: 'dg_fortitude', label: '坚韧刚毅', description: '+4/+4。', minTurn: 3, maxTurn: 3 },
+  { id: 'dg_harpys_talons', label: '鹰身人之爪', description: '圣盾，风怒。', minTurn: 3 },
+  { id: 'dg_jaws_of_death', label: '死亡之口', description: '战斗开始时：触发本随从的亡语。', minTurn: 3, requireMechanic: 'DEATHRATTLE' },
+  { id: 'dg_affinity', label: '同类亲和', description: '每2个回合，在回合结束时，随机获取一张本随从类型的随从牌。', minTurn: 3, maxTurn: 4, requireAnyTribe: true },
+  { id: 'dg_sharpened_sword', label: '锋锐之剑', description: '每当你使用一张牌，获得+2攻击力。', minTurn: 3, maxTurn: 5 },
+  { id: 'dg_toughened_shield', label: '坚实之盾', description: '每当你使用一张牌，获得+2生命值。', minTurn: 3, maxTurn: 5 },
+  { id: 'dg_steady_growth', label: '稳健成长', description: '在你的回合结束时，获得+2/+2（随出现回合最高+4/+4）。', minTurn: 3, maxTurn: 6 },
+  { id: 'dg_time_turning', label: '时光倒转', description: '本随从的回合结束效果还会在回合开始时触发。', minTurn: 3, maxTurn: 9 },
+  { id: 'dg_furtiveness', label: '隐秘鬼祟', description: '潜行。', minTurn: 4 },
+  { id: 'dg_consanguinity', label: '鲜血连结', description: '进击：获取2张鲜血宝石。', minTurn: 4, maxTurn: 5, requireTribe: 'QUILBOAR' },
+  { id: 'dg_fresh_perspective', label: '刷新眼界', description: '亡语：获得2次免费的刷新。', minTurn: 4, maxTurn: 5 },
+  { id: 'dg_replication', label: '不断复制', description: '每2个回合，在回合结束时，获取一张本随从的原始版复制。', minTurn: 4, maxTurn: 6 },
+  { id: 'dg_battle_scars', label: '战争之痕', description: '在本局对战中，你每触发过一次战吼，便拥有+2/+2（7回合起+3/+3）。', minTurn: 4 },
+  { id: 'dg_deaths_embrace', label: '死亡之拥', description: '在本局对战中，你每触发过一次亡语，便拥有+1/+1（7回合起+2/+2）。', minTurn: 4 },
+  { id: 'dg_spell_siphon', label: '法术虹吸', description: '在本局对战中，你每施放过一个酒馆法术，便拥有+2/+2（7回合起+3/+3）。', minTurn: 4 },
+  { id: 'dg_gilding', label: '镀金随从', description: '本随从为金色，但不会获得三连奖励。', minTurn: 4, maxTurn: 8, rare: true },
+  { id: 'dg_double_vision', label: '双重幻象', description: '获取一张本随从的额外复制。', minTurn: 5 },
+  { id: 'dg_toreths_blessing', label: '托雷斯的祝福', description: '本随从的圣盾多承受2次伤害才会破灭。', minTurn: 5, requireKeyword: 'DIVINE_SHIELD' },
+  { id: 'dg_amalgamation', label: '融合怪', description: '拥有全部随从类型。', minTurn: 5, requireNoTribe: true },
+  { id: 'dg_polarization', label: '磁性极化', description: '在你的回合结束时，为本随从磁力吸附一个随机机械。', minTurn: 5, maxTurn: 8, requireTribe: 'MECHANICAL' },
+  { id: 'dg_mystic_essence', label: '秘法精华', description: '亡语：随机获取一张酒馆法术牌。', minTurn: 5, maxTurn: 8 },
+  { id: 'dg_tarecgosa', label: '泰蕾苟萨的祝福', description: '可永久保留战斗阶段获得的属性值和额外关键词。', minTurn: 6, requireTribe: 'DRAGON' },
+  { id: 'dg_dexterity', label: '敏捷灵动', description: '每当你使用一张牌，获得+2/+2（8回合起+4/+4）。', minTurn: 6, maxTurn: 9, requireAnyTribe: true },
+  { id: 'dg_incubation', label: '正在孵化', description: '+2/+2。2回合后，本随从的属性值翻倍。', minTurn: 6, maxTurn: 8, requireAnyTribe: true },
+  { id: 'dg_echoing_voice', label: '吼声回荡', description: '在你的回合结束时，触发本随从的战吼。', minTurn: 6, requireMechanic: 'BATTLECRY' },
+  { id: 'dg_offensive_sacrifice', label: '进攻献祭', description: '亡语：使另一个友方随从获得本随从的攻击力。', minTurn: 6, maxTurn: 9, requireAnyTribe: true },
+  { id: 'dg_defensive_sacrifice', label: '防御献祭', description: '亡语：使另一个友方随从获得本随从的生命值上限。', minTurn: 6, maxTurn: 9, requireAnyTribe: true },
+  { id: 'dg_transcendence', label: '超凡脱俗', description: '战斗开始时：本随从的属性值变为三倍。', minTurn: 7, requireNoTribe: true },
+  { id: 'dg_admiration', label: '倾心于左', description: '战斗开始时：获得本随从左边的随从的属性值。', minTurn: 7 },
+  { id: 'dg_toxicity', label: '暴烈毒性', description: '烈毒。', minTurn: 7, requireTribe: 'MURLOC', banKeyword: 'VENOMOUS' },
+  { id: 'dg_charisma', label: '魅力感召', description: '进击：随机获取一张你的多数随从类型的随从牌。', minTurn: 7, banKeyword: 'TAUNT' },
+  { id: 'dg_resistance', label: '顽强抗性', description: '战斗开始时：本随从的生命值翻倍。', minTurn: 7, maxTurn: 10, requireAnyTribe: true, banTribes: ['BEAST', 'UNDEAD'] },
+  { id: 'dg_hostility', label: '敌意难息', description: '战斗开始时：本随从的攻击力翻倍。', minTurn: 7, maxTurn: 10, requireAnyTribe: true },
+  { id: 'dg_golemancy', label: '魔像秘术', description: '亡语：召唤一个具有本随从属性值的魔像。', minTurn: 9, maxTurn: 10, requireAnyTribe: true },
+  { id: 'dg_persisting_horror', label: '回荡恐怖', description: '复生，且复生时会具有所有属性值和额外关键词。', minTurn: 10, rare: true, requireAnyTribe: true },
+  { id: 'dg_titanic_strength', label: '泰坦之力', description: '+1000攻击力。', minTurn: 11, rare: true, banTribes: ['DRAGON'] },
+  { id: 'dg_invulnerability', label: '无懈可击', description: '攻击时免疫。', minTurn: 12, rare: true, requireAnyTribe: true, banKeyword: 'TAUNT' },
 ];
 
 export const DARKMOON_PRIZE_T3_OPTIONS: Array<{ id: string; label: string; description: string }> = [
@@ -38,70 +89,451 @@ export const DARKMOON_PRIZE_T3_OPTIONS: Array<{ id: string; label: string; descr
 
 // Official Solo Trinket pools live in ./trinkets.ts (extracted from official Hearthstone DBF).
 
+const BATTLECRY_CHOOSE_ONE_ALLOWED_GIFTS = new Set<string>([
+  'dg_double_vision',
+  'dg_replication',
+  'dg_gilding',
+  'dg_echoing_voice',
+]);
+
+const DEATHRATTLE_BANNED_STAT_GIFTS = new Set<string>([
+  'dg_fortitude',
+  'dg_toughened_shield',
+  'dg_steady_growth',
+  'dg_battle_scars',
+  'dg_spell_siphon',
+  'dg_dexterity',
+  'dg_incubation',
+  'dg_titanic_strength',
+]);
+
+export interface DarkGiftFilterContext {
+  turn?: number;
+  catalog?: ActiveCatalog;
+  registry?: CardScriptRegistry;
+  player?: PlayerState;
+  activeTribes?: readonly string[];
+  /** Lowest techLevel among all simultaneously offered Discover options (for Gilding rule) */
+  lowestOfferedTier?: number;
+}
+
+interface MinionDarkGiftProfile {
+  races: string[];
+  hasAnyTribe: boolean;
+  techLevel: number;
+  isBattlecry: boolean;
+  isDeathrattle: boolean;
+  isChooseOne: boolean;
+  isAvenge: boolean;
+  isEndOfTurn: boolean;
+  isActivate: boolean;
+  isRally: boolean;
+  hasDivineShield: boolean;
+  hasTaunt: boolean;
+  hasVenomousOrPoisonous: boolean;
+}
+
+function getMinionDarkGiftProfile(
+  cardId: string,
+  catalog?: ActiveCatalog,
+  registry?: CardScriptRegistry,
+  minion?: MinionInstance,
+): MinionDarkGiftProfile | null {
+  if (!catalog) return null;
+  const def = catalog.minionById[cardId] ?? catalog.timewarpedMinionById[cardId] ?? catalog.tier7ById[cardId] ?? catalog.tokenById[cardId];
+  const sc = registry?.minions[cardId];
+  const rawRaces = minion ? getMinionRaces(minion, catalog) : (def?.races ?? []);
+  const races = rawRaces.filter((r) => r !== 'NEUTRAL' && r !== 'INVALID');
+  const mechs = def?.mechanics ?? [];
+  const text = def?.text ?? '';
+  const kws = new Set<string>([
+    ...(minion ? [...minion.baseKeywords, ...minion.tempKeywordsUntilNextTurn] : []),
+    ...mechs,
+  ]);
+  return {
+    races,
+    hasAnyTribe: races.length > 0,
+    techLevel: minion?.techLevelOverride ?? def?.techLevel ?? 1,
+    isBattlecry: mechs.includes('BATTLECRY') || Boolean(sc?.onBattlecry) || text.includes('战吼：'),
+    isDeathrattle: mechs.includes('DEATHRATTLE') || Boolean(sc?.onDeathrattle) || text.includes('亡语：'),
+    isChooseOne: mechs.includes('CHOOSE_ONE') || text.includes('抉择：'),
+    isAvenge: sc?.avengeThreshold !== undefined || text.includes('复仇（'),
+    isEndOfTurn: Boolean(sc?.onEndOfTurn) || text.includes('回合结束时'),
+    isActivate: sc?.activateCost !== undefined || text.includes('发动（'),
+    isRally: Boolean(sc?.isRally) || text.includes('进击：'),
+    hasDivineShield: kws.has('DIVINE_SHIELD') || text.includes('圣盾'),
+    hasTaunt: kws.has('TAUNT') || text.includes('嘲讽'),
+    hasVenomousOrPoisonous: kws.has('VENOMOUS') || kws.has('POISONOUS') || text.includes('烈毒') || text.includes('剧毒'),
+  };
+}
+
+export function getDarkGiftDynamicDesc(g: DarkGiftDef, turn: number): string {
+  const t = Math.max(3, turn);
+  if (g.id === 'dg_steady_growth') {
+    const a = t <= 3 ? 1 : t === 4 ? 2 : t === 5 ? 3 : 4;
+    const h = t <= 4 ? 2 : t === 5 ? 3 : 4;
+    return `在你的回合结束时，获得+${a}/+${h}。`;
+  }
+  if (g.id === 'dg_battle_scars') {
+    const per = t >= 7 ? 3 : 2;
+    return `在本局对战中，你每触发过一次战吼，便拥有+${per}/+${per}。`;
+  }
+  if (g.id === 'dg_deaths_embrace') {
+    const per = t >= 7 ? 2 : 1;
+    return `在本局对战中，你每触发过一次亡语，便拥有+${per}/+${per}。`;
+  }
+  if (g.id === 'dg_spell_siphon') {
+    const per = t >= 7 ? 3 : 2;
+    return `在本局对战中，你每施放过一个酒馆法术，便拥有+${per}/+${per}。`;
+  }
+  if (g.id === 'dg_dexterity') {
+    const step = t >= 8 ? 4 : 2;
+    return `每当你使用一张牌，获得+${step}/+${step}。`;
+  }
+  return g.description;
+}
+
+export function filterDarkGiftsForContext(
+  ctxOrTurn?: number | DarkGiftFilterContext,
+  minionOrCardId?: MinionInstance | string,
+  catalogArg?: ActiveCatalog,
+): DarkGiftDef[] {
+  const fctx: DarkGiftFilterContext =
+    typeof ctxOrTurn === 'number' || ctxOrTurn === undefined
+      ? { turn: ctxOrTurn, catalog: catalogArg }
+      : ctxOrTurn;
+  const effectiveTurn = Math.max(3, fctx.turn ?? 3);
+  const catalog = fctx.catalog ?? catalogArg;
+  const minionObj = typeof minionOrCardId === 'object' ? minionOrCardId : undefined;
+  const cardId = typeof minionOrCardId === 'string' ? minionOrCardId : minionObj?.cardId;
+  const profile = cardId ? getMinionDarkGiftProfile(cardId, catalog, fctx.registry, minionObj) : null;
+  const activeTribes = fctx.activeTribes ?? [];
+  const player = fctx.player;
+
+  let pool = DARK_GIFT_OPTIONS.filter((g) => {
+    // 1) Official Turn Windows
+    if (effectiveTurn < g.minTurn) return false;
+    if (g.maxTurn !== undefined && effectiveTurn > g.maxTurn) return false;
+
+    // 2) Lobby & Player-level Official Rules
+    if (g.id === 'dg_toughened_shield' && (activeTribes.includes('QUILBOAR') || activeTribes.includes('NAGA'))) {
+      return false;
+    }
+    if (g.id === 'dg_polarization' && player && player.tavernTier < 3) {
+      return false;
+    }
+    if (player) {
+      if (g.id === 'dg_battle_scars' && Number(player.persistentData.totalBattlecriesTriggered ?? 0) <= 0) return false;
+      if (g.id === 'dg_deaths_embrace' && Number(player.persistentData.totalDeathrattlesTriggered ?? 0) <= 0) return false;
+      if (g.id === 'dg_spell_siphon' && Number(player.persistentData.totalTavernSpellsCast ?? 0) <= 0) return false;
+    }
+
+    // 3) Per-Minion Official Blizzard Eligibility Rules
+    if (profile) {
+      // Battlecry or Choose One minions can ONLY be offered Double Vision, Replication, Gilding, Echoing Voice
+      if (profile.isBattlecry || profile.isChooseOne) {
+        if (!BATTLECRY_CHOOSE_ONE_ALLOWED_GIFTS.has(g.id)) return false;
+      }
+      // Deathrattle minions cannot be offered stat-giving gifts except Sharpened Sword & Death's Embrace
+      if (profile.isDeathrattle && DEATHRATTLE_BANNED_STAT_GIFTS.has(g.id)) {
+        return false;
+      }
+      if (g.requireAnyTribe && !profile.hasAnyTribe) return false;
+      if (g.requireNoTribe && profile.hasAnyTribe) return false;
+      if (g.requireTribe && !profile.races.includes(g.requireTribe) && !profile.races.includes('ALL')) return false;
+      if (g.banTribes && g.banTribes.some((bt) => profile.races.includes(bt))) return false;
+      if (g.requireMechanic === 'DEATHRATTLE' && !profile.isDeathrattle) return false;
+      if (g.requireMechanic === 'BATTLECRY' && !profile.isBattlecry) return false;
+      if (g.requireKeyword === 'DIVINE_SHIELD' && !profile.hasDivineShield) return false;
+      if (g.banKeyword === 'TAUNT' && profile.hasTaunt) return false;
+      if (g.banKeyword === 'VENOMOUS' && profile.hasVenomousOrPoisonous) return false;
+
+      // Exact official Blizzard per-gift rules
+      if (g.id === 'dg_time_turning' && !profile.isEndOfTurn) return false;
+      if (g.id === 'dg_furtiveness' && !profile.isAvenge) return false;
+      if (g.id === 'dg_sharpened_sword' && profile.isAvenge) return false;
+      if (g.id === 'dg_charisma' && (profile.hasTaunt || profile.isAvenge)) return false;
+      if (g.id === 'dg_hostility' && profile.isAvenge) return false;
+      if (g.id === 'dg_gilding') {
+        if (profile.isActivate) return false;
+        if (fctx.lowestOfferedTier !== undefined && profile.techLevel > fctx.lowestOfferedTier) return false;
+      }
+    }
+    return true;
+  });
+
+  if (pool.length === 0) {
+    // Graceful fallback if an edge-case minion/turn combo has 0 exact matches (e.g. Battlecry minion on Turn 3)
+    if (profile && (profile.isBattlecry || profile.isChooseOne)) {
+      pool = DARK_GIFT_OPTIONS.filter((g) => BATTLECRY_CHOOSE_ONE_ALLOWED_GIFTS.has(g.id));
+    } else {
+      pool = DARK_GIFT_OPTIONS.filter(
+        (g) =>
+          !g.requireTribe &&
+          !g.requireNoTribe &&
+          !g.requireMechanic &&
+          !g.requireKeyword &&
+          g.id !== 'dg_time_turning' &&
+          g.id !== 'dg_furtiveness',
+      );
+    }
+  }
+  return pool;
+}
+
+function pickWeightedDarkGift(
+  rng: GameState['rng'],
+  candidates: DarkGiftDef[],
+  profile: MinionDarkGiftProfile | null,
+): DarkGiftDef {
+  let total = 0;
+  const weights = candidates.map((g) => {
+    let w = g.rare ? 0.35 : 1.0;
+    // Official rule: Harpy's Talons is offered more often on Rally minions
+    if (g.id === 'dg_harpys_talons' && profile?.isRally) w *= 2.2;
+    total += w;
+    return w;
+  });
+  const scaled = Math.max(1, Math.round(total * 1000));
+  let roll = nextInt(rng, 0, scaled - 1) / 1000;
+  for (let i = 0; i < candidates.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return candidates[i];
+  }
+  return candidates[candidates.length - 1];
+}
+
 /**
- * Pre-rolls a distinct Dark Gift for each Discover option so the player can see
- * the exact Dark Gift effect before choosing, and the resolver applies that exact gift.
+ * Pre-rolls a distinct, official-rules-compliant Dark Gift for EACH Discover option individually,
+ * matching that specific minion's tribe, keywords, Battlecry/Deathrattle/Avenge/EndOfTurn traits,
+ * and the current turn window.
  */
-export function attachDarkGiftsToOptions(rng: GameState['rng'], options: ChoiceOption[]): ChoiceOption[] {
+export function attachDarkGiftsToOptions(
+  rng: GameState['rng'],
+  options: ChoiceOption[],
+  turnOrCtx?: number | DarkGiftFilterContext,
+): ChoiceOption[] {
   if (options.length === 0) return options;
-  const gifts = sampleWithoutReplacement(rng, DARK_GIFT_OPTIONS, Math.min(options.length, DARK_GIFT_OPTIONS.length));
-  return options.map((opt, idx) => {
-    const g = gifts[idx % gifts.length] ?? pickRandom(rng, DARK_GIFT_OPTIONS)!;
+  const baseCtx: DarkGiftFilterContext =
+    typeof turnOrCtx === 'number' || turnOrCtx === undefined ? { turn: turnOrCtx } : { ...turnOrCtx };
+  const effectiveTurn = Math.max(3, baseCtx.turn ?? 3);
+  const tiers = options
+    .map((o) => o.techLevel ?? (o.cardId ? baseCtx.catalog?.minionById[o.cardId]?.techLevel : undefined) ?? 99)
+    .filter((t) => t < 99);
+  const lowestOfferedTier = tiers.length > 0 ? Math.min(...tiers) : undefined;
+  const usedGiftIds = new Set<string>();
+
+  return options.map((opt) => {
+    const optCtx: DarkGiftFilterContext = { ...baseCtx, turn: effectiveTurn, lowestOfferedTier };
+    const eligible = filterDarkGiftsForContext(optCtx, opt.cardId);
+    const unused = eligible.filter((g) => !usedGiftIds.has(g.id));
+    const pool = unused.length > 0 ? unused : eligible;
+    const profile = opt.cardId ? getMinionDarkGiftProfile(opt.cardId, baseCtx.catalog, baseCtx.registry) : null;
+    const g = pickWeightedDarkGift(rng, pool, profile);
+    usedGiftIds.add(g.id);
+    const dynDesc = getDarkGiftDynamicDesc(g, effectiveTurn);
     return {
       ...opt,
-      sublabel: g.label,
+      sublabel: `黑暗之赐：${g.label}`,
       customPayload: {
         ...(opt.customPayload ?? {}),
         darkGiftId: g.id,
-        darkGiftLabel: g.label,
-        darkGiftDesc: g.description,
+        darkGiftLabel: `黑暗之赐：${g.label}`,
+        darkGiftDesc: dynDesc,
       },
     };
   });
 }
 
 export function applyDarkGiftToMinion(ctx: RecruitContext, minion: MinionInstance, giftId?: string): string {
+  const turn = ctx.state.turn;
+  const eligible = filterDarkGiftsForContext(
+    { turn, catalog: ctx.catalog, registry: ctx.registry, player: ctx.player, activeTribes: ctx.state.activeTribes },
+    minion,
+  );
   const picked = giftId
-    ? DARK_GIFT_OPTIONS.find((g) => g.id === giftId) ?? pickRandom(ctx.rng, DARK_GIFT_OPTIONS)!
-    : pickRandom(ctx.rng, DARK_GIFT_OPTIONS)!;
+    ? DARK_GIFT_OPTIONS.find((g) => g.id === giftId) ?? pickRandom(ctx.rng, eligible)!
+    : pickRandom(ctx.rng, eligible)!;
+
+  minion.customData.darkGiftId = picked.id;
+  minion.customData.darkGiftLabel = picked.label;
+  minion.customData.darkGiftDesc = picked.description;
+
   switch (picked.id) {
-    case 'dg_stats':
-      addPermBuff(ctx, minion, 4, 5, '黑暗之赐');
+    case 'dg_fortitude':
+      addPermBuff(ctx, minion, 4, 4, '黑暗之赐·坚韧刚毅');
       break;
-    case 'dg_ds_wf':
-      addPermBuff(ctx, minion, 0, 0, '黑暗之赐', ['DIVINE_SHIELD', 'WINDFURY']);
+    case 'dg_harpys_talons':
+      addPermBuff(ctx, minion, 0, 0, '黑暗之赐·鹰身人之爪', ['DIVINE_SHIELD', 'WINDFURY']);
       break;
-    case 'dg_reborn_full':
-      addPermBuff(ctx, minion, 0, 0, '黑暗之赐', ['REBORN']);
+    case 'dg_jaws_of_death':
+      minion.customData.dgJawsOfDeath = true;
+      break;
+    case 'dg_affinity':
+      minion.customData.dgAffinity = 1;
+      break;
+    case 'dg_sharpened_sword':
+      minion.customData.dgCardAtk = Number(minion.customData.dgCardAtk ?? 0) + 2;
+      break;
+    case 'dg_toughened_shield':
+      minion.customData.dgCardHp = Number(minion.customData.dgCardHp ?? 0) + 2;
+      break;
+    case 'dg_steady_growth': {
+      const a = turn <= 3 ? 1 : turn === 4 ? 2 : turn === 5 ? 3 : 4;
+      const h = turn <= 4 ? 2 : turn === 5 ? 3 : 4;
+      minion.customData.dgEotAtk = Number(minion.customData.dgEotAtk ?? 0) + a;
+      minion.customData.dgEotHp = Number(minion.customData.dgEotHp ?? 0) + h;
+      break;
+    }
+    case 'dg_time_turning':
+      minion.customData.dgTimeTurning = true;
+      break;
+    case 'dg_furtiveness':
+      addPermBuff(ctx, minion, 0, 0, '黑暗之赐·隐秘鬼祟', ['STEALTH']);
+      break;
+    case 'dg_consanguinity':
+      minion.customData.dgConsanguinity = true;
+      break;
+    case 'dg_fresh_perspective':
+      minion.customData.dgFreshPerspective = true;
+      break;
+    case 'dg_replication':
+      minion.customData.dgReplication = 1;
+      break;
+    case 'dg_battle_scars': {
+      const per = turn >= 7 ? 3 : 2;
+      const cnt = Math.max(1, Number(ctx.player.persistentData.totalBattlecriesTriggered ?? 0));
+      addPermBuff(ctx, minion, per * cnt, per * cnt, '黑暗之赐·战争之痕');
+      break;
+    }
+    case 'dg_deaths_embrace': {
+      const per = turn >= 7 ? 2 : 1;
+      const cnt = Math.max(1, Number(ctx.player.persistentData.totalDeathrattlesTriggered ?? 0));
+      addPermBuff(ctx, minion, per * cnt, per * cnt, '黑暗之赐·死亡之拥');
+      break;
+    }
+    case 'dg_spell_siphon': {
+      const per = turn >= 7 ? 3 : 2;
+      const cnt = Math.max(1, Number(ctx.player.persistentData.totalTavernSpellsCast ?? 0));
+      addPermBuff(ctx, minion, per * cnt, per * cnt, '黑暗之赐·法术虹吸');
+      break;
+    }
+    case 'dg_gilding':
+      if (!minion.isGolden) {
+        minion.isGolden = true;
+        minion.baseAttack *= 2;
+        minion.baseHealth *= 2;
+        minion.grantsTripleReward = false;
+      }
+      break;
+    case 'dg_double_vision':
+      ctx.addMinionToHand(ctx.player, minion.cardId, minion.isGolden, { checkTriple: false });
+      break;
+    case 'dg_toreths_blessing':
+      addPermBuff(ctx, minion, 0, 0, '黑暗之赐·托雷斯的祝福', ['DIVINE_SHIELD']);
+      minion.divineShieldLayers = Math.max(1, minion.divineShieldLayers ?? 1) + 2;
+      break;
+    case 'dg_amalgamation':
+      minion.racesOverride = ['ALL'];
+      break;
+    case 'dg_polarization':
+      minion.customData.dgPolarization = true;
+      break;
+    case 'dg_mystic_essence':
+      minion.customData.dgMysticEssence = true;
+      break;
+    case 'dg_tarecgosa':
+      minion.customData.dgKeepCombatBuffs = true;
+      break;
+    case 'dg_dexterity': {
+      const step = turn >= 8 ? 4 : 2;
+      minion.customData.dgCardAtk = Number(minion.customData.dgCardAtk ?? 0) + step;
+      minion.customData.dgCardHp = Number(minion.customData.dgCardHp ?? 0) + step;
+      break;
+    }
+    case 'dg_incubation':
+      addPermBuff(ctx, minion, 2, 2, '黑暗之赐·正在孵化');
+      minion.customData.dgIncubationTurns = 2;
+      break;
+    case 'dg_echoing_voice':
+      minion.customData.dgEchoingVoice = true;
+      break;
+    case 'dg_offensive_sacrifice':
+      minion.customData.dgOffensiveSacrifice = true;
+      break;
+    case 'dg_defensive_sacrifice':
+      minion.customData.dgDefensiveSacrifice = true;
+      break;
+    case 'dg_transcendence':
+      minion.customData.dgTranscendence = true;
+      break;
+    case 'dg_admiration':
+      minion.customData.dgAdmiration = true;
+      break;
+    case 'dg_toxicity':
+      addPermBuff(ctx, minion, 0, 0, '黑暗之赐·暴烈毒性', ['VENOMOUS']);
+      break;
+    case 'dg_charisma':
+      minion.customData.dgCharisma = true;
+      break;
+    case 'dg_resistance':
+      minion.customData.dgResistance = true;
+      break;
+    case 'dg_hostility':
+      minion.customData.dgHostility = true;
+      break;
+    case 'dg_golemancy':
+      minion.customData.dgGolemancy = true;
+      break;
+    case 'dg_persisting_horror':
+      addPermBuff(ctx, minion, 0, 0, '黑暗之赐·回荡恐怖', ['REBORN']);
       minion.rebornFullHealth = true;
       break;
-    case 'dg_taunt_reborn':
-      addPermBuff(ctx, minion, 2, 2, '黑暗之赐', ['TAUNT', 'REBORN']);
+    case 'dg_titanic_strength':
+      addPermBuff(ctx, minion, 1000, 0, '黑暗之赐·泰坦之力');
       break;
-    case 'dg_resilient_venom':
-      addPermBuff(ctx, minion, 0, 0, '黑暗之赐', ['RESILIENT', 'VENOMOUS']);
-      break;
-    case 'dg_eot_44':
-      minion.customData.echoingRoarStacks = Number(minion.customData.echoingRoarStacks ?? 0) + 1;
+    case 'dg_invulnerability':
+      minion.customData.dgImmuneAttacking = true;
       break;
   }
-  return picked.label;
+  return `黑暗之赐：${picked.label}`;
 }
+
+/** Patch 37.2.2: Timewarped Future Fighter (BG37_Giant_402) is banned if player has any of these 9 Hero Powers */
+export const FUTURE_FIGHTER_BANNED_HP_IDS = new Set<string>([
+  'BG26_HERO_104p', // 摇滚教父沃恩 (Voone)
+  'TB_BaconShop_HP_046', // 雷诺·杰克逊 (Reno)
+  'BG31_HERO_005p', // 克隆大师泽里克 (Zerek)
+  'BG23_HERO_306p', // 希尔瓦娜斯·风行者 (Sylvanas)
+  'TB_BaconShop_HP_008', // 贸易亲王加里维克斯 (Gallywix)
+  'TB_BaconShop_HP_054', // 米尔豪斯·法力风暴 (Millhouse)
+  'TB_BaconShop_HP_056', // 菌菇术士弗洛格尔 (Flurgl)
+  'TB_BaconShop_HP_066', // 凯尔萨斯·逐日者 (Kael'thas)
+  'TB_BaconShop_HP_014', // 辛达苟萨 (Sindragosa)
+]);
 
 export function isTimewarpedCardLegalForLobby(
   card: TimewarpedCardDef,
   activeTribes: string[],
   hasSecondHeroPower = false,
   currentHeroPowerId?: string | null,
+  secondHeroPowerId?: string | null,
 ): boolean {
   const tribeSet = new Set(activeTribes);
   // 37.2.1 hotfix: Power of Sylvanas is banned in Aberration lobbies
   if (card.id === 'BG34_HeroPowerSpell_017' && tribeSet.has('ABERRATION')) {
     return false;
   }
+  // 37.2.2 hotfix: Timewarped Future Fighter is banned for Voone, Reno, Zerek, Sylvanas, Gallywix, Millhouse, Flurgl, Kael'thas, Sindragosa
+  if (card.id === 'BG37_Giant_402') {
+    if (currentHeroPowerId && FUTURE_FIGHTER_BANNED_HP_IDS.has(currentHeroPowerId)) return false;
+    if (secondHeroPowerId && FUTURE_FIGHTER_BANNED_HP_IDS.has(secondHeroPowerId)) return false;
+  }
   if (card.kind === 'HERO_POWER_SPELL') {
     if (hasSecondHeroPower) return false;
+    // 37.2.2 hotfix: Cannot offer a 2nd Hero Power (including Double Time BG34_HERO_002p) if already equipped
     if (currentHeroPowerId && card.secondHeroPowerId === currentHeroPowerId) return false;
+    if (secondHeroPowerId && card.secondHeroPowerId === secondHeroPowerId) return false;
   }
   if (card.assocRaces.length > 0 && !card.assocRaces.some((r) => tribeSet.has(r))) {
     return false;
@@ -137,17 +569,41 @@ export function getFavoredTribesForTimewarp(
   return favored;
 }
 
-const MAJORITY_TRIBE_TIMEWARP_SPELLS = new Set<string>([
-  'BG37_Giant_882', // 时空扭曲位面望远镜：发现一张具有黑暗之赐的你多数随从的类型的随从牌
-]);
+/** Per-card appearance weight multipliers in Timewarped Tavern offers */
+export const TIMEWARPED_OFFER_WEIGHTS: Record<string, number> = {
+  BG34_Giant_604: 3.5, // 时空扭曲小费酒客（发动1：铸币上限+1）— 调高出现比重
+  BG37_Giant_882: 0.2, // 时空扭曲位面望远镜 — 调低出现比重
+};
+
+export function isNeutralTimewarpedCard(card: TimewarpedCardDef): boolean {
+  const noTribeRace = card.races.length === 0 || card.races.includes('ALL');
+  const noAssocRace = card.assocRaces.length === 0;
+  return noTribeRace && noAssocRace;
+}
 
 function matchesFavored(card: TimewarpedCardDef, favoredSet: Set<string>): boolean {
   if (favoredSet.size === 0) return false;
-  if (MAJORITY_TRIBE_TIMEWARP_SPELLS.has(card.id)) return true;
   if (card.races.includes('ALL')) return true;
   if (card.races.some((r) => favoredSet.has(r))) return true;
   if (card.assocRaces.some((r) => favoredSet.has(r))) return true;
   return false;
+}
+
+function pickWeightedTimewarpCard(rng: GameState['rng'], candidates: TimewarpedCardDef[]): TimewarpedCardDef | null {
+  if (candidates.length === 0) return null;
+  let total = 0;
+  const weights = candidates.map((c) => {
+    const w = TIMEWARPED_OFFER_WEIGHTS[c.id] ?? 1;
+    total += w;
+    return w;
+  });
+  const scaled = Math.max(1, Math.round(total * 1000));
+  let roll = nextInt(rng, 0, scaled - 1) / 1000;
+  for (let i = 0; i < candidates.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return candidates[i];
+  }
+  return candidates[candidates.length - 1];
 }
 
 export function openTimewarpSession(
@@ -168,7 +624,7 @@ export function openTimewarpSession(
     getMinionRaces(m, catalog).some((r) => r !== 'INVALID' && r !== 'NEUTRAL'),
   );
   const legalPool = sourcePool.filter((c) => {
-    if (!isTimewarpedCardLegalForLobby(c, state.activeTribes, hasSecondHP, currentHpId)) return false;
+    if (!isTimewarpedCardLegalForLobby(c, state.activeTribes, hasSecondHP, currentHpId, player.secondHeroPowerId)) return false;
     // Official rule: Planar Telescope requires at least 1 minion with a type on board
     if (c.id === 'BG37_Giant_882' && !hasAnyTribalMinion) return false;
     return true;
@@ -180,9 +636,19 @@ export function openTimewarpSession(
   const pickFrom = (pool: TimewarpedCardDef[], exclude: Set<string>): TimewarpedCardDef | null => {
     const avail = pool.filter((c) => !exclude.has(c.id));
     if (avail.length === 0) return null;
+    const neutrals = avail.filter((c) => isNeutralTimewarpedCard(c));
+    // 随从种族数量不够时不出种族时空牌，优先给中立时空牌
+    if (favoredSet.size === 0) {
+      return pickWeightedTimewarpCard(state.rng, neutrals.length > 0 ? neutrals : avail);
+    }
     const fav = avail.filter((c) => matchesFavored(c, favoredSet));
-    const useFav = fav.length > 0 && (nextInt(state.rng, 0, 9) < 8 || avail.length === fav.length);
-    return pickRandom(state.rng, useFav ? fav : avail) ?? null;
+    if (fav.length > 0 && (neutrals.length === 0 || nextInt(state.rng, 0, 9) < 7)) {
+      return pickWeightedTimewarpCard(state.rng, fav);
+    }
+    if (neutrals.length > 0) {
+      return pickWeightedTimewarpCard(state.rng, neutrals);
+    }
+    return pickWeightedTimewarpCard(state.rng, avail);
   };
 
   // Official rules: EXACTLY 5 cards = 3 MINIONS + 2 NON-MINIONS, 3 cost=1 + 2 cost>=2
@@ -289,7 +755,7 @@ export function buyTimewarpOffer(
       return { ok: false, error: '只能选择当前时空阶层的卡牌' };
     }
     const currentHpId = catalog.heroById[getEffectiveHeroId(player)]?.heroPowerId;
-    if (!isTimewarpedCardLegalForLobby(cardDef, state.activeTribes, !!player.secondHeroPowerId, currentHpId)) {
+    if (!isTimewarpedCardLegalForLobby(cardDef, state.activeTribes, !!player.secondHeroPowerId, currentHpId, player.secondHeroPowerId)) {
       return { ok: false, error: '该卡牌在本局禁用、与当前英雄技能重复或不属于当前 5 种族' };
     }
     cost = cardDef.cost;
@@ -427,14 +893,16 @@ export function enqueueDarkmoonPrizeT3Choice(ctx: RecruitContext): void {
 }
 
 export function enqueueDarkGiftChoice(ctx: RecruitContext, targetUid: string, title = '选择一项黑暗之赐'): void {
-  const picks = sampleWithoutReplacement(ctx.rng, DARK_GIFT_OPTIONS, 3);
+  const target = findAnyMinionByUid(ctx.player, targetUid);
+  const pool = filterDarkGiftsForContext(ctx.state.turn, target ?? undefined, ctx.catalog);
+  const picks = sampleWithoutReplacement(ctx.rng, pool, Math.min(3, pool.length));
   ctx.enqueueChoice(ctx.player, {
     kind: 'DARK_GIFT',
     title,
     options: picks.map((g) => ({
       id: g.id,
       kind: 'CUSTOM' as const,
-      label: g.label,
+      label: `黑暗之赐：${g.label}`,
       description: g.description,
     })),
     effectKey: 'DARK_GIFT_PICK',

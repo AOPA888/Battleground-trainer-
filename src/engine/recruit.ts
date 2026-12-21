@@ -1,4 +1,5 @@
 import {
+  COLORFUL_WHELP_SET,
   MAX_BOARD_SIZE,
   MAX_HAND_SIZE,
   MINION_BUY_COST,
@@ -12,6 +13,7 @@ import {
   computeEffectiveStats,
   createMinionInstance,
   getBattlecryMultiplier,
+  getDeathrattleMultiplier,
   getEffectiveHeroId,
   getBountyMultiplier,
   getEndOfTurnMultiplier,
@@ -34,6 +36,12 @@ import {
 import { nextInt, pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, DEMON_FEED_CARD_ID, pickRandomBountyId, pickRandomMissingBonusKeyword, popNextRefreshDemonFeeds } from './scripts/helpers';
 import type { CardScriptRegistry, RecruitContext } from './scripts/registry';
+import {
+  advanceDenathriusQuest,
+  runDenathriusRewardEndOfTurn,
+  runDenathriusRewardOnBuyMinion,
+  runDenathriusRewardOnRefresh,
+} from './quests';
 import {
   runTrinketsEndOfTurn,
   runTrinketsOnBuy,
@@ -160,6 +168,7 @@ export function buildRecruitContext(
       const finalGolden = isGolden || !!sc?.alwaysGoldenNoReward;
       const overrides: Partial<MinionInstance> = {
         ...(finalGolden && !sc?.alwaysGoldenNoReward ? { grantsTripleReward: true } : {}),
+        ...(cardId === 'BG_LOE_077' && p.persistentData.brannIsMurlocDragon ? { racesOverride: ['MURLOC', 'DRAGON'] } : {}),
         ...opts?.overrides,
       };
       const m = createMinionInstance(makeUid(state, 'm'), catalog, cardId, finalGolden, overrides);
@@ -247,6 +256,9 @@ export function buildRecruitContext(
       if (!sc) return;
       const depth = Number(p.persistentData._spellCastDepth ?? 0);
       if (depth > 8) return;
+      if (depth === 0) {
+        p.persistentData._pendingRandomCastSpells = '[]';
+      }
       p.persistentData._spellCastDepth = depth + 1;
       try {
         const spDef = catalog.spellById[spellCardId];
@@ -285,6 +297,14 @@ export function buildRecruitContext(
         }
       } finally {
         p.persistentData._spellCastDepth = depth;
+        if (depth === 0) {
+          const pendingRaw = p.persistentData._pendingRandomCastSpells;
+          if (typeof pendingRaw === 'string' && pendingRaw !== '[]') {
+            p.persistentData.lastRandomCastSpells = pendingRaw;
+            p.persistentData.randomCastSpellNonce = Number(p.persistentData.randomCastSpellNonce ?? 0) + 1;
+          }
+          delete p.persistentData._pendingRandomCastSpells;
+        }
       }
     },
     enqueueChoice: (p, choice) => {
@@ -306,6 +326,7 @@ export function buildRecruitContext(
       }
       registry.heroes[getEffectiveHeroId(p)]?.onRefresh?.(ctx);
       runTrinketsOnRefresh(ctx);
+      runDenathriusRewardOnRefresh(ctx);
       ctx.checkMissions(p, 'REFRESH', 1);
     },
     addBonusKeywordToMinion: (p, minion, kw, untilNextTurn = false, sourceName = '关键词') => {
@@ -455,27 +476,49 @@ export function buildRecruitContext(
         }
       }
       logRecruit(state, p, `${sourceName}：消灭了 ${getMinionName(dead, catalog)}`);
+      const drMult = getDeathrattleMultiplier(p.board);
       const sc = registry.minions[dead.cardId];
-      if (sc?.onOutOfCombatDeathrattle) {
-        sc.onOutOfCombatDeathrattle(ctx, dead);
+      const extraDrIds: string[] = [];
+      if (typeof dead.customData.copiedDeathrattleCardIdsJson === 'string') {
+        try {
+          const parsed = JSON.parse(dead.customData.copiedDeathrattleCardIdsJson);
+          if (Array.isArray(parsed)) extraDrIds.push(...parsed.map(String));
+        } catch {
+          // ignore malformed
+        }
+      } else if (typeof dead.customData.copiedDeathrattleCardId === 'string' && dead.customData.copiedDeathrattleCardId) {
+        extraDrIds.push(dead.customData.copiedDeathrattleCardId);
       }
-      // Extra skeleton deathrattles from 邪恶仪式 (BG37_900)
       const skelStacks = Number(dead.customData.extraSkeletonDeathrattles ?? 0);
-      for (let i = 0; i < skelStacks; i++) {
-        ctx.summonMinionInRecruit(p, 'BG_ICC_026t', false, idx);
+      for (let rep = 0; rep < drMult; rep++) {
+        if (sc?.onOutOfCombatDeathrattle) {
+          sc.onOutOfCombatDeathrattle(ctx, dead);
+        }
+        for (const drCid of extraDrIds) {
+          registry.minions[drCid]?.onOutOfCombatDeathrattle?.(ctx, dead);
+        }
+        for (let i = 0; i < skelStacks; i++) {
+          ctx.summonMinionInRecruit(p, 'BG_ICC_026t', false, idx);
+        }
+        if (dead.customData.dgFreshPerspective) {
+          p.turnCounters.nextRefreshFreeCount += 2;
+        }
+        if (dead.customData.dgMysticEssence) {
+          const sp = pickRandom(ctx.rng, catalog.tavernSpells.filter((s) => s.techLevel <= p.tavernTier));
+          if (sp) ctx.addSpellToHand(p, sp.id);
+        }
       }
       return true;
     },
     triggerMinionEndOfTurn: (p, target) => {
       const sc = registry.minions[target.cardId];
+      const mult = getEndOfTurnMultiplier(p.board, p);
       if (sc?.onEndOfTurn) {
-        const mult = getEndOfTurnMultiplier(p.board);
         for (let i = 0; i < mult; i++) {
           sc.onEndOfTurn(ctx, target);
         }
       }
       const stacks = Number(target.customData.echoingRoarStacks ?? 0);
-      const mult = getEndOfTurnMultiplier(p.board);
       if (stacks > 0) {
         for (let i = 0; i < mult; i++) {
           addPermBuff(ctx, target, 3 * stacks, 3 * stacks, '回响咆哮');
@@ -487,22 +530,64 @@ export function buildRecruitContext(
           addPermBuff(ctx, target, 2 * dsStacks, 2 * dsStacks, '巨龙风暴');
         }
       }
+      // Dark Gift EoT triggers (稳健成长 / 同类亲和 / 不断复制 / 磁性极化 / 吼声回荡)
+      const dgEotA = Number(target.customData.dgEotAtk ?? 0);
+      const dgEotH = Number(target.customData.dgEotHp ?? 0);
+      if (dgEotA > 0 || dgEotH > 0) {
+        for (let i = 0; i < mult; i++) addPermBuff(ctx, target, dgEotA, dgEotH, '黑暗之赐·稳健成长');
+      }
+      if (target.customData.dgAffinity) {
+        const nextTick = Number(target.customData.dgAffinity) + 1;
+        target.customData.dgAffinity = nextTick;
+        if (nextTick % 2 === 1) {
+          const races = getMinionRaces(target, catalog).filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
+          const pool = catalog.minions.filter((c) => c.techLevel <= p.tavernTier && (races.length === 0 || c.races.some((r) => races.includes(r))));
+          for (let i = 0; i < mult; i++) {
+            const pick = pickRandom(ctx.rng, pool);
+            if (pick) ctx.addMinionToHand(p, pick.id, false);
+          }
+        }
+      }
+      if (target.customData.dgReplication) {
+        const nextTick = Number(target.customData.dgReplication) + 1;
+        target.customData.dgReplication = nextTick;
+        if (nextTick % 2 === 1) {
+          for (let i = 0; i < mult; i++) ctx.addMinionToHand(p, target.cardId, false);
+        }
+      }
+      if (target.customData.dgPolarization) {
+        const mechs = catalog.minions.filter((c) => c.techLevel <= p.tavernTier && c.races.includes('MECHANICAL'));
+        for (let i = 0; i < mult; i++) {
+          const pick = pickRandom(ctx.rng, mechs);
+          if (pick) addPermBuff(ctx, target, pick.attack, pick.health, '黑暗之赐·磁性极化');
+        }
+      }
+      if (target.customData.dgEchoingVoice && sc?.onBattlecry) {
+        const bcMult = getBattlecryMultiplier(p.board, p);
+        for (let i = 0; i < mult * bcMult; i++) {
+          sc.onBattlecry(ctx, target);
+        }
+      }
     },
     checkMissions: (p, event: MissionEventType, amount = 1) => {
       for (const ally of p.board.slice()) {
         if (ally.missionCompleted) continue;
         registry.minions[ally.cardId]?.onMissionCheck?.(ctx, ally, event, amount);
       }
+      advanceDenathriusQuest(ctx, p, event, amount);
     },
     checkAndResolveTriple: (p, cardId) => {
       if (NON_TRIPLABLE_CARD_IDS.has(cardId)) return false;
       const sc = registry.minions[cardId];
       if (sc?.alwaysGoldenNoReward) return false;
-      const isDoubleSpeed = p.heroId === 'BG34_HERO_002' || p.secondHeroPowerId === 'BG34_HERO_002p'; // 克劳沃斯之力: 2 copies triple -> Coin
-      const req = isDoubleSpeed ? 2 : 3;
+      const isDoubleSpeed = getEffectiveHeroId(p) === 'BG34_HERO_002' || p.secondHeroPowerId === 'BG34_HERO_002p'; // 克劳沃斯之力: 2 copies triple -> Coin
+      const hasPilferedLamps = p.persistentData.denathriusRewardId === 'BG24_Reward_350';
+      const req = isDoubleSpeed || hasPilferedLamps ? 2 : 3;
+      const isColorfulWhelp = COLORFUL_WHELP_SET.has(cardId);
+      const matchesTriple = (cid: string) => (isColorfulWhelp ? COLORFUL_WHELP_SET.has(cid) : cid === cardId);
       const isNormalTriple = () => {
-        const boardMatches = p.board.filter((m) => m.cardId === cardId && !m.isGolden);
-        const handMatches = p.hand.filter((h) => h.kind === 'MINION' && h.minion && h.minion.cardId === cardId && !h.minion.isGolden);
+        const boardMatches = p.board.filter((m) => matchesTriple(m.cardId) && !m.isGolden);
+        const handMatches = p.hand.filter((h) => h.kind === 'MINION' && h.minion && matchesTriple(h.minion.cardId) && !h.minion.isGolden);
         return boardMatches.length + handMatches.length >= req;
       };
       if (!isNormalTriple()) return false;
@@ -513,7 +598,7 @@ export function buildRecruitContext(
         const takeFromBoard: number[] = [];
         for (let i = 0; i < p.board.length && collected.length < req; i++) {
           const m = p.board[i];
-          if (m.cardId === cardId && !m.isGolden) {
+          if (matchesTriple(m.cardId) && !m.isGolden) {
             collected.push(m);
             takeFromBoard.push(i);
           }
@@ -524,7 +609,7 @@ export function buildRecruitContext(
         const takeFromHand: number[] = [];
         for (let i = 0; i < p.hand.length && collected.length < req; i++) {
           const h = p.hand[i];
-          if (h.kind === 'MINION' && h.minion && h.minion.cardId === cardId && !h.minion.isGolden) {
+          if (h.kind === 'MINION' && h.minion && matchesTriple(h.minion.cardId) && !h.minion.isGolden) {
             collected.push(h.minion);
             takeFromHand.push(i);
           }
@@ -707,12 +792,19 @@ export function rollShopOffers(
   const minionsToAdd = Math.max(0, minionSlots - currentMinions);
   const hasLostCityRaider = player.board.some((m) => m.cardId === 'BG37_Giant_233');
   const helpfulLeft = Number(player.persistentData.helpfulRefreshesLeft ?? 0);
+  const helpfulThisTurn = Boolean(player.persistentData.helpfulRefreshesThisTurn);
+  const permWisdomball = Boolean(player.persistentData.permanentWisdomball);
   const guaranteedFirst = Boolean(player.persistentData.helpfulFirstGuaranteed);
-  const canTryHelpful = !opts?.skipRefreshBuffs && helpfulLeft > 0 && minionsToAdd >= 3;
-  const triggerHelpful = canTryHelpful && (guaranteedFirst || nextInt(state.rng, 0, 99) < 75);
+  const hasWisdomball = helpfulThisTurn || permWisdomball || helpfulLeft > 0;
+  const canTryHelpful = !opts?.skipRefreshBuffs && hasWisdomball && minionsToAdd >= 3;
+  // Permanent quest reward triggers ~45% per refresh; active this-turn spell triggers ~70% per refresh
+  const triggerChance = helpfulThisTurn || helpfulLeft > 0 ? 70 : 45;
+  const triggerHelpful = canTryHelpful && (guaranteedFirst || nextInt(state.rng, 0, 99) < triggerChance);
 
   if (triggerHelpful) {
-    player.persistentData.helpfulRefreshesLeft = helpfulLeft - 1;
+    if (helpfulLeft > 0 && !helpfulThisTurn && !permWisdomball) {
+      player.persistentData.helpfulRefreshesLeft = helpfulLeft - 1;
+    }
     player.persistentData.helpfulFirstGuaranteed = false;
 
     // Compute majority tribe on board
@@ -736,13 +828,13 @@ export function rollShopOffers(
         : []),
       { id: 'TECH_UTILITY', title: '一页对策与核心卡', subtitle: '铜须、瑞文、达卡莱、火车王等高价值核心云集！' },
       ...(catalog.tier7Minions.length > 0
-        ? [{ id: 'LEGENDARY_T7', title: '一页高星传奇随从', subtitle: '刷出高一等级随从并包含 7 本传奇！' }]
+        ? [{ id: 'LEGENDARY_T7', title: '传奇降临', subtitle: '酒馆中出现了一张 7 本传奇随从与高星随从！' }]
         : []),
       ...(nonGoldenBoard.length > 0
         ? [{ id: 'ALL_SAME_TRIPLE', title: '全馆相同随从', subtitle: '整页刷出同一张你的随从，轻松碰三连！' }]
         : []),
-      { id: 'GOLDEN_SURPRISE', title: '金色惊喜', subtitle: '酒馆中出现了直接镀金的随从！' },
-      { id: 'DIVINE_SHIELD_SHOP', title: '全馆圣盾强化', subtitle: '酒馆所有随从获得圣盾与 +8/+8！' },
+      { id: 'GOLDEN_SURPRISE', title: '金色惊喜', subtitle: '酒馆中有一个随机随从直接变为金色！' },
+      { id: 'DIVINE_SHIELD_SHOP', title: '一页圣盾随从', subtitle: '酒馆全部刷新为具有圣盾的随从！' },
       { id: 'ALL_SPELLS', title: '一页精选酒馆法术', subtitle: '酒馆全部刷新为高阶酒馆法术牌！' },
       ...(majorityTribe
         ? [{ id: 'TRIBE_HIGH_TIER', title: '满馆主力种族核心', subtitle: '酒馆刷满你场上主力种族的高星核心！' }]
@@ -759,7 +851,7 @@ export function rollShopOffers(
     logRecruit(state, player, `🔮 智慧之球：${picked.title} — ${picked.subtitle}`);
 
     const pushShopMinion = (cardId: string, isGolden = false, extraBuff?: { atk: number; hp: number; ds?: boolean }) => {
-      const def = catalog.minionById[cardId] ?? catalog.tokenById[cardId];
+      const def = catalog.minionById[cardId] ?? catalog.tier7ById[cardId] ?? catalog.tokenById[cardId];
       if (!def) return;
       const m = createMinionInstance(makeUid(state, 'sm'), catalog, def.id, isGolden);
       const sc = registry.minions[def.id];
@@ -800,11 +892,10 @@ export function rollShopOffers(
       return;
     }
     if (picked.id === 'LEGENDARY_T7') {
-      const t7Count = Math.min(2, minionsToAdd);
-      for (let i = 0; i < t7Count; i++) {
-        const t7 = pickRandom(state.rng, catalog.tier7Minions);
-        if (t7) pushShopMinion(t7.id, false);
-      }
+      // Official Wondrous Wisdomball: strictly 1 Tier 7 minion + high-tier minions
+      const t7Count = 1;
+      const t7 = pickRandom(state.rng, catalog.tier7Minions);
+      if (t7) pushShopMinion(t7.id, false);
       const hiTier = Math.min(6, player.tavernTier + 1);
       for (let i = t7Count; i < minionsToAdd; i++) {
         const def =
@@ -844,15 +935,28 @@ export function rollShopOffers(
       }
       return;
     }
-    // GOLDEN_SURPRISE or DIVINE_SHIELD_SHOP
-    const goldenSlot = picked.id === 'GOLDEN_SURPRISE' ? nextInt(state.rng, 0, Math.max(0, minionsToAdd - 1)) : -1;
-    const goldenSlot2 = picked.id === 'GOLDEN_SURPRISE' && minionsToAdd >= 5 ? (goldenSlot + 2) % minionsToAdd : -1;
+    if (picked.id === 'DIVINE_SHIELD_SHOP') {
+      // Full page of actual Divine Shield minions!
+      const dsPool = catalog.minions.filter(
+        (d) => d.techLevel <= player.tavernTier && d.mechanics.includes('DIVINE_SHIELD'),
+      );
+      const fallbackDs = dsPool.length > 0 ? dsPool : catalog.minions.filter((d) => d.mechanics.includes('DIVINE_SHIELD'));
+      for (let i = 0; i < minionsToAdd; i++) {
+        const def =
+          drawMinionFromPool(state.minionPool, catalog, state.rng, player.tavernTier, (d) => d.mechanics.includes('DIVINE_SHIELD')) ??
+          pickRandom(state.rng, fallbackDs) ??
+          drawMinionFromPool(state.minionPool, catalog, state.rng, player.tavernTier);
+        if (!def) break;
+        pushShopMinion(def.id, false);
+      }
+      return;
+    }
+    // GOLDEN_SURPRISE: strictly 1 random minion in the Tavern turned Golden!
+    const goldenSlot = nextInt(state.rng, 0, Math.max(0, minionsToAdd - 1));
     for (let i = 0; i < minionsToAdd; i++) {
       const def = drawMinionFromPool(state.minionPool, catalog, state.rng, player.tavernTier);
       if (!def) break;
-      const makeGolden = i === goldenSlot || i === goldenSlot2;
-      const extra = picked.id === 'DIVINE_SHIELD_SHOP' ? { atk: 8, hp: 8, ds: true } : undefined;
-      pushShopMinion(def.id, makeGolden, extra);
+      pushShopMinion(def.id, i === goldenSlot);
     }
     return;
   }
@@ -1000,6 +1104,9 @@ export function getOfferEffectiveCost(
 ): number {
   const heroSc = registry.heroes[getEffectiveHeroId(player)];
   let cost = offer.cost;
+  if (offer.kind === 'MINION' && player.persistentData.denathriusRewardId === 'BG27_Reward_811') {
+    cost = Math.min(cost, 2);
+  }
   if (heroSc?.onModifyBuyCost) {
     cost = heroSc.onModifyBuyCost(player, offer.kind, cost);
   }
@@ -1079,6 +1186,7 @@ export function buyOffer(
   const ctx = buildRecruitContext(state, player, catalog, registry);
 
   // Spell that buys with health (e.g. 拼命发掘 BG28_571)
+  let paidWithGold = false;
   if (offer.kind === 'SPELL' && spScript?.buyWithHealth) {
     if (player.health + player.armor <= cost) {
       return { ok: false, error: '生命值不足' };
@@ -1088,12 +1196,7 @@ export function buyOffer(
     if (player.gold < cost) return { ok: false, error: '铸币不足' };
     player.gold -= cost;
     player.turnCounters.goldSpent += cost;
-    for (const ally of player.board.slice()) {
-      registry.minions[ally.cardId]?.onGoldSpent?.(ctx, ally, cost);
-    }
-    registry.heroes[getEffectiveHeroId(player)]?.onGoldSpent?.(ctx, cost);
-    runTrinketsOnGoldSpent(ctx, cost);
-    ctx.checkMissions(player, 'SPEND_GOLD', cost);
+    paidWithGold = true;
   }
 
   player.shop.splice(idx, 1);
@@ -1115,7 +1218,7 @@ export function buyOffer(
     }
     const boughtCardId = minion.cardId;
     const minionSc = registry.minions[boughtCardId];
-    const isDoubleSpeed = getEffectiveHeroId(player) === 'BG34_HERO_002' || player.secondHeroPowerId === 'BG34_HERO_002p';
+    const isDoubleSpeed = getEffectiveHeroId(player) === 'BG34_HERO_002' || player.secondHeroPowerId === 'BG34_HERO_002p' || player.persistentData.denathriusRewardId === 'BG24_Reward_350';
     if (minion.isGolden && !minionSc?.alwaysGoldenNoReward) {
       if (isDoubleSpeed) {
         minion.grantsTripleReward = false;
@@ -1159,6 +1262,7 @@ export function buyOffer(
     const effHeroId = getEffectiveHeroId(player);
     registry.heroes[effHeroId]?.onAnyMinionBought?.(ctx, minion);
     runTrinketsOnBuy(ctx, minion);
+    runDenathriusRewardOnBuyMinion(ctx, minion.uid);
     const mTier = catalog.minionById[boughtCardId]?.techLevel ?? 1;
     registry.heroes[effHeroId]?.onAnyCardBought?.(ctx, 'MINION', boughtCardId, mTier);
     ctx.checkMissions(player, 'BUY_MINION', 1);
@@ -1241,6 +1345,16 @@ export function buyOffer(
     ctx.checkMissions(player, 'BUY_MINION', 1);
   }
 
+  // Fire onGoldSpent AFTER purchased card enters hand so hand-full (9->10) blocks generated cards (e.g. Rogers Bounty), never the bought shop card
+  if (paidWithGold && cost > 0) {
+    for (const ally of player.board.slice()) {
+      registry.minions[ally.cardId]?.onGoldSpent?.(ctx, ally, cost);
+    }
+    registry.heroes[getEffectiveHeroId(player)]?.onGoldSpent?.(ctx, cost);
+    runTrinketsOnGoldSpent(ctx, cost);
+    ctx.checkMissions(player, 'SPEND_GOLD', cost);
+  }
+
   return { ok: true };
 }
 
@@ -1305,6 +1419,14 @@ export function isValidTarget(
       return !!friendly;
     case 'friendly_non_golden_minion':
       return !!friendly && !friendly.isGolden;
+    case 'friendly_non_golden_le4':
+      return !!friendly && !friendly.isGolden && getMinionTechLevel(friendly, catalog) <= 4;
+    case 'friendly_non_golden_le6':
+      return !!friendly && !friendly.isGolden && getMinionTechLevel(friendly, catalog) <= 6;
+    case 'other_friendly_non_golden_murloc':
+      return !!friendly && !friendly.isGolden && hasTribe(friendly, 'MURLOC', catalog);
+    case 'any_non_golden_minion':
+      return (!!friendly && !friendly.isGolden) || (!!shop && !shop.isGolden);
     case 'shop_minion':
       return !!shop;
     case 'any_minion':
@@ -1398,7 +1520,10 @@ export function playHandCard(
   if (card.kind === 'SPELL' || card.kind === 'CUSTOM_SPELL') {
     const sc = registry.spells[card.cardId];
     if (!sc) return { ok: false, error: '该法术脚本未实现' };
-    if (sc.needsTarget && sc.needsTarget !== 'none' && hasAnyValidTarget(player, sc.needsTarget, catalog)) {
+    if (sc.needsTarget && sc.needsTarget !== 'none') {
+      if (!hasAnyValidTarget(player, sc.needsTarget, catalog)) {
+        return { ok: false, error: '当前没有合法的法术目标' };
+      }
       if (!isValidTarget(player, sc.needsTarget, opts?.targetUid, catalog)) {
         return { ok: false, error: '请选择有效的法术目标' };
       }
@@ -1433,6 +1558,9 @@ export function playHandCard(
     const spTier = catalog.spellById[card.cardId]?.techLevel ?? catalog.timewarpedSpellById[card.cardId]?.techLevel ?? 1;
     for (const ally of player.board.slice()) {
       registry.minions[ally.cardId]?.onAnyCardPlayed?.(ctx, ally, card, spTier);
+      const dga = Number(ally.customData.dgCardAtk ?? 0);
+      const dgh = Number(ally.customData.dgCardHp ?? 0);
+      if (dga > 0 || dgh > 0) addPermBuff(ctx, ally, dga, dgh, '黑暗之赐');
     }
     return { ok: true };
   }
@@ -1574,7 +1702,7 @@ export function playHandCard(
   logRecruit(state, player, `上场 ${minion.isGolden ? '金色' : ''}${getMinionName(minion, catalog)}`);
 
   // Triple Reward card granted when playing a freshly tripled or shop-gilded Golden minion
-  const isDoubleSpeedPlay = player.heroId === 'BG34_HERO_002' || player.secondHeroPowerId === 'BG34_HERO_002p';
+  const isDoubleSpeedPlay = getEffectiveHeroId(player) === 'BG34_HERO_002' || player.secondHeroPowerId === 'BG34_HERO_002p';
   if (minion.customData.twDoubleSpeedCoin || (isDoubleSpeedPlay && minion.grantsTripleReward)) {
     minion.customData.twDoubleSpeedCoin = false;
     minion.grantsTripleReward = false;
@@ -1634,6 +1762,9 @@ export function playHandCard(
     if (ally.uid === minion.uid) continue;
     registry.minions[ally.cardId]?.onAnyMinionPlayed?.(ctx, ally, minion);
     registry.minions[ally.cardId]?.onAnyCardPlayed?.(ctx, ally, card, mTier);
+    const dga = Number(ally.customData.dgCardAtk ?? 0);
+    const dgh = Number(ally.customData.dgCardHp ?? 0);
+    if (dga > 0 || dgh > 0) addPermBuff(ctx, ally, dga, dgh, '黑暗之赐');
   }
   registry.heroes[getEffectiveHeroId(player)]?.onAnyMinionPlayed?.(ctx, minion);
   runTrinketsOnPlayMinion(ctx, minion);
@@ -2099,10 +2230,11 @@ export function runEndOfTurnEffects(
   registry: CardScriptRegistry,
 ): void {
   const ctx = buildRecruitContext(state, player, catalog, registry);
-  const mult = getEndOfTurnMultiplier(player.board);
+  const mult = getEndOfTurnMultiplier(player.board, player);
 
   registry.heroes[getEffectiveHeroId(player)]?.onEndOfTurn?.(ctx);
   runTrinketsEndOfTurn(ctx);
+  runDenathriusRewardEndOfTurn(ctx);
 
   for (const m of player.board.slice()) {
     const sc = registry.minions[m.cardId];

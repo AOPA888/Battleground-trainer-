@@ -43,6 +43,8 @@ export interface MinionTokenProps {
   validTarget?: boolean;
   magneticTarget?: boolean;
   tripleReady?: boolean;
+  conditionGlow?: boolean;
+  conditionBadge?: string;
   isDraggingSource?: boolean;
   isActor?: boolean;
   isTarget?: boolean;
@@ -87,6 +89,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
       validTarget = false,
       magneticTarget = false,
       tripleReady = false,
+      conditionGlow = false,
+      conditionBadge,
       isDraggingSource = false,
       lungeStyle,
       damagePopup,
@@ -147,7 +151,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     const mechanics = def?.mechanics ?? [];
     const attachedDRs = minion ? getAttachedDeathrattleDescriptions(minion, catalog) : [];
     const hasDeathrattle = mechanics.includes('DEATHRATTLE') || attachedDRs.length > 0;
-    const hasTrigger = mechanics.some((m) => TRIGGER_MECHANICS.has(m));
+    const isOneTimeMissionDone = !!minion?.missionCompleted && Boolean(def?.text?.includes('使命：'));
+    const hasTrigger = !isOneTimeMissionDone && mechanics.some((m) => TRIGGER_MECHANICS.has(m));
 
     const badgeSize = size === 'small' ? 'sm' : 'md';
 
@@ -167,6 +172,7 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
       validTarget ? 'is-valid-target' : '',
       magneticTarget ? 'is-magnetic-target' : '',
       tripleReady ? 'is-triple-ready' : '',
+      conditionGlow ? 'is-condition-glow' : '',
       isDraggingSource ? 'is-dragging-source' : '',
       recruitEnter ? 'is-entering' : '',
     ]
@@ -300,6 +306,10 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
         {/* Shop triple-ready golden aura + badge */}
         {tripleReady && <div className="hs-triple-ready-ring" />}
         {tripleReady && <div className="hs-triple-ready-badge">★ 三连</div>}
+
+        {/* Conditional trigger glow (e.g. 蓝壳始祖龟 lost last combat -> 5 gold) */}
+        {!tripleReady && conditionGlow && <div className="hs-condition-glow-ring" />}
+        {!tripleReady && conditionGlow && conditionBadge && <div className="hs-condition-glow-badge">{conditionBadge}</div>}
 
         {/* Main Oval Frame + Art */}
         <div className="hs-token-oval-frame">

@@ -1,4 +1,5 @@
 import React from 'react';
+import { CardArt } from './CardArt';
 
 export interface DiceRollVfx {
   id: number;
@@ -57,6 +58,21 @@ export interface WisdomballVfx {
   subtitle: string;
 }
 
+export interface RandomSpellCastItem {
+  cardId: string;
+  name: string;
+  text: string;
+  cost: number;
+  targetName: string;
+  repeat: number;
+}
+
+export interface RandomSpellCastVfx {
+  id: number;
+  sourceName: string;
+  spells: RandomSpellCastItem[];
+}
+
 export interface EndOfTurnLightningVfx {
   id: number;
   x: number;
@@ -71,6 +87,7 @@ interface VfxOverlayProps {
   tripleBurst: TripleBurstVfx | null;
   upgradeBurst: UpgradeBurstVfx | null;
   wisdomball?: WisdomballVfx | null;
+  randomSpellCast?: RandomSpellCastVfx | null;
   pointBursts: PointBurstVfx[];
   flyingCoins: FlyingCoinVfx[];
   floatingTexts: FloatingTextVfx[];
@@ -121,6 +138,7 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
   tripleBurst,
   upgradeBurst,
   wisdomball = null,
+  randomSpellCast = null,
   pointBursts,
   flyingCoins,
   floatingTexts,
@@ -377,6 +395,35 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
           )}
         </div>
       ))}
+
+      {/* 9. Hearthstone-style Random Spell Cast Showcase (e.g., 剧烈生长 BG37_901) */}
+      {randomSpellCast && randomSpellCast.spells.length > 0 && (
+        <div key={randomSpellCast.id} className="hs-random-spell-vfx-stage">
+          <div className="hs-random-spell-header">
+            ✨ {randomSpellCast.sourceName} · 随机施放 {randomSpellCast.spells.length} 个酒馆法术
+          </div>
+          <div className="hs-random-spell-row">
+            {randomSpellCast.spells.map((sp, idx) => (
+              <div
+                key={`${sp.cardId}_${idx}`}
+                className={`hs-random-spell-card ${sp.repeat > 1 ? 'is-doubled' : ''}`}
+                style={{ animationDelay: `${idx * 240}ms` }}
+              >
+                <div className="hs-random-spell-art-wrap">
+                  <CardArt cardId={sp.cardId} name={sp.name} className="hs-random-spell-art" />
+                  <div className="hs-random-spell-cost">{sp.cost}</div>
+                  {sp.repeat > 1 && <div className="hs-random-spell-repeat">巴琳达 ×{sp.repeat}</div>}
+                </div>
+                <div className="hs-random-spell-body">
+                  <div className="hs-random-spell-name">{sp.name}</div>
+                  <div className="hs-random-spell-desc">{sp.text}</div>
+                  <div className="hs-random-spell-target">➜ {sp.targetName}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

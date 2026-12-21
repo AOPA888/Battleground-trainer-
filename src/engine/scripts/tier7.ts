@@ -1,4 +1,4 @@
-import { computeEffectiveStats, getMinionRaces, hasTribe } from '../enchantments';
+import { computeEffectiveStats, getMinionRaces, getMinionTechLevel, hasTribe } from '../enchantments';
 import { pickRandom } from '../rng';
 import { addPermBuff, buffTavernCurrent, buffTavernPermanent, findMinionByUid, scale } from './helpers';
 import type { MinionScript } from './registry';
@@ -9,18 +9,23 @@ import type { MinionScript } from './registry';
 export const TIER7_SCRIPTS: Record<string, MinionScript> = {
   BG25_034: { // 杉德尔船长 (9/9 PIRATE) 战吼：使一个等级6或以下的友方随从变为金色。
     id: 'BG25_034',
-    needsTarget: 'friendly_non_golden_minion',
+    needsTarget: 'friendly_non_golden_le6',
     onBattlecry: (ctx, self, targetUid) => {
       const target =
         (targetUid ? findMinionByUid(ctx.player, targetUid) : null) ??
-        ctx.player.board.find((m) => !m.isGolden && (ctx.catalog.minionById[m.cardId]?.techLevel ?? 1) <= 6);
-      if (!target || target.isGolden) return;
+        ctx.player.board.find((m) => !m.isGolden && getMinionTechLevel(m, ctx.catalog) <= 6);
+      if (!target || target.isGolden || getMinionTechLevel(target, ctx.catalog) > 6) return;
       const def = ctx.catalog.minionById[target.cardId] ?? ctx.catalog.timewarpedMinionById[target.cardId];
-      if (!def || def.techLevel > 6) return;
       target.isGolden = true;
-      target.baseAttack = def.goldenAttack ?? (def.attack ?? target.baseAttack) * 2;
-      target.baseHealth = def.goldenHealth ?? (def.health ?? target.baseHealth) * 2;
-      ctx.log(`杉德尔船长将 ${def.name} 变为金色！`);
+      if (def) {
+        target.baseAttack = def.goldenAttack ?? (def.attack ?? target.baseAttack) * 2;
+        target.baseHealth = def.goldenHealth ?? (def.health ?? target.baseHealth) * 2;
+      } else {
+        target.baseAttack *= 2;
+        target.baseHealth *= 2;
+      }
+      target.customData.activatedThisTurn = false;
+      ctx.log(`杉德尔船长将 ${def?.name ?? target.cardId} 变为金色！`);
       void self;
     },
   },

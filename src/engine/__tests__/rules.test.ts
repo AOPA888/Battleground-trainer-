@@ -26,6 +26,7 @@ function makeFreshMatch(seed = 12345) {
     M1_SCRIPT_REGISTRY,
   );
   selectHumanHero(state, state.heroSelectOptions[0], catalog, M1_SCRIPT_REGISTRY);
+  state.players[0].pendingChoices = [];
   return state;
 }
 
@@ -240,7 +241,7 @@ describe('Core Battlegrounds Rules', () => {
     expect(res.ok).toBe(true);
     expect(human.shop.length).toBe(1);
     expect(human.shop[0].cardId).toBe(chosen.cardId);
-    expect(human.shop[0].frozen).toBe(true);
+    expect(human.shop[0].frozen).toBe(false);
     // 2 unchosen options + 1 replaced old minion returned -> exact pool conservation!
     expect(sumPool()).toBe(poolBefore);
   });

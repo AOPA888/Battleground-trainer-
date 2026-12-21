@@ -1,5 +1,5 @@
 import { BONUS_KEYWORD_POOL } from '../constants';
-import { getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
+import { getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import {
@@ -107,12 +107,14 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
           const pick = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === nextTier));
           if (pick) {
             offer.cardId = pick.id;
+            offer.frozen = false;
             offer.minion.cardId = pick.id;
             offer.minion.baseAttack = pick.attack;
             offer.minion.baseHealth = pick.health;
           }
         }
       }
+      ctx.player.shopFrozen = ctx.player.shop.some((o) => o.frozen);
       ctx.log('时空扭曲酒馆异变：本回合酒馆随从全部进化 +1 级（之后每回合开始自动重复）');
     },
   },
@@ -178,6 +180,7 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
           3,
           (d) => !top || d.races.includes(top),
         ),
+        { turn: ctx.state.turn, catalog: ctx.catalog, registry: ctx.registry, player: ctx.player, activeTribes: ctx.state.activeTribes },
       );
       if (opts.length) {
         ctx.enqueueChoice(ctx.player, {
@@ -274,6 +277,7 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
         const opts = attachDarkGiftsToOptions(
           ctx.rng,
           buildDiscoverMinionOptions(ctx.state, ctx.catalog, 6, 3, undefined, 6),
+          { turn: ctx.state.turn, catalog: ctx.catalog, registry: ctx.registry, player: ctx.player, activeTribes: ctx.state.activeTribes },
         );
         if (opts.length) {
           ctx.enqueueChoice(ctx.player, {
@@ -286,17 +290,22 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
       }
     },
   },
-  BG34_Treasure_955: { // 时空扭曲点金术: 选择一个随从，将其变为金色
+  BG34_Treasure_955: { // 时空扭曲点金术: 选择一个随从，将其变为金色（可点金酒馆或友方随从）
     id: 'BG34_Treasure_955',
-    needsTarget: 'friendly_non_golden_minion',
+    needsTarget: 'any_non_golden_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid) ?? ctx.player.board.find((m) => !m.isGolden);
+      const t =
+        findAnyMinionByUid(ctx.player, targetUid) ??
+        ctx.player.board.find((m) => !m.isGolden) ??
+        ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion && !o.minion.isGolden)?.minion;
       if (!t || t.isGolden) return;
       const def =
         ctx.catalog.minionById[t.cardId] ??
         ctx.catalog.timewarpedMinionById[t.cardId] ??
-        ctx.catalog.tier7ById[t.cardId];
+        ctx.catalog.tier7ById[t.cardId] ??
+        ctx.catalog.tokenById[t.cardId];
       t.isGolden = true;
+      t.customData.activatedThisTurn = false;
       if (def) {
         t.baseAttack = def.goldenAttack ?? (def.attack ?? t.baseAttack) * 2;
         t.baseHealth = def.goldenHealth ?? (def.health ?? t.baseHealth) * 2;
@@ -304,6 +313,11 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
         t.baseAttack *= 2;
         t.baseHealth *= 2;
       }
+      const shopOffer = ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion?.uid === t.uid);
+      if (shopOffer && shopOffer.cardId !== 'BG32_236') {
+        t.grantsTripleReward = true;
+      }
+      ctx.log(`时空扭曲点金术使${shopOffer ? '酒馆中的 ' : ''}${getMinionName(t, ctx.catalog)} 变为金色！`);
     },
   },
   BG34_Treasure_903: { // 时空扭曲免费酬宾: 发现3个你当前等级的随从
@@ -460,13 +474,12 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
       }
     },
   },
-  BG37_Giant_887: { // 时空扭曲智慧之球: 本回合刷新有时为有用的刷新
+  BG37_Giant_887: { // 时空扭曲智慧之球: 本回合刷新有时为有用的刷新（整回合不限次数）
     id: 'BG37_Giant_887',
     onCast: (ctx) => {
-      ctx.player.persistentData.helpfulRefreshesLeft =
-        Number(ctx.player.persistentData.helpfulRefreshesLeft ?? 0) + 6;
+      ctx.player.persistentData.helpfulRefreshesThisTurn = true;
       ctx.player.persistentData.helpfulFirstGuaranteed = true;
-      ctx.log('🔮 时空扭曲智慧之球：本回合你的刷新将触发原版「有用的刷新」（复制战队 / 一页对策卡 / 一页高星传奇 / 全馆圣盾等）！');
+      ctx.log('🔮 时空扭曲智慧之球：本回合你的所有刷新均有几率触发原版「有用的刷新」（整回合不限次数）！');
       void buildDiscoverSpellOptions;
       void hasTribe;
     },
@@ -490,9 +503,11 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
         if (pick) {
           const fresh = ctx.createMinion(pick.id, false);
           offer.cardId = pick.id;
+          offer.frozen = false;
           offer.minion = fresh;
         }
       }
+      ctx.player.shopFrozen = ctx.player.shop.some((o) => o.frozen);
       ctx.log(`时空召唤：将酒馆随从全部变形成为同等级的 ${targetRace} 随从！`);
     },
   },

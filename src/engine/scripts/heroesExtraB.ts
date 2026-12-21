@@ -1,4 +1,4 @@
-import { HERO_REQUIRED_TRIBE } from '../constants';
+import { isHeroLegalForLobby } from '../constants';
 import {
   computeEffectiveStats,
   createMinionInstance,
@@ -16,6 +16,12 @@ import {
   enqueueDarkmoonPrizeT3Choice,
   openTimewarpSession,
 } from '../timewarped';
+import {
+  advanceDenathriusQuest,
+  applyDenathriusQuestPick,
+  enqueueDenathriusQuestChoice,
+  runDenathriusRewardStartOfTurn,
+} from '../quests';
 import type { ActiveCatalog, ChoiceOption } from '../types';
 import { addPermBuff, findMinionByUid } from './helpers';
 import type { HeroScript, RecruitContext } from './registry';
@@ -118,17 +124,24 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     },
   },
 
-  // 48. 摩洛克·福尔摩斯 (0g) - 检视2个随从，猜中对手上一场战斗的随从得酒馆币
+  // 48. 摩洛克·福尔摩斯 (0g, 第2回合解锁) - 检视2个随从，猜中对手上一场战斗的随从得酒馆币
   BG23_HERO_303: {
     id: 'BG23_HERO_303',
     heroPowerCost: 0,
+    unlockTurn: 2,
     onHeroPower: (ctx) => {
+      if (ctx.state.turn < 2) return false;
       const opp = ctx.player.isHuman
         ? getHumanOpponent(ctx.state).opponent
         : pickRandom(ctx.rng, ctx.state.players.filter((p) => p.id !== ctx.player.id && p.eliminatedTurn === null));
       const oppBoard = opp?.lastKnownBoard?.minions ?? [];
-      const realCardId = pickRandom(ctx.rng, oppBoard)?.cardId ?? pickPoolMinionB(ctx, ctx.player.tavernTier);
-      const decoyCardId = pickPoolMinionB(ctx, ctx.player.tavernTier);
+      if (oppBoard.length === 0) return false;
+      const realCardId = pickRandom(ctx.rng, oppBoard)?.cardId;
+      const oppCardIds = new Set(oppBoard.map((m) => m.cardId));
+      const decoyPool = ctx.catalog.minions.filter(
+        (m) => m.techLevel <= Math.max(1, ctx.player.tavernTier) && !oppCardIds.has(m.id),
+      );
+      const decoyCardId = pickRandom(ctx.rng, decoyPool)?.id ?? pickPoolMinionB(ctx, ctx.player.tavernTier);
       if (!realCardId || !decoyCardId) return false;
       const opts: ChoiceOption[] = [
         {
@@ -206,22 +219,72 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       ctx.player.nguyenHeroId = null;
       ctx.player.heroPowerUsesLeft = 1;
       ctx.player.heroPowerUsedThisTurn = false;
+      // Official Blizzard Master Nguyen banned Hero Power pool:
+      // Excludes self, multi-turn stacking/counter heroes (incl. Dinotamer Brann TB_BaconShop_HERO_43),
+      // start-of-game / specific-turn one-time heroes, and banned scaling heroes (Cariel, VanCleef).
       const excluded = new Set([
-        'BG20_HERO_202',
-        'TB_BaconShop_HERO_40',
-        'BG35_HERO_001',
-        'BG37_HERO_301',
-        'BG34_HERO_000',
-        'BG32_HERO_002',
-        'BG30_HERO_304',
-        'BG27_HERO_801',
-        'BG20_HERO_283',
-        'TB_BaconShop_HERO_16',
+        'BG20_HERO_202',        // 阮大师自身
+        'TB_BaconShop_HERO_43', // 恐龙大师布莱恩（铜须：跨回合累计买战吼，官方禁出）
+        'TB_BaconShop_HERO_64', // 尤朵拉船长
+        'BG20_HERO_283',        // 狂风之翼
+        'TB_BaconShop_HERO_11', // 炎魔之王拉格纳罗斯
+        'TB_BaconShop_HERO_90', // 希拉斯·暗月
+        'TB_BaconShop_HERO_59', // 阿兰娜·逐星
+        'TB_BaconShop_HERO_29', // 克苏恩
+        'TB_BaconShop_HERO_78', // 齐恩瓦拉
+        'TB_BaconShop_HERO_60', // 凯尔萨斯·逐日者
+        'BG20_HERO_102',        // 萨鲁法尔大王
+        'TB_BaconShop_HERO_68', // 天空上尉库拉格
+        'BG21_HERO_020',        // 厨师曲奇
+        'BG22_HERO_007',        // 艾萨拉女王
+        'BG23_HERO_201',        // 厄祖玛特
+        'TB_BaconShop_HERO_37', // 加拉克苏斯大王
+        'TB_BaconShop_HERO_94', // 提克特斯
+        'BG36_HERO_105',        // 梦魇之王萨维斯
+        'BG22_HERO_200',        // 伊妮·积雷
+        'BG21_HERO_000',        // 凯瑞尔·罗姆
+        'TB_BaconShop_HERO_01', // 艾德温·范克里夫
+        'BG26_HERO_104',        // 摇滚教父沃恩
+        'BG28_HERO_400',        // 蛇眼
+        'TB_BaconShop_HERO_70', // 比格沃斯先生
+        // Start-of-game / specific-turn one-time heroes
+        'TB_BaconShop_HERO_33', // 馆长
+        'TB_BaconShop_HERO_93', // 恩佐斯
+        'BG31_HERO_801',        // 吉姆·雷诺
+        'BG31_HERO_811',        // 刀锋女王凯瑞甘
+        'TB_BaconShop_HERO_34', // 帕奇维克
+        'TB_BaconShop_HERO_40', // 芬利·莫格顿爵士
+        'BG22_HERO_201',        // 费林大使
+        'BG24_HERO_100',        // 德纳修斯大帝
+        'BG27_HERO_801',        // 风暴之王托里姆
+        'BG31_HERO_802',        // 阿塔尼斯
+        'BG36_HERO_101',        // 特莱斯塔斯
+        'TB_BaconShop_HERO_16', // 挂机的阿凯
+        'BG35_HERO_001',        // 吉恩，狼人国王
+        'BG30_HERO_304',        // 经理马林
+        'BG34_HERO_004',        // 米罗克
+        'BG32_HERO_002',        // 扣子
+        'BG34_HERO_000',        // 无限巨龙姆诺兹多
+        'BG37_HERO_301',        // 伊特努丝
       ]);
+      const limitedMaxOffers: Record<string, number> = {
+        TB_BaconShop_HERO_41: 1, // 雷诺·杰克逊（整局最多出现1次）
+        BG31_HERO_005: 1,        // 克隆大师泽里克（整局最多出现1次）
+        TB_BaconShop_HERO_95: 3, // 了不起的杰弗里斯（整局最多出现3次）
+        BG25_HERO_100: 3,        // 普崔塞德教授（整局最多出现3次）
+      };
+      let offeredCounts: Record<string, number> = {};
+      try {
+        offeredCounts = JSON.parse(String(ctx.player.persistentData._nguyenOfferCounts ?? '{}'));
+      } catch {
+        offeredCounts = {};
+      }
       const pool = ctx.catalog.heroes.filter((h) => {
         if (excluded.has(h.id)) return false;
-        const req = HERO_REQUIRED_TRIBE[h.id];
-        if (req && !ctx.state.activeTribes.includes(req)) return false;
+        if (h.id.startsWith('BGDUO_')) return false;
+        const maxOffer = limitedMaxOffers[h.id];
+        if (maxOffer !== undefined && (offeredCounts[h.id] ?? 0) >= maxOffer) return false;
+        if (!isHeroLegalForLobby(h.id, ctx.state.activeTribes)) return false;
         const sc = ctx.registry.heroes[h.id];
         if (!sc) return false;
         if (sc.unlockTurn && ctx.state.turn < sc.unlockTurn) return false;
@@ -230,6 +293,12 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         return true;
       });
       const picks = sampleWithoutReplacement(ctx.rng, pool, Math.min(2, pool.length));
+      for (const p of picks) {
+        if (limitedMaxOffers[p.id] !== undefined) {
+          offeredCounts[p.id] = (offeredCounts[p.id] ?? 0) + 1;
+        }
+      }
+      ctx.player.persistentData._nguyenOfferCounts = JSON.stringify(offeredCounts);
       if (picks.length > 0) {
         ctx.enqueueChoice(ctx.player, {
           kind: 'DISCOVER_HERO_POWER',
@@ -412,18 +481,8 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         });
       }
     },
-    onFriendlyDiedInCombat: (ctx, dead) => {
-      if (!dead.customData._tamsinDr) return;
-      const st = computeEffectiveStats(dead, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
-      const atk = Math.max(0, st.attack);
-      const hp = Math.max(0, st.maxHealth);
-      for (const ally of ctx.friendlyBoard) {
-        const allySt = computeEffectiveStats(ally, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
-        if (ally.uid !== dead.uid && allySt.health > 0) {
-          ctx.addCombatBuff(ctx.side, ally, atk, hp, '护命匣');
-        }
-      }
-    },
+    // Note: _tamsinDr resolves inside combat.ts triggerSideDR AFTER innate & summoning Deathrattles
+    // (e.g., Skeleton summons) so newly summoned tokens receive the Phylactery buff & Titus scales it!
   },
 
   // 61. 塔维什·雷矛 (0g) - 移除一个酒馆随从，下场战斗有空位时向敌方发射该随从
@@ -445,6 +504,9 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     },
     onStartOfCombat: (ctx) => {
       ctx.friendlyPlayer.persistentData._tavishFired = false;
+      if (ctx.friendlyPlayer.heroPowerCustomData.tavishCardId && ctx.friendlyBoard.length < 7) {
+        HERO_SCRIPTS_EXTRA_B.BG22_HERO_000.onBoardSpaceOpened?.(ctx);
+      }
     },
     onBoardSpaceOpened: (ctx) => {
       const cid = String(ctx.friendlyPlayer.heroPowerCustomData.tavishCardId ?? '');
@@ -491,9 +553,11 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     onStartOfTurn: (ctx) => {
       if (ctx.state.turn === 1 && !ctx.player.heroPowerCustomData.telestrasDone) {
         ctx.player.heroPowerCustomData.telestrasDone = true;
+        // 官方例外：特莱斯塔斯第1回合发现第7回合解锁的5本黑暗之赐，按第7回合档位匹配词条
         const opts = attachDarkGiftsToOptions(
           ctx.rng,
           buildDiscoverMinionOptions(ctx.state, ctx.catalog, 5, 3, undefined, 5),
+          { turn: 7, catalog: ctx.catalog, registry: ctx.registry, player: ctx.player, activeTribes: ctx.state.activeTribes },
         );
         if (opts.length > 0) {
           ctx.enqueueChoice(ctx.player, {
@@ -1128,6 +1192,32 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     id: 'BG34_HERO_002',
     isPassive: true,
   },
+
+  // 92. 德纳修斯大帝 - 悬案疑云：对战开始时从2个任务与奖励中选择一个
+  BG24_HERO_100: {
+    id: 'BG24_HERO_100',
+    isPassive: true,
+    onStartOfTurn: (ctx) => {
+      if (ctx.state.turn === 1) {
+        enqueueDenathriusQuestChoice(ctx);
+      }
+      const pendingDeaths = Number(ctx.player.persistentData._denathriusCombatDeaths ?? 0);
+      if (pendingDeaths > 0) {
+        ctx.player.persistentData._denathriusCombatDeaths = 0;
+        advanceDenathriusQuest(ctx, ctx.player, 'FRIENDLY_DEATH', pendingDeaths);
+      }
+      const pendingAttacks = Number(ctx.player.persistentData._denathriusCombatAttacks ?? 0);
+      if (pendingAttacks > 0) {
+        ctx.player.persistentData._denathriusCombatAttacks = 0;
+        advanceDenathriusQuest(ctx, ctx.player, 'ATTACK', pendingAttacks);
+      }
+      runDenathriusRewardStartOfTurn(ctx);
+    },
+    onFriendlyDiedInCombat: (ctx) => {
+      ctx.friendlyPlayer.persistentData._denathriusCombatDeaths =
+        Number(ctx.friendlyPlayer.persistentData._denathriusCombatDeaths ?? 0) + 1;
+    },
+  },
 };
 
 export function resolveExtraHeroChoiceB(
@@ -1135,6 +1225,10 @@ export function resolveExtraHeroChoiceB(
   effectKey: string,
   option: ChoiceOption,
 ): boolean {
+  if (effectKey === 'DENATHRIUS_QUEST_PICK') {
+    applyDenathriusQuestPick(ctx, option.id);
+    return true;
+  }
   if (effectKey === 'extra_hero_holmes') {
     if (option.id === 'real') {
       ctx.addSpellToHand(ctx.player, 'BG28_810');

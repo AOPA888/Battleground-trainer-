@@ -1,4 +1,4 @@
-import { HERO_REQUIRED_TRIBE, NON_TRIPLABLE_CARD_IDS } from '../constants';
+import { NON_TRIPLABLE_CARD_IDS, isHeroLegalForLobby } from '../constants';
 import {
   computeEffectiveStats,
   createMinionInstance,
@@ -249,6 +249,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
       const opts: ChoiceOption[] = pair.map((p) => ({
         id: p.id,
         kind: 'CUSTOM',
+        cardId: p.heroId,
         label: p.name,
         description: `等级 ${p.tavernTier} · 生命 ${p.health}`,
       }));
@@ -304,10 +305,10 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     heroPowerCost: 0,
     onHeroPower: (ctx) => {
       const opts: ChoiceOption[] = [
-        { id: 'earth', kind: 'CUSTOM', label: '大地祈咒', description: '战斗开始时：使最左边的随从获得+3生命值和嘲讽。' },
-        { id: 'fire', kind: 'CUSTOM', label: '火焰祈咒', description: '战斗开始时：使你最左边的随从攻击力翻倍。' },
-        { id: 'lightning', kind: 'CUSTOM', label: '闪电祈咒', description: '战斗开始时：对3个随机敌方随从造成2点伤害。' },
-        { id: 'water', kind: 'CUSTOM', label: '水流祈咒', description: '战斗开始时：使你最右边的随从获得+3/+3和圣盾。' },
+        { id: 'earth', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t1', label: '大地祈咒', description: '战斗开始时：使4个随机友方随从获得“亡语：召唤一个1/1的元素”。' },
+        { id: 'fire', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t2', label: '火焰祈咒', description: '战斗开始时：使你最左边的随从攻击力翻倍。' },
+        { id: 'lightning', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t3', label: '闪电祈咒', description: '战斗开始时：对5个随机敌方随从造成1点伤害。' },
+        { id: 'water', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t4', label: '水流祈咒', description: '战斗开始时：使你最右边的随从获得+3生命值和嘲讽。' },
       ];
       ctx.enqueueChoice(ctx.player, {
         kind: 'CHOOSE_ONE',
@@ -322,19 +323,23 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
       const elem = String(ctx.friendlyPlayer.heroPowerCustomData.brukanElem ?? '');
       if (!elem || ctx.friendlyBoard.length === 0) return;
       if (elem === 'earth') {
-        ctx.addCombatBuff(ctx.side, ctx.friendlyBoard[0], 0, 3, '大地祈咒', ['TAUNT']);
+        const targets = sampleWithoutReplacement(ctx.rng, ctx.friendlyBoard, Math.min(4, ctx.friendlyBoard.length));
+        for (const t of targets) {
+          t.customData.extraElemDeathrattles = Number(t.customData.extraElemDeathrattles ?? 0) + 1;
+        }
+        ctx.emit('START_OF_COMBAT', `大地祈咒：为 ${targets.length} 个友方随从赋予召唤 1/1 元素的亡语！`, { side: ctx.side });
       } else if (elem === 'fire') {
         const left = ctx.friendlyBoard[0];
         const atk = computeEffectiveStats(left, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog).attack;
         ctx.addCombatBuff(ctx.side, left, atk, 0, '火焰祈咒');
       } else if (elem === 'lightning') {
-        const targets = sampleWithoutReplacement(ctx.rng, ctx.enemyBoard, Math.min(3, ctx.enemyBoard.length));
+        const targets = sampleWithoutReplacement(ctx.rng, ctx.enemyBoard, Math.min(5, ctx.enemyBoard.length));
         for (const t of targets) {
-          ctx.dealDamageToMinion(ctx.side === 'A' ? 'B' : 'A', t, 2, ctx.side, null, false);
+          ctx.dealDamageToMinion(ctx.side === 'A' ? 'B' : 'A', t, 1, ctx.side, null, false);
         }
       } else if (elem === 'water') {
         const right = ctx.friendlyBoard[ctx.friendlyBoard.length - 1];
-        ctx.addCombatBuff(ctx.side, right, 3, 3, '水流祈咒', ['DIVINE_SHIELD']);
+        ctx.addCombatBuff(ctx.side, right, 0, 3, '水流祈咒', ['TAUNT']);
       }
     },
   },
@@ -465,14 +470,19 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
   BG22_HERO_002: {
     id: 'BG22_HERO_002',
     isPassive: true,
+    unlockTurn: 7,
     onStartOfTurn: (ctx) => {
       ctx.player.persistentData.drekUnlocked = ctx.state.turn >= 7;
     },
     onStartOfCombat: (ctx) => {
       ctx.friendlyPlayer.persistentData._drekDone = false;
+      if (ctx.turn >= 7) ctx.friendlyPlayer.persistentData.drekUnlocked = true;
+      if (ctx.friendlyPlayer.persistentData.drekUnlocked && ctx.friendlyBoard.length > 0 && ctx.friendlyBoard.length < 7) {
+        HERO_SCRIPTS_EXTRA_A.BG22_HERO_002.onBoardSpaceOpened?.(ctx);
+      }
     },
     onBoardSpaceOpened: (ctx) => {
-      if (!ctx.friendlyPlayer.persistentData.drekUnlocked) return;
+      if (ctx.turn < 7 && !ctx.friendlyPlayer.persistentData.drekUnlocked) return;
       if (ctx.friendlyPlayer.persistentData._drekDone) return;
       if (ctx.friendlyBoard.length === 0 || ctx.friendlyBoard.length >= 7) return;
       ctx.friendlyPlayer.persistentData._drekDone = true;
@@ -535,6 +545,9 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     },
     onStartOfCombat: (ctx) => {
       ctx.friendlyPlayer.persistentData._ozumatDone = false;
+      if (ctx.friendlyBoard.length < 7) {
+        HERO_SCRIPTS_EXTRA_A.BG23_HERO_201.onBoardSpaceOpened?.(ctx);
+      }
     },
     onBoardSpaceOpened: (ctx) => {
       if (ctx.friendlyPlayer.persistentData._ozumatDone) return;
@@ -604,8 +617,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
         ctx.player.heroPowerCustomData.finleyDone = true;
         const pool = ctx.catalog.heroes.filter((h) => {
           if (h.id === 'TB_BaconShop_HERO_40' || h.id === 'BG35_HERO_001') return false;
-          const req = HERO_REQUIRED_TRIBE[h.id];
-          return !req || ctx.state.activeTribes.includes(req);
+          return isHeroLegalForLobby(h.id, ctx.state.activeTribes);
         });
         const picks = sampleWithoutReplacement(ctx.rng, pool, Math.min(3, pool.length));
         if (picks.length > 0) {
@@ -970,9 +982,9 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
           title: '凯瑞尔·罗姆：选择一项英雄技能提升',
           sourceCardId: 'BG21_HERO_000',
           options: [
-            { id: 'atk', kind: 'CUSTOM', label: '提升攻击力 (+2/+0)', description: '信念使随从额外获得 +2 攻击力。' },
-            { id: 'hp', kind: 'CUSTOM', label: '提升生命值 (+0/+2)', description: '信念使随从额外获得 +2 生命值。' },
-            { id: 'cnt', kind: 'CUSTOM', label: '增加目标 (+1个随从)', description: '信念额外作用于 1 个友方随从。' },
+            { id: 'atk', kind: 'CUSTOM', cardId: 'BG21_HERO_000p', label: '提升攻击力 (+2/+0)', description: '信念使随从额外获得 +2 攻击力。' },
+            { id: 'hp', kind: 'CUSTOM', cardId: 'BG21_HERO_000p', label: '提升生命值 (+0/+2)', description: '信念使随从额外获得 +2 生命值。' },
+            { id: 'cnt', kind: 'CUSTOM', cardId: 'BG21_HERO_000p', label: '增加目标 (+1个随从)', description: '信念额外作用于 1 个友方随从。' },
           ],
           effectKey: 'extra_hero_cariel_upgrade',
         });
@@ -1050,7 +1062,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
           ctx.player.heroPowerCustomData.galeTurns = 0;
           ctx.player.heroPowerCustomData.galeRoute = '';
           if (route === 'westfall') {
-            if (ctx.player.board[0]) addPermBuff(ctx, ctx.player.board[0], 3, 3, '西部荒野航线');
+            if (ctx.player.board[0]) addPermBuff(ctx, ctx.player.board[0], 2, 2, '西部荒野航线');
           } else if (route === 'ironforge') {
             ctx.player.gold += 2;
             ctx.log('狂风之翼：抵达铁炉堡，获得 2 枚铸币！');
@@ -1078,9 +1090,9 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
         title: '狂风之翼：选择航线',
         sourceCardId: 'BG20_HERO_283',
         options: [
-          { id: 'westfall', kind: 'CUSTOM', label: '西部荒野（1回合）', description: '抵达时：使你最左边的随从获得+3/+3。' },
-          { id: 'ironforge', kind: 'CUSTOM', label: '铁炉堡（3回合）', description: '抵达时：获得 2 枚铸币。' },
-          { id: 'eastern', kind: 'CUSTOM', label: '东瘟疫之地（5回合）', description: '抵达时：发现一个当前等级的随从。' },
+          { id: 'westfall', kind: 'CUSTOM', cardId: 'BG20_HERO_283p_t1', label: '西部荒野（1回合）', description: '1回合后，使你最左边的随从获得+2/+2。' },
+          { id: 'ironforge', kind: 'CUSTOM', cardId: 'BG20_HERO_283p_t2', label: '铁炉堡（2回合）', description: '2回合后，获得2枚铸币。' },
+          { id: 'eastern', kind: 'CUSTOM', cardId: 'BG20_HERO_283p_t3', label: '东瘟疫之地（3回合）', description: '3回合后，发现一个你当前等级的随从。' },
         ],
         effectKey: 'extra_hero_galewing',
       });
@@ -1211,6 +1223,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
         const opts = attachDarkGiftsToOptions(
           ctx.rng,
           buildDiscoverMinionOptions(ctx.state, ctx.catalog, ctx.player.tavernTier, 3),
+          { turn: ctx.state.turn, catalog: ctx.catalog, registry: ctx.registry, player: ctx.player, activeTribes: ctx.state.activeTribes },
         );
         if (opts.length > 0) {
           ctx.enqueueChoice(ctx.player, {
@@ -1347,7 +1360,7 @@ export function resolveExtraHeroChoiceA(
   }
   if (effectKey === 'extra_hero_galewing') {
     ctx.player.heroPowerCustomData.galeRoute = option.id;
-    ctx.player.heroPowerCustomData.galeTurns = option.id === 'westfall' ? 1 : option.id === 'ironforge' ? 3 : 5;
+    ctx.player.heroPowerCustomData.galeTurns = option.id === 'westfall' ? 1 : option.id === 'ironforge' ? 2 : 3;
     ctx.log(`狂风之翼：起飞前往 ${option.label}！`);
     return true;
   }

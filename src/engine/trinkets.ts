@@ -56,20 +56,82 @@ function parseZhCount(raw: string | undefined, fallback = 1): number {
   return ZH_NUM[raw] ?? fallback;
 }
 
+const REMOVED_TRINKET_KEYWORDS = [
+  '纳迦',
+  '塑造法术',
+  '92牌',
+  '碎地者',
+  '奥术巨怪',
+  '极性B-Box',
+  '显眼的骑手',
+  '复映透镜',
+  '上锁宝箱',
+  '展馆餐具',
+  '灵魂回溯者',
+  '潮汐先知摩戈尔',
+  '恩佐斯的鱼',
+];
+
+const TRIBE_FALLBACK_ART: Record<string, string> = {
+  BEAST: 'BGS_018',
+  DEMON: 'BG37_007',
+  DRAGON: 'BGS_041',
+  ELEMENTAL: 'BG31_818',
+  MECHANICAL: 'BG29_611',
+  MURLOC: 'BG32_330',
+  PIRATE: 'BG33_823',
+  QUILBOAR: 'BG20_301',
+  UNDEAD: 'BG25_008',
+  ABERRATION: 'BG36_099',
+};
+
+export function getTrinketArtCardId(t: TrinketDef, catalog: ActiveCatalog): string {
+  if (t.id === 'BG30_MagicItem_418') return 'BG_LOE_077'; // 铜须肖像
+  const m = t.text.match(/获取一张([\u4e00-\u9fff·\-A-Za-z0-9]{2,16}?)(?:和一张|[。，\n]|$)/);
+  if (m) {
+    const targetId = findMinionByNameFragment(catalog, m[1]);
+    if (targetId) return targetId;
+    const spell = catalog.tavernSpells.find((s) => s.name === m[1] || s.name.includes(m[1]));
+    if (spell) return spell.id;
+  }
+  if (t.races && t.races.length > 0 && TRIBE_FALLBACK_ART[t.races[0]]) {
+    return TRIBE_FALLBACK_ART[t.races[0]];
+  }
+  return t.tier === 'GREATER' ? 'BG28_830' : 'BG28_849';
+}
+
 /**
  * Returns all official trinkets of `tier` legal in the current lobby's 5 active tribes.
+ * Strictly excludes removed Naga trinkets and portraits referencing removed/inactive minions.
  */
 export function getLegalTrinketsForLobby(
   tier: 'LESSER' | 'GREATER',
   activeTribes: string[],
   excludeIds?: Set<string>,
+  catalog?: ActiveCatalog,
 ): TrinketDef[] {
   const pool = tier === 'LESSER' ? LESSER_TRINKETS : GREATER_TRINKETS;
   const activeSet = new Set(activeTribes);
   return pool.filter((t) => {
     if (excludeIds?.has(t.id)) return false;
-    if (!t.races || t.races.length === 0) return true;
-    return t.races.every((r) => activeSet.has(r));
+    if (t.races?.includes('NAGA')) return false;
+    const combined = `${t.name} ${t.text}`;
+    if (REMOVED_TRINKET_KEYWORDS.some((kw) => combined.includes(kw))) return false;
+    if (t.races && t.races.length > 0 && !t.races.every((r) => activeSet.has(r))) return false;
+    // For Portrait trinkets, ensure the referenced minion/spell actually exists in the current active pool
+    if (catalog && t.name.includes('肖像') && t.id !== 'BG30_MagicItem_418') {
+      const m = t.text.match(/获取一张([\u4e00-\u9fff·\-A-Za-z0-9]{2,16}?)(?:和一张|[。，\n]|$)/);
+      if (m) {
+        const frag = m[1];
+        const isGeneric = /随机|等级|法术|鲜血宝石|铸币|悬赏|香蕉|点金|复制|护甲|奖品|饰品|畸变|磁力|机械|恶魔|野兽|鱼人|海盗|龙|亡灵|元素|野猪人|投球手/.test(frag);
+        if (!isGeneric) {
+          const foundMinion = findMinionByNameFragment(catalog, frag);
+          const foundSpell = catalog.tavernSpells.find((s) => s.name === frag || s.name.includes(frag));
+          if (!foundMinion && !foundSpell) return false;
+        }
+      }
+    }
+    return true;
   });
 }
 
@@ -90,7 +152,7 @@ export function rollTrinketOptions(
   if (player.lesserTrinketId) owned.add(player.lesserTrinketId);
   if (player.majorTrinketId) owned.add(player.majorTrinketId);
 
-  const legal = getLegalTrinketsForLobby(tier, state.activeTribes, owned);
+  const legal = getLegalTrinketsForLobby(tier, state.activeTribes, owned, catalog);
   if (legal.length === 0) return [];
 
   // Count player's board tribes
@@ -136,7 +198,7 @@ export function rollTrinketOptions(
     return {
       id: t.id,
       kind: 'CUSTOM' as const,
-      cardId: t.id,
+      cardId: getTrinketArtCardId(t, catalog),
       label: `${t.name}（${effCost}铸币）`,
       sublabel: tier === 'LESSER' ? '小型饰品' : '大型饰品',
       description: t.text,
@@ -363,10 +425,26 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
     return;
   }
 
+  if (tr.id === 'BG30_MagicItem_418' && !isRepeat) {
+    // 铜须肖像: 获取一张布莱恩·铜须和一张随机战吼随从牌。你的布莱恩·铜须视为鱼人和龙。
+    p.persistentData.brannIsMurlocDragon = true;
+    const brann = ctx.addMinionToHand(p, 'BG_LOE_077', false, { checkTriple: true, allowOverflow: true });
+    if (brann) brann.racesOverride = ['MURLOC', 'DRAGON'];
+    for (const m of p.board) if (m.cardId === 'BG_LOE_077') m.racesOverride = ['MURLOC', 'DRAGON'];
+    for (const hc of p.hand) if (hc.kind === 'MINION' && hc.minion?.cardId === 'BG_LOE_077') hc.minion.racesOverride = ['MURLOC', 'DRAGON'];
+    const bcPool = ctx.catalog.minions.filter((m) => m.mechanics.includes('BATTLECRY') && m.techLevel <= p.tavernTier);
+    const bcPick = pickRandom(ctx.rng, bcPool);
+    if (bcPick) {
+      ctx.addMinionToHand(p, bcPick.id, false, { checkTriple: true, allowOverflow: true });
+    }
+    ctx.log('铜须肖像：获取了一张布莱恩·铜须和一张随机战吼随从牌！');
+    return;
+  }
+
   if (tr.id === 'BG35_MagicItem_816t' && !isRepeat) {
     // 未知宝珠: 随机获取一项大型饰品和4枚铸币
     p.gold += 4;
-    const other = pickRandom(ctx.rng, getLegalTrinketsForLobby('GREATER', ctx.state.activeTribes, new Set([tr.id])));
+    const other = pickRandom(ctx.rng, getLegalTrinketsForLobby('GREATER', ctx.state.activeTribes, new Set([tr.id]), ctx.catalog));
     if (other) {
       p.majorTrinketId = other.id;
       triggerImmediateTextEffect(ctx, other, false);
@@ -464,7 +542,7 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
     }
   } else if (txt.includes('获取') && !txt.includes('在你购买') && !txt.includes('在你出售') && !txt.includes('复仇') && !txt.includes('死亡后')) {
     // Specific portrait/named minion: 获取一张XXX。
-    const namedM = txt.match(/获取一张([\u4e00-\u9fff·\-]{2,12})(?:[。，\n]|$)/);
+    const namedM = txt.match(/获取一张([\u4e00-\u9fff·\-A-Za-z0-9]{2,16}?)(?:和一张|[。，\n]|$)/);
     if (namedM) {
       const frag = namedM[1];
       if (frag.includes('战吼')) {

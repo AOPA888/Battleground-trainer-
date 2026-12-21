@@ -37,14 +37,21 @@ const BOUNTY_IDS = ['BG33_815', 'BG33_812', 'BG33_813', 'BG33_811', 'BG33_814'];
 export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   // === ABERRATION (6) ===
   BG37_Giant_523: { id: 'BG37_Giant_523' }, // 时空扭曲公爵 (光环在 enchantments.ts)
-  BG37_Giant_520: { // 时空扭曲通灵师 (2c)
+  BG37_Giant_520: { // 时空扭曲通灵师 (2c): 复生。发动（0）：弃掉一张牌，使你最左边的畸变怪获得复生。
     id: 'BG37_Giant_520',
-    onBattlecry: (ctx, self) => {
-      for (let i = 0; i < scale(1, self.isGolden); i++) {
-        const pool = ctx.catalog.minions.filter((m) => m.races.includes('ABERRATION') && m.techLevel <= ctx.player.tavernTier);
-        const p = pickRandom(ctx.rng, pool);
-        if (p) ctx.addMinionToHand(ctx.player, p.id, false);
+    activateCost: 0,
+    onActivate: (ctx, self) => {
+      if (ctx.player.hand.length === 0) return false;
+      ctx.discardHandCard(ctx.player, ctx.player.hand[0].uid);
+      const ab = ctx.player.board.find((m) => hasTribe(m, 'ABERRATION', ctx.catalog));
+      if (ab) {
+        ctx.addBonusKeywordToMinion(ctx.player, ab, 'REBORN', false, '时空扭曲通灵师');
+        if (self.isGolden) {
+          const secondAb = ctx.player.board.find((m) => m.uid !== ab.uid && hasTribe(m, 'ABERRATION', ctx.catalog));
+          if (secondAb) ctx.addBonusKeywordToMinion(ctx.player, secondAb, 'REBORN', false, '时空扭曲通灵师');
+        }
       }
+      return true;
     },
   },
   BG37_Giant_524: { // 时空扭曲腐质: 对本随从施放法术后获取一张成长软泥怪（每回合限2次）
@@ -561,14 +568,18 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG37_Giant_805: { // 时空扭曲真菌学家: 回合结束获取随机鱼人
+  BG37_Giant_805: { // 时空扭曲真菌学家: 发动（2）：发现一张酒馆法术牌，获取一张1/1的鱼人并教会它该法术。
     id: 'BG37_Giant_805',
-    onEndOfTurn: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.races.includes('MURLOC') && m.techLevel <= ctx.player.tavernTier);
+    activateCost: 2,
+    onActivate: (ctx, self) => {
+      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const sp = pickRandom(ctx.rng, spells);
       for (let i = 0; i < scale(1, self.isGolden); i++) {
-        const p = pickRandom(ctx.rng, pool);
-        if (p) ctx.addMinionToHand(ctx.player, p.id, false);
+        const m = ctx.createMinion('BG22_403', false, { baseAttack: 1, baseHealth: 1 });
+        ctx.addCardToHand(ctx.player, { uid: ctx.nextUid('h'), kind: 'MINION', cardId: m.cardId, cost: 3, minion: m });
+        if (sp) ctx.addSpellToHand(ctx.player, sp.id);
       }
+      return true;
     },
   },
   BG34_Giant_017: { // 时空扭曲寻宝鱼人: 嘲讽，亡语随机使手牌随从+10/+10并召唤
@@ -714,18 +725,36 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG37_Giant_895: { // 时空扭曲高级侦查员: 出售发现带黑暗之赐的等级2随从（每回合提升）
+  BG37_Giant_895: { // 时空扭曲高级侦查员: 出售发现带黑暗之赐的等级2随从（每回合提升；Patch 37.2.1: 7本解锁时可提升至7本）
     id: 'BG37_Giant_895',
-    onStartOfTurn: (_ctx, self) => {
-      self.customData.scoutTier = Math.min(6, Number(self.customData.scoutTier ?? 2) + 1);
+    onStartOfTurn: (ctx, self) => {
+      const maxTier = ctx.player.tavernTier >= 7 ? 7 : 6;
+      self.customData.scoutTier = Math.min(maxTier, Number(self.customData.scoutTier ?? 2) + 1);
     },
     onSell: (ctx, self) => {
-      const tier = Math.min(6, Number(self.customData.scoutTier ?? 2));
+      const maxTier = ctx.player.tavernTier >= 7 ? 7 : 6;
+      const tier = Math.min(maxTier, Number(self.customData.scoutTier ?? 2));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
-        const opts = attachDarkGiftsToOptions(
-          ctx.rng,
-          buildDiscoverMinionOptions(ctx.state, ctx.catalog, tier, 3, undefined, tier),
-        );
+        const rawOpts =
+          tier >= 7 && ctx.catalog.tier7Minions.length > 0
+            ? sampleWithoutReplacement(ctx.rng, ctx.catalog.tier7Minions, Math.min(3, ctx.catalog.tier7Minions.length)).map((m) => ({
+                id: m.id,
+                kind: 'MINION' as const,
+                cardId: m.id,
+                label: m.name,
+                description: m.text,
+                techLevel: 7,
+                attack: m.attack,
+                health: m.health,
+              }))
+            : buildDiscoverMinionOptions(ctx.state, ctx.catalog, tier, 3, undefined, tier);
+        const opts = attachDarkGiftsToOptions(ctx.rng, rawOpts, {
+          turn: ctx.state.turn,
+          catalog: ctx.catalog,
+          registry: ctx.registry,
+          player: ctx.player,
+          activeTribes: ctx.state.activeTribes,
+        });
         if (opts.length) {
           ctx.enqueueChoice(ctx.player, {
             kind: 'DISCOVER_MINION',
@@ -819,14 +848,78 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onActivate: (ctx, self, targetUid) => {
       const t = (targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null) ?? ctx.player.board.find((m) => m.uid !== self.uid);
       if (!t) return false;
-      const cid = t.cardId;
+      const eff = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
+      const snap = {
+        cardId: t.cardId,
+        isGolden: t.isGolden,
+        attack: eff.attack,
+        health: eff.maxHealth,
+        keywords: Array.from(getMinionKeywords(t)),
+        customData: { ...t.customData },
+      };
+      self.customData.copiedGraveCardId = t.cardId;
+      self.customData.copiedGraveSnapshotJson = JSON.stringify(snap);
       ctx.destroyFriendlyMinionInRecruit(ctx.player, t.uid, '时空扭曲盗墓贼');
-      self.customData.copiedGraveCardId = cid;
+      const tName = ctx.catalog.minionById[t.cardId]?.name ?? ctx.catalog.timewarpedMinionById[t.cardId]?.name ?? ctx.catalog.tier7ById[t.cardId]?.name ?? t.cardId;
+      ctx.log(`时空扭曲盗墓贼：直到下回合获得“亡语：召唤 ${snap.isGolden ? '金色' : ''}${tName}（${snap.attack}/${snap.health}）”`);
       return true;
     },
     onDeathrattle: (ctx, self, idx) => {
-      const cid = String(self.customData.copiedGraveCardId ?? '');
-      if (cid) for (let i = 0; i < scale(1, self.isGolden); i++) ctx.summonAt(ctx.side, cid, idx + i, false);
+      const raw = typeof self.customData.copiedGraveSnapshotJson === 'string' ? self.customData.copiedGraveSnapshotJson : '';
+      let snap: { cardId: string; isGolden?: boolean; attack?: number; health?: number; keywords?: string[]; customData?: Record<string, string | number | boolean> } | null = null;
+      if (raw) {
+        try {
+          snap = JSON.parse(raw);
+        } catch {
+          snap = null;
+        }
+      }
+      const cid = snap?.cardId || String(self.customData.copiedGraveCardId ?? '');
+      if (!cid) return;
+      const cnt = scale(1, self.isGolden);
+      for (let i = 0; i < cnt; i++) {
+        ctx.summonAt(
+          ctx.side,
+          cid,
+          idx + i,
+          !!snap?.isGolden,
+          snap
+            ? {
+                baseAttack: snap.attack,
+                baseHealth: snap.health,
+                baseKeywords: Array.isArray(snap.keywords) ? (snap.keywords as import('../types').Keyword[]) : undefined,
+                customData: snap.customData ? { ...snap.customData } : undefined,
+              }
+            : undefined,
+        );
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const raw = typeof self.customData.copiedGraveSnapshotJson === 'string' ? self.customData.copiedGraveSnapshotJson : '';
+      let snap: { cardId: string; isGolden?: boolean; attack?: number; health?: number; keywords?: string[]; customData?: Record<string, string | number | boolean> } | null = null;
+      if (raw) {
+        try {
+          snap = JSON.parse(raw);
+        } catch {
+          snap = null;
+        }
+      }
+      const cid = snap?.cardId || String(self.customData.copiedGraveCardId ?? '');
+      if (!cid) return;
+      const cnt = scale(1, self.isGolden);
+      for (let i = 0; i < cnt; i++) {
+        const summoned = ctx.summonMinionInRecruit(ctx.player, cid, !!snap?.isGolden);
+        if (summoned && snap) {
+          if (typeof snap.attack === 'number') summoned.baseAttack = snap.attack;
+          if (typeof snap.health === 'number') summoned.baseHealth = snap.health;
+          if (Array.isArray(snap.keywords)) {
+            summoned.baseKeywords = Array.from(new Set(snap.keywords as import('../types').Keyword[]));
+          }
+          if (snap.customData) {
+            summoned.customData = { ...summoned.customData, ...snap.customData };
+          }
+        }
+      }
     },
   },
 

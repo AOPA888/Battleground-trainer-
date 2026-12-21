@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getActiveCatalog } from './data/catalogLoader';
 import { runAiRecruitTurn } from './engine/ai';
-import { KEYWORD_LABELS_ZH, MAX_BOARD_SIZE, TRIBE_COLORS, TRIBE_LABELS_ZH, getDamageCap } from './engine/constants';
+import { COLORFUL_WHELP_SET, KEYWORD_LABELS_ZH, MAX_BOARD_SIZE, TRIBE_COLORS, TRIBE_LABELS_ZH, getDamageCap } from './engine/constants';
+import { AKAZ_SECRET_BY_ID } from './engine/scripts/heroesSpecial6';
 import {
   computeEffectiveStats,
   getAttachedDeathrattleDescriptions,
@@ -35,6 +36,7 @@ import {
   reorderBoard,
   previewEndOfTurnSteps,
   resolvePendingChoice,
+  runEndOfTurnEffects,
   sellMinion,
   toggleFreezeShop,
   upgradeTavern,
@@ -93,6 +95,8 @@ import {
   type FlyingCoinVfx,
   type PointBurstVfx,
   type TripleBurstVfx,
+  type RandomSpellCastItem,
+  type RandomSpellCastVfx,
   type UpgradeBurstVfx,
   type WisdomballVfx,
 } from './components/VfxOverlay';
@@ -111,6 +115,8 @@ import {
 import type { OddsWorkerRequest, OddsWorkerResponse } from './workers/oddsWorker';
 
 type DragBase = {
+  pointerId?: number;
+  pointerType?: string;
   startX: number;
   startY: number;
   x: number;
@@ -196,6 +202,7 @@ export default function App() {
   const [tripleBurstVfx, setTripleBurstVfx] = useState<TripleBurstVfx | null>(null);
   const [upgradeBurstVfx, setUpgradeBurstVfx] = useState<UpgradeBurstVfx | null>(null);
   const [wisdomballVfx, setWisdomballVfx] = useState<WisdomballVfx | null>(null);
+  const [randomSpellCastVfx, setRandomSpellCastVfx] = useState<RandomSpellCastVfx | null>(null);
   const [pointBursts, setPointBursts] = useState<PointBurstVfx[]>([]);
   const [flyingCoins, setFlyingCoins] = useState<FlyingCoinVfx[]>([]);
   const [floatingTexts, setFloatingTexts] = useState<FloatingTextVfx[]>([]);
@@ -555,6 +562,33 @@ export default function App() {
         }, 2200);
       }
 
+      const prevRandomSpellNonce = Number(pH.persistentData.randomCastSpellNonce ?? 0);
+      const nextRandomSpellNonce = Number(nH.persistentData.randomCastSpellNonce ?? 0);
+      if (nextRandomSpellNonce > prevRandomSpellNonce) {
+        const rawSpells = nH.persistentData.lastRandomCastSpells;
+        if (typeof rawSpells === 'string' && rawSpells.length > 2) {
+          try {
+            const spells = JSON.parse(rawSpells) as RandomSpellCastItem[];
+            if (Array.isArray(spells) && spells.length > 0) {
+              const id = vfxIdRef.current++;
+              setRandomSpellCastVfx({ id, sourceName: '剧烈生长', spells });
+              sfx.playSpell();
+              spells.forEach((_, idx) => {
+                if (idx > 0) {
+                  window.setTimeout(() => sfx.playSpell(), idx * 240);
+                }
+              });
+              const durationMs = 2600 + spells.length * 240;
+              window.setTimeout(() => {
+                setRandomSpellCastVfx((curr) => (curr && curr.id === id ? null : curr));
+              }, durationMs);
+            }
+          } catch {
+            // ignore malformed JSON
+          }
+        }
+      }
+
       const prevBoardMap = new Map(pH.board.map((m) => [m.uid, m]));
       const addedUids: string[] = [];
       const buffedUids: string[] = [];
@@ -721,6 +755,14 @@ export default function App() {
       if (eotSteps.length > 0) {
         endingTurnRef.current = true;
         setIsEndingTurn(true);
+        // Apply End-of-Turn effects immediately on the Recruit screen so EoT-generated cards appear in hand THIS turn
+        const eotApplied = deepCloneState(prev);
+        const eotHuman = eotApplied.players.find((p) => p.isHuman);
+        if (eotHuman) {
+          runEndOfTurnEffects(eotApplied, eotHuman, catalog, M1_SCRIPT_REGISTRY);
+          eotHuman.persistentData._eotAlreadyRanThisTurn = true;
+          setState(eotApplied);
+        }
         const STEP_MS = 680;
         const fmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
 
@@ -1200,7 +1242,19 @@ export default function App() {
         setTargeting((prev) => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null));
       }
       if (!drag) return;
-      const moved = drag.moved || Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 7;
+      if (drag.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+      const totalDx = e.clientX - drag.startX;
+      const totalDy = e.clientY - drag.startY;
+      // On mobile touch, let predominantly horizontal swipes on hand cards natively scroll the hand strip
+      if (drag.kind === 'HAND_CARD' && drag.pointerType === 'touch' && !drag.moved) {
+        if (Math.abs(totalDx) > 10 && Math.abs(totalDx) > Math.abs(totalDy) * 1.15) {
+          setDrag(null);
+          dragMovedRef.current = false;
+          return;
+        }
+      }
+      const moveThreshold = drag.kind === 'HAND_CARD' && drag.pointerType === 'touch' ? 14 : 7;
+      const moved = drag.moved || (drag.kind === 'HAND_CARD' && drag.pointerType === 'touch' ? -totalDy > moveThreshold : Math.hypot(totalDx, totalDy) > moveThreshold);
       if (moved && !dragMovedRef.current) {
         dragMovedRef.current = true;
         sfx.cardPickup();
@@ -1283,6 +1337,7 @@ export default function App() {
 
     const onUp = (e: PointerEvent) => {
       if (!drag || !state) return;
+      if (drag.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
       const d = drag;
       setDrag(null);
       dragMovedRef.current = false;
@@ -1300,6 +1355,7 @@ export default function App() {
           setSelectedBoardUid((prev) => (prev === d.minion.uid ? null : d.minion.uid));
         } else if (d.kind === 'HAND_CARD') {
           const human = state.players.find((p) => p.isHuman)!;
+          if (!human.hand.some((h) => h.uid === d.card.uid)) return;
           if (d.card.kind === 'TRIPLE_REWARD') {
             doPlayHandCard(d.card.uid);
           } else if (d.card.kind === 'SPELL' || d.card.kind === 'CUSTOM_SPELL') {
@@ -1308,7 +1364,11 @@ export default function App() {
               return;
             }
             const sc = M1_SCRIPT_REGISTRY.spells[d.card.cardId];
-            if (sc?.needsTarget && sc.needsTarget !== 'none' && hasAnyValidTarget(human, sc.needsTarget, catalog)) {
+            if (sc?.needsTarget && sc.needsTarget !== 'none') {
+              if (!hasAnyValidTarget(human, sc.needsTarget, catalog)) {
+                showToast('当前没有合法的法术目标');
+                return;
+              }
               setTargeting({
                 sourceKind: 'HAND_SPELL',
                 sourceUid: d.card.uid,
@@ -1397,18 +1457,37 @@ export default function App() {
             showToast('上锁宝箱无法手动使用');
             return;
           }
+          if (!human.hand.some((h) => h.uid === d.card.uid)) return;
           const sc = M1_SCRIPT_REGISTRY.spells[d.card.cardId];
-          if (sc?.needsTarget && sc.needsTarget !== 'none' && hasAnyValidTarget(human, sc.needsTarget, catalog)) {
-            setTargeting({
-              sourceKind: 'HAND_SPELL',
-              sourceUid: d.card.uid,
-              req: sc.needsTarget,
-              label: d.card.nameOverride ?? catalog.spellById[d.card.cardId]?.name ?? '法术',
-              startX: d.startX,
-              startY: d.startY,
-              x: e.clientX,
-              y: e.clientY,
-            });
+          if (sc?.needsTarget && sc.needsTarget !== 'none') {
+            if (!hasAnyValidTarget(human, sc.needsTarget, catalog)) {
+              showToast('当前没有合法的法术目标');
+              return;
+            }
+            // Support direct drag-and-drop onto a valid minion target on mobile/desktop
+            const els = document.elementsFromPoint(e.clientX, e.clientY);
+            let droppedUid: string | undefined;
+            for (const el of els) {
+              const uid = el.getAttribute('data-board-uid') ?? el.getAttribute('data-shop-uid') ?? el.closest('[data-board-uid]')?.getAttribute('data-board-uid') ?? el.closest('[data-shop-uid]')?.getAttribute('data-shop-uid');
+              if (uid && isValidTarget(human, sc.needsTarget, uid, catalog)) {
+                droppedUid = uid;
+                break;
+              }
+            }
+            if (droppedUid) {
+              doPlayHandCard(d.card.uid, { targetUid: droppedUid });
+            } else if (e.clientY < window.innerHeight - 135) {
+              setTargeting({
+                sourceKind: 'HAND_SPELL',
+                sourceUid: d.card.uid,
+                req: sc.needsTarget,
+                label: d.card.nameOverride ?? catalog.spellById[d.card.cardId]?.name ?? '法术',
+                startX: d.startX,
+                startY: d.startY,
+                x: e.clientX,
+                y: e.clientY,
+              });
+            }
           } else if (e.clientY < window.innerHeight - 135) {
             doPlayHandCard(d.card.uid);
           }
@@ -1418,11 +1497,27 @@ export default function App() {
       }
     };
 
+    const onCancel = (e: PointerEvent) => {
+      if (!drag) return;
+      if (drag.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+      setDrag(null);
+      dragMovedRef.current = false;
+      prevMagUidRef.current = null;
+      setHoverInsertIdx(null);
+      setHoverSellZone(false);
+      setHoverBuyZone(false);
+      setDragOverBoard(false);
+      setMagneticHostUid(null);
+      setMagneticAnchor(null);
+    };
+
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
     return () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
     };
   }, [drag, targeting, state, catalog, computeBoardInsertIndex, doBuyOffer, doSellMinion, doPlayHandCard, mutateWithUndo, showToast]);
 
@@ -1869,17 +1964,22 @@ export default function App() {
             )}
             {(() => {
               const isDoubleSpeedShop =
-                human.heroId === 'BG34_HERO_002' || human.secondHeroPowerId === 'BG34_HERO_002p';
+                effectiveHeroId === 'BG34_HERO_002' ||
+                human.secondHeroPowerId === 'BG34_HERO_002p' ||
+                human.persistentData.denathriusRewardId === 'BG24_Reward_350';
               const tripleNeed = isDoubleSpeedShop ? 1 : 2;
+              const tripleKey = (cid: string) => (COLORFUL_WHELP_SET.has(cid) ? '__COLORFUL_WHELP__' : cid);
               const ownedCopyCounts = new Map<string, number>();
               for (const m of human.board) {
                 if (!m.isGolden && m.cardId !== 'BG25_HERO_100pt') {
-                  ownedCopyCounts.set(m.cardId, (ownedCopyCounts.get(m.cardId) ?? 0) + 1);
+                  const k = tripleKey(m.cardId);
+                  ownedCopyCounts.set(k, (ownedCopyCounts.get(k) ?? 0) + 1);
                 }
               }
               for (const hc of human.hand) {
                 if (hc.kind === 'MINION' && hc.minion && !hc.minion.isGolden && hc.cardId !== 'BG25_HERO_100pt') {
-                  ownedCopyCounts.set(hc.cardId, (ownedCopyCounts.get(hc.cardId) ?? 0) + 1);
+                  const k = tripleKey(hc.cardId);
+                  ownedCopyCounts.set(k, (ownedCopyCounts.get(k) ?? 0) + 1);
                 }
               }
               return human.shop.map((offer, offerIdx) => {
@@ -1893,7 +1993,7 @@ export default function App() {
                   !offer.minion.isGolden &&
                   offer.cardId !== 'BG25_HERO_100pt' &&
                   !M1_SCRIPT_REGISTRY.minions[offer.cardId]?.alwaysGoldenNoReward &&
-                  (ownedCopyCounts.get(offer.cardId) ?? 0) >= tripleNeed;
+                  (ownedCopyCounts.get(tripleKey(offer.cardId)) ?? 0) >= tripleNeed;
                 return (
                   <div
                     key={`${refreshAnimKey}-${offer.uid}`}
@@ -1909,6 +2009,8 @@ export default function App() {
                       frozen={offer.frozen}
                       validTarget={isValid}
                       tripleReady={willTriple}
+                      conditionGlow={offer.cardId === 'BG24_018' && human.turnCounters.wonLastCombat === false}
+                      conditionBadge="💰 5币"
                       isDraggingSource={!!isSource}
                       onClick={() => {
                         if (isValid && offer.minion) handleTargetClick(offer.minion.uid);
@@ -2013,7 +2115,7 @@ export default function App() {
             {human.board.map((m, idx) => {
               const isSelfExcluded =
                 targeting?.sourceKind === 'MINION_ACTIVATE' &&
-                (targeting.req === 'other_friendly_undead' || targeting.req === 'other_friendly_minion') &&
+                targeting.req.startsWith('other_') &&
                 m.uid === targeting.sourceUid;
               const isValid = !!targeting && !isSelfExcluded && isValidTarget(human, targeting.req, m.uid, catalog);
               const showSlotBefore =
@@ -2058,6 +2160,8 @@ export default function App() {
                           kind: 'BOARD_MINION',
                           minion: m,
                           fromIndex: idx,
+                          pointerId: e.pointerId,
+                          pointerType: e.pointerType,
                           startX: e.clientX,
                           startY: e.clientY,
                           x: e.clientX,
@@ -2133,18 +2237,52 @@ export default function App() {
           {/* BOTTOM: YOUR HERO PLAQUE + 3D FLIPPING HERO POWER COIN */}
           <div className="hs-bottom-stage">
             <div className="hs-player-hero-cluster">
-              <HeroPlaque
-                cardId={human.heroId}
-                name={heroDef?.name ?? '你'}
-                health={human.health}
-                armor={human.armor}
-                size="lg"
-              />
+              <div className="hs-hero-plaque-wrap">
+                {(() => {
+                  const activeSecId = String(human.persistentData.akazSecretId ?? '');
+                  const activeSec = activeSecId ? AKAZ_SECRET_BY_ID[activeSecId] : null;
+                  if (!activeSec) return null;
+                  return (
+                    <div
+                      className="hs-secret-orb"
+                      title={`奥秘：${activeSec.name}`}
+                      onMouseEnter={(e) => setTooltip({ payload: { kind: 'SPELL', cardId: activeSec.id, nameOverride: activeSec.name, textOverride: activeSec.desc, player: human }, x: e.clientX, y: e.clientY })}
+                      onMouseMove={(e) => setTooltip({ payload: { kind: 'SPELL', cardId: activeSec.id, nameOverride: activeSec.name, textOverride: activeSec.desc, player: human }, x: e.clientX, y: e.clientY })}
+                      onMouseLeave={() => setTooltip(null)}
+                    >
+                      <span>?</span>
+                    </div>
+                  );
+                })()}
+                <HeroPlaque
+                  cardId={human.heroId}
+                  name={heroDef?.name ?? '你'}
+                  health={human.health}
+                  armor={human.armor}
+                  size="lg"
+                />
+              </div>
               <HeroPowerCoin
-                cardId={heroHpDef?.heroPowerId ?? effectiveHeroId}
-                name={heroHpDef?.heroPowerName ?? '技能'}
+                cardId={
+                  effectiveHeroId === 'BG31_HERO_811'
+                    ? Number(human.heroPowerCustomData.zergTier ?? 1) >= 3
+                      ? 'BG31_HERO_811p3'
+                      : Number(human.heroPowerCustomData.zergTier ?? 1) === 2
+                        ? 'BG31_HERO_811p2'
+                        : 'BG31_HERO_811p'
+                    : (heroHpDef?.heroPowerId ?? effectiveHeroId)
+                }
+                name={
+                  effectiveHeroId === 'BG31_HERO_811'
+                    ? Number(human.heroPowerCustomData.zergTier ?? 1) >= 3
+                      ? '雷兽窟'
+                      : Number(human.heroPowerCustomData.zergTier ?? 1) === 2
+                        ? '进化腔'
+                        : '孵化池'
+                    : (heroHpDef?.heroPowerName ?? '技能')
+                }
                 cost={hpEffCost}
-                isPassive={!!heroSc?.isPassive}
+                isPassive={!!heroSc?.isPassive || (effectiveHeroId === 'BG31_HERO_811' && Number(human.heroPowerCustomData.zergTier ?? 1) >= 3)}
                 usable={hpUsable}
                 used={hpUsed}
                 badgeText={
@@ -2152,7 +2290,9 @@ export default function App() {
                     ? human.heroPowerCustomData.brannDone
                       ? '已完成'
                       : `还剩${Math.max(0, 4 - Number(human.heroPowerCustomData.bcCnt ?? 0))}个`
-                    : null
+                    : effectiveHeroId === 'BG37_HERO_300'
+                      ? `等级${Math.min(6, 1 + (human.turnCounters.minionsBought ?? 0))}`
+                      : null
                 }
                 onClick={handleHeroPowerClick}
                 onMouseEnter={(e) => setTooltip({ payload: { kind: 'HERO_POWER', heroId: effectiveHeroId, player: human }, x: e.clientX, y: e.clientY })}
@@ -2303,6 +2443,7 @@ export default function App() {
                     textOverride={hc.textOverride}
                     size="hand"
                     playable={isCardPlayable}
+                    conditionGlow={hc.kind === 'MINION' && hc.cardId === 'BG24_018' && human.turnCounters.wonLastCombat === false}
                     onPointerDown={(e) => {
                       if (e.button !== 0 || targeting || isModalLocked) return;
                       if (isLocked) {
@@ -2313,6 +2454,8 @@ export default function App() {
                       setDrag({
                         kind: 'HAND_CARD',
                         card: hc,
+                        pointerId: e.pointerId,
+                        pointerType: e.pointerType,
                         startX: e.clientX,
                         startY: e.clientY,
                         x: e.clientX,
@@ -2633,6 +2776,7 @@ export default function App() {
         tripleBurst={tripleBurstVfx}
         upgradeBurst={upgradeBurstVfx}
         wisdomball={wisdomballVfx}
+        randomSpellCast={randomSpellCastVfx}
         pointBursts={pointBursts}
         flyingCoins={flyingCoins}
         floatingTexts={floatingTexts}

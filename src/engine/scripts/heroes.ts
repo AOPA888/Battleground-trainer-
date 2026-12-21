@@ -144,7 +144,7 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
       return true;
     },
   },
-  // 6. 雷诺·杰克逊 (0g 每局1次) - 使友方随从变金色
+  // 6. 雷诺·杰克逊 (0g 每局1次，10甲) - 使友方随从变金色（含时空扭曲随从）
   TB_BaconShop_HERO_41: {
     id: 'TB_BaconShop_HERO_41',
     heroPowerCost: 0,
@@ -153,22 +153,32 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
     onHeroPower: (ctx, targetUid) => {
       const t = findMinionByUid(ctx.player, targetUid);
       if (!t || t.isGolden) return false;
-      const def = ctx.catalog.minionById[t.cardId];
-      if (!def) return false;
+      const def =
+        ctx.catalog.minionById[t.cardId] ??
+        ctx.catalog.timewarpedMinionById[t.cardId] ??
+        ctx.catalog.tier7ById[t.cardId] ??
+        ctx.catalog.tokenById[t.cardId];
       t.isGolden = true;
-      t.baseAttack = def.goldenAttack;
-      t.baseHealth = def.goldenHealth;
+      t.customData.activatedThisTurn = false;
+      if (def) {
+        t.baseAttack = def.goldenAttack ?? (def.attack ?? t.baseAttack) * 2;
+        t.baseHealth = def.goldenHealth ?? (def.health ?? t.baseHealth) * 2;
+      } else {
+        t.baseAttack *= 2;
+        t.baseHealth *= 2;
+      }
       ctx.log(`要发财了！${getMinionName(t, ctx.catalog)} 变为金色！`);
       return true;
     },
   },
-  // 7. 尤格-萨隆 (第3回合起回合开始随机施放酒馆法术)
+  // 7. 尤格-萨隆 (第3回合起回合开始随机施放酒馆法术 — Patch 37.2.1: 排除剧烈生长 BG37_901)
   TB_BaconShop_HERO_35: {
     id: 'TB_BaconShop_HERO_35',
     isPassive: true,
+    unlockTurn: 3,
     onStartOfTurn: (ctx) => {
       if (ctx.state.turn < 3) return;
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier && s.id !== 'BG37_901');
       const pick = pickRandom(ctx.rng, pool);
       if (!pick) return;
       const target = pickRandom(ctx.rng, ctx.player.board);
@@ -437,15 +447,16 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
       }
     },
   },
-  // 22. 范达尔·雷矛 (被动第7回合解锁) - 战斗中有空位召唤生命值最高随从的复制
+  // 22. 范达尔·雷矛 (被动第7回合解锁) - 战斗中有空位时最优先召唤生命值最高随从的复制
   BG22_HERO_003: {
     id: 'BG22_HERO_003',
     isPassive: true,
     unlockTurn: 7,
-    onBoardSpaceOpened: (ctx) => {
-      if (ctx.friendlyPlayer.persistentData._vanndarTriggered) return;
+    onStartOfCombat: (ctx) => {
+      ctx.friendlyPlayer.persistentData._vanndarTriggered = false;
+      if (ctx.turn < 7) return;
       const board = ctx.friendlyBoard;
-      if (board.length === 0) return;
+      if (board.length === 0 || board.length >= 7) return;
       ctx.friendlyPlayer.persistentData._vanndarTriggered = true;
       const best = board.slice().sort((a, b) => {
         const ah = computeEffectiveStats(a, ctx.friendlyPlayer, board, true, ctx.catalog).maxHealth;
@@ -454,11 +465,44 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
       })[0];
       if (!best) return;
       const st = computeEffectiveStats(best, ctx.friendlyPlayer, board, true, ctx.catalog);
-      ctx.summonAt(ctx.side, best.cardId, board.length, best.isGolden, {
+      const clone = ctx.summonAt(ctx.side, best.cardId, board.length, best.isGolden, {
         baseAttack: st.attack,
         baseHealth: st.maxHealth,
         baseKeywords: st.keywords,
       });
+      if (clone) {
+        const bestName = ctx.catalog.minionById[best.cardId]?.name ?? best.cardId;
+        ctx.emit('SUMMON', `雷矛之力：召唤了 ${bestName} (${st.attack}/${st.maxHealth}) 的复制！`, {
+          side: ctx.side,
+          actorUid: clone.uid,
+        });
+      }
+    },
+    onBoardSpaceOpened: (ctx) => {
+      if (ctx.turn < 7) return;
+      if (ctx.friendlyPlayer.persistentData._vanndarTriggered) return;
+      const board = ctx.friendlyBoard;
+      if (board.length === 0 || board.length >= 7) return;
+      ctx.friendlyPlayer.persistentData._vanndarTriggered = true;
+      const best = board.slice().sort((a, b) => {
+        const ah = computeEffectiveStats(a, ctx.friendlyPlayer, board, true, ctx.catalog).maxHealth;
+        const bh = computeEffectiveStats(b, ctx.friendlyPlayer, board, true, ctx.catalog).maxHealth;
+        return bh - ah;
+      })[0];
+      if (!best) return;
+      const st = computeEffectiveStats(best, ctx.friendlyPlayer, board, true, ctx.catalog);
+      const clone = ctx.summonAt(ctx.side, best.cardId, board.length, best.isGolden, {
+        baseAttack: st.attack,
+        baseHealth: st.maxHealth,
+        baseKeywords: st.keywords,
+      });
+      if (clone) {
+        const bestName = ctx.catalog.minionById[best.cardId]?.name ?? best.cardId;
+        ctx.emit('SUMMON', `雷矛之力：召唤了 ${bestName} (${st.attack}/${st.maxHealth}) 的复制！`, {
+          side: ctx.side,
+          actorUid: clone.uid,
+        });
+      }
     },
   },
 };
@@ -490,18 +534,18 @@ export function resolveHeroChoice(
     applyTavernBuffsToMinion(ctx.player, m, ctx.catalog);
     const cost = msc?.customBuyCost ?? 3;
     const offerUid = String(effectData?.offerUid ?? '');
-    const wasFrozen = Boolean(effectData?.wasFrozen);
     const nextOffer = {
       uid: ctx.nextUid('gal'),
       kind: 'MINION' as const,
       cardId: option.cardId,
       cost,
-      frozen: wasFrozen,
+      frozen: false,
       minion: m,
     };
     const sIdx = ctx.player.shop.findIndex((o) => o.uid === offerUid);
     if (sIdx >= 0) ctx.player.shop[sIdx] = nextOffer;
     else ctx.player.shop.push(nextOffer);
+    ctx.player.shopFrozen = ctx.player.shop.some((o) => o.frozen);
     ctx.log(`迦拉克隆的贪婪：将酒馆随从替换为 ${getMinionName(m, ctx.catalog)}`);
     return true;
   }

@@ -30,8 +30,8 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
   // T2: 豪壮的火炮手 (1/7) 使命：在你的回合结束时本随从具有6点或以上攻击力，即可使你的铸币上限提高1枚。
   BG37_314: {
     id: 'BG37_314',
-    onEndOfTurn: (ctx, self) => {
-      if (self.missionCompleted) return;
+    onMissionCheck: (ctx, self, event) => {
+      if (event !== 'END_OF_TURN' || self.missionCompleted) return;
       const st = computeEffectiveStats(self, ctx.player, ctx.player.board, false, ctx.catalog);
       if (st.attack >= 6) {
         self.missionCompleted = true;

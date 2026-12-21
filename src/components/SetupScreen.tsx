@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AI_DIFFICULTY_LABELS_ZH, ALL_LIVE_TRIBES_10, HERO_REQUIRED_TRIBE, TRIBE_COLORS, TRIBE_LABELS_ZH } from '../engine/constants';
+import { AI_DIFFICULTY_LABELS_ZH, ALL_LIVE_TRIBES_10, APM_BANNED_HERO_IDS, TRIBE_COLORS, TRIBE_LABELS_ZH, getHeroLobbyIneligibilityReason, isHeroAvailableInSeason, isHeroLegalForLobby, rollRandomTribesForHero } from '../engine/constants';
 import { isTimewarpedCardLegalForLobby } from '../engine/timewarped';
 import type { ActiveCatalog, AidDifficulty, HeroSelectMode, MatchConfig } from '../engine/types';
 import { CardArt } from './CardArt';
@@ -116,19 +116,21 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   }, [catalog.timewarpedMinor, catalog.timewarpedMajor]);
 
   const manualTribesReady = tribeMode === 'manual' && selectedTribes.length === 5;
+  const isHeroBannedInApm = (heroId: string): boolean => apmPracticeMode && APM_BANNED_HERO_IDS.has(heroId);
   const isHeroLegalForTribes = (heroId: string): boolean => {
+    if (isHeroBannedInApm(heroId)) return false;
+    if (!isHeroAvailableInSeason(heroId)) return false;
     if (!manualTribesReady) return true;
-    const req = HERO_REQUIRED_TRIBE[heroId];
-    return !req || selectedTribes.includes(req);
+    return isHeroLegalForLobby(heroId, selectedTribes);
   };
 
   useEffect(() => {
-    if (!manualTribesReady) return;
+    if (!manualTribesReady && !apmPracticeMode) return;
     if (!isHeroLegalForTribes(preselectedHeroId)) {
       const firstLegal = catalog.heroes.find((h) => isHeroLegalForTribes(h.id));
       if (firstLegal) setPreselectedHeroId(firstLegal.id);
     }
-  }, [manualTribesReady, selectedTribes, preselectedHeroId, catalog.heroes]);
+  }, [manualTribesReady, apmPracticeMode, selectedTribes, preselectedHeroId, catalog.heroes]);
 
   const matchesTribeFilter = (races: string[], assocRaces: string[] = []): boolean => {
     if (apmTribeFilter === 'ALL') return true;
@@ -224,24 +226,22 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   const handleStart = () => {
     const parsedSeed = seedInput.trim() ? Number(seedInput.trim()) : Date.now() & 0xffffffff;
     const seed = Number.isFinite(parsedSeed) && parsedSeed !== 0 ? parsedSeed >>> 0 : Date.now() >>> 0;
+    const usingPreselectedHero = heroSelectMode === 'any' || apmPracticeMode;
+    const safePreselectedHeroId =
+      usingPreselectedHero && !isHeroLegalForTribes(preselectedHeroId)
+        ? (catalog.heroes.find((h) => isHeroLegalForTribes(h.id))?.id ?? preselectedHeroId)
+        : preselectedHeroId;
     let activeTribes: string[];
     if (tribeMode === 'manual' && selectedTribes.length === 5) {
       activeTribes = [...selectedTribes];
     } else {
-      // Deterministic Fisher-Yates shuffle seeded by `seed`
-      const pool = [...ALL_LIVE_TRIBES_10];
-      let s = seed || 1;
-      for (let i = pool.length - 1; i > 0; i--) {
-        s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-        const j = s % (i + 1);
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-      activeTribes = pool.slice(0, 5);
+      // 自选英雄 + 随机种族时，自动保证随机出的 5 个种族严格满足该英雄的必选与禁用规则
+      activeTribes = rollRandomTribesForHero(seed, usingPreselectedHero ? safePreselectedHeroId : undefined);
     }
     const finalHeroId =
-      (heroSelectMode === 'any' || apmPracticeMode) && manualTribesReady && !isHeroLegalForTribes(preselectedHeroId)
-        ? (catalog.heroes.find((h) => isHeroLegalForTribes(h.id))?.id ?? preselectedHeroId)
-        : preselectedHeroId;
+      usingPreselectedHero && !isHeroLegalForLobby(safePreselectedHeroId, activeTribes)
+        ? (catalog.heroes.find((h) => !isHeroBannedInApm(h.id) && isHeroLegalForLobby(h.id, activeTribes))?.id ?? safePreselectedHeroId)
+        : safePreselectedHeroId;
     onStart({
       seed,
       heroSelectMode: apmPracticeMode ? 'any' : heroSelectMode,
@@ -470,9 +470,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 <div className="setup-hero-grid">
                   {filteredHeroes.map((h) => {
                     const isSel = h.id === preselectedHeroId;
+                    const bannedApm = isHeroBannedInApm(h.id);
                     const legal = isHeroLegalForTribes(h.id);
-                    const reqTribe = HERO_REQUIRED_TRIBE[h.id];
-                    const reqLabel = reqTribe ? TRIBE_LABELS_ZH[reqTribe] ?? reqTribe : '';
+                    const seasonBlocked = !isHeroAvailableInSeason(h.id);
+                    const lobbyReason = seasonBlocked
+                      ? '本赛季暂未开放对应种族'
+                      : (manualTribesReady ? getHeroLobbyIneligibilityReason(h.id, selectedTribes) : null);
+                    const banReason = bannedApm ? '倒转模式禁用（第1回合跳过/挂机）' : (lobbyReason ? `当前种族池${lobbyReason}，不可选择` : '');
                     return (
                       <button
                         key={h.id}
@@ -481,7 +485,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                         className={`setup-hero-tile ${isSel ? 'active' : ''}`}
                         onClick={() => legal && setPreselectedHeroId(h.id)}
                         style={!legal ? { opacity: 0.35, filter: 'grayscale(1)', cursor: 'not-allowed' } : undefined}
-                        title={`${h.name}（${h.armor}甲）${!legal ? `\n【当前种族池缺少${reqLabel}，不可选择】` : ''}\n${h.heroPowerName}（${h.heroPowerCost}费）：${h.heroPowerText}`}
+                        title={`${h.name}（${h.armor}甲）${!legal ? `\n【${banReason}】` : ''}\n${h.heroPowerName}（${h.heroPowerCost}费）：${h.heroPowerText}`}
                       >
                         <div className="setup-hero-tile-avatar">
                           <CardArt cardId={h.id} name={h.name} />
@@ -489,7 +493,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                         </div>
                         <div className="setup-hero-tile-name">{h.name}</div>
                         {!legal && (
-                          <div style={{ fontSize: 10, color: '#fca5a5', lineHeight: 1.1 }}>缺{reqLabel}</div>
+                          <div style={{ fontSize: 10, color: '#fca5a5', lineHeight: 1.1 }}>{bannedApm ? '倒转禁用' : (lobbyReason ?? '不可选')}</div>
                         )}
                       </button>
                     );

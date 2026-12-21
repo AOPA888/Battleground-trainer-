@@ -77,14 +77,6 @@ export const DRAGON_SCRIPTS: Record<string, MinionScript> = {
         ctx.addBonusKeywordToMinion(ctx.player, self, 'DIVINE_SHIELD', false, '血色幸存飞龙');
       }
     },
-    onEndOfTurn: (ctx, self) => {
-      if (self.missionCompleted) return;
-      const st = computeEffectiveStats(self, ctx.player, ctx.player.board, false, ctx.catalog);
-      if (st.attack >= 6) {
-        self.missionCompleted = true;
-        ctx.addBonusKeywordToMinion(ctx.player, self, 'DIVINE_SHIELD', false, '血色幸存飞龙');
-      }
-    },
   },
 
   // === TIER 2 ===
@@ -243,7 +235,8 @@ export const DRAGON_SCRIPTS: Record<string, MinionScript> = {
         ctx.player.board.find(
           (m) =>
             m.uid !== self.uid &&
-            (ctx.catalog.minionById[m.cardId]?.mechanics.includes('END_OF_TURN_TRIGGER') ||
+            (!!ctx.registry.minions[m.cardId]?.onEndOfTurn ||
+              ctx.catalog.minionById[m.cardId]?.mechanics.includes('END_OF_TURN_TRIGGER') ||
               Number(m.customData.echoingRoarStacks ?? 0) > 0 ||
               Number(m.customData.dragonStormStacks ?? 0) > 0),
         );

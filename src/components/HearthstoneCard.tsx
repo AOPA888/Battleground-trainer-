@@ -226,6 +226,7 @@ export interface HearthstoneCardProps {
   textOverride?: string;
   size?: 'hand' | 'discover' | 'preview';
   playable?: boolean;
+  conditionGlow?: boolean;
   style?: React.CSSProperties;
   className?: string;
   onPointerDown?: (e: React.PointerEvent) => void;
@@ -277,6 +278,7 @@ export const HearthstoneCard: React.FC<HearthstoneCardProps> = ({
   textOverride,
   size = 'hand',
   playable = false,
+  conditionGlow = false,
   style,
   className = '',
   onPointerDown,
@@ -361,7 +363,7 @@ export const HearthstoneCard: React.FC<HearthstoneCardProps> = ({
     ? computeEffectiveStats(minion, player, player?.board, false, catalog)
     : { attack: (def && 'attack' in def ? def.attack : 0) ?? 0, maxHealth: (def && 'health' in def ? def.health : 0) ?? 0, keywords: [] as Keyword[] };
   const goldenText = def && 'goldenText' in def ? def.goldenText : '';
-  const rawText = textOverride ?? (isGolden ? goldenText || def?.text : def?.text) ?? '';
+  const rawText = textOverride ?? minion?.textOverride ?? (isGolden ? goldenText || def?.text : def?.text) ?? '';
   const text = minion ? getDynamicMinionText(minion, player, catalog, rawText) : rawText;
   const raceLabel = races.length > 0 ? races.map((r) => TRIBE_LABELS_ZH[r] ?? r).join(' / ') : '';
 
@@ -373,7 +375,7 @@ export const HearthstoneCard: React.FC<HearthstoneCardProps> = ({
 
   return (
     <div
-      className={`hs-card hs-card-${size} ${isGolden ? 'is-golden' : ''} ${playable ? (isGolden ? 'is-playable-gold' : 'is-playable') : ''} ${hasTaunt ? 'has-card-taunt' : ''} ${className}`}
+      className={`hs-card hs-card-${size} ${isGolden ? 'is-golden' : ''} ${conditionGlow ? 'is-condition-glow' : playable ? (isGolden ? 'is-playable-gold' : 'is-playable') : ''} ${hasTaunt ? 'has-card-taunt' : ''} ${className}`}
       style={style}
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}

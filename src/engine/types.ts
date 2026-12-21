@@ -186,6 +186,7 @@ export interface MinionInstance {
   isGolden: boolean;
   isToken?: boolean;
   nameOverride?: string;
+  textOverride?: string;
   racesOverride?: string[];
   techLevelOverride?: number;
   baseAttack: number;
@@ -597,6 +598,10 @@ export type TargetRequirement =
   | 'other_friendly_undead'
   | 'friendly_aberration'
   | 'friendly_non_golden_minion'
+  | 'friendly_non_golden_le4'
+  | 'friendly_non_golden_le6'
+  | 'other_friendly_non_golden_murloc'
+  | 'any_non_golden_minion'
   | 'friendly_battlecry'
   | 'friendly_without_divine_shield'
   | 'friendly_without_reborn'

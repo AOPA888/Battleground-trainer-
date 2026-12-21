@@ -12,6 +12,8 @@ import {
   hasTribe,
 } from './enchantments';
 import { nextFloat, pickRandom } from './rng';
+import { runDenathriusRewardStartOfCombat } from './quests';
+import { triggerAkazSecretOnAttacked, triggerAkazSecretOnEnemyDamage } from './scripts/heroesSpecial6';
 import { runTrinketsStartOfCombat } from './trinkets';
 import type { CardScriptRegistry, CombatContext } from './scripts/registry';
 import type {
@@ -170,6 +172,7 @@ export function simulateCombat(
   const makeCtx = (side: 'A' | 'B'): CombatContext => ({
     catalog,
     rng,
+    turn,
     side,
     friendlyPlayer: getPlayer(side),
     enemyPlayer: getPlayer(getOther(side)),
@@ -369,7 +372,8 @@ export function simulateCombat(
       const board = getBoard(side);
       const tIdx = board.indexOf(target);
       const isTarecgosa = target.cardId === 'BG21_015';
-      let retainMult = isTarecgosa ? (target.isGolden ? 2 : 1) : 0;
+      const hasDgTarecgosa = !!target.customData.dgKeepCombatBuffs;
+      let retainMult = isTarecgosa ? (target.isGolden ? 2 : 1) : hasDgTarecgosa ? 1 : 0;
       if (!isTarecgosa && hasTribe(target, 'DRAGON', catalog)) {
         const twPoet = board.find((m) => m.cardId === 'BG34_Giant_314');
         if (twPoet) retainMult = Math.max(retainMult, twPoet.isGolden ? 2 : 1);
@@ -581,6 +585,9 @@ export function simulateCombat(
       // Notify onCombatDamaged (巨饿冬鳍鱼人 BG29_300)
       if (dmg > 0) {
         registry.minions[target.cardId]?.onCombatDamaged?.(makeCtx(targetSide), target, dmg);
+        if (source && sourceSide && sourceSide !== targetSide) {
+          triggerAkazSecretOnEnemyDamage(makeCtx(targetSide), source, dmg);
+        }
       }
 
       // Track 被攻击 trigger (小鬼大帝 / 散漫的睡魔 / 防御机械体)
@@ -696,25 +703,41 @@ export function simulateCombat(
       pA.persistentData.lastDiedCardIdsJson = JSON.stringify(diedCardIdsA.slice(0, 12));
       pB.persistentData.lastDiedCardIdsJson = JSON.stringify(diedCardIdsB.slice(0, 12));
 
-      // 1) Fire DEATHRATTLES FIRST (official rule: Deathrattle resolves before Reborn!)
+      // 0) Hero Power board-space triggers have HIGHEST priority (e.g., 范达尔·雷矛, 德雷克塔尔, 厄祖玛特, 塔维什)
+      //    firing as soon as board space opens, BEFORE Deathrattles, Reborn, Avenge, Old Gods, and Minion hooks!
+      if (boardA.length < MAX_BOARD_SIZE) {
+        registry.heroes[getEffectiveHeroId(pA)]?.onBoardSpaceOpened?.(makeCtx('A'));
+      }
+      if (boardB.length < MAX_BOARD_SIZE) {
+        registry.heroes[getEffectiveHeroId(pB)]?.onBoardSpaceOpened?.(makeCtx('B'));
+      }
+
+      // 1) Fire DEATHRATTLES (official rule: Deathrattle resolves before Reborn!)
       const triggerSideDR = (side: 'A' | 'B', list: Array<{ m: MinionInstance; idx: number }>, mult: number) => {
         let offset = 0;
         for (const d of list) {
           const sc = registry.minions[d.m.cardId];
           const extraDRs = Array.isArray(d.m.customData.extraDeathrattles) ? d.m.customData.extraDeathrattles : [];
           const skelDRs = Number(d.m.customData.extraSkeletonDeathrattles ?? 0);
+          const elemDRs = Number(d.m.customData.extraElemDeathrattles ?? 0);
+          const coinDR = !!d.m.customData.extraCoinDeathrattle;
+          const tamsinDR = !!d.m.customData._tamsinDr;
           const nightmareStacks = Number(d.m.customData.nightmareStacks ?? 0);
-          if (sc?.onDeathrattle || extraDRs.length > 0 || skelDRs > 0 || nightmareStacks > 0) {
+          const hasDgDr = !!(d.m.customData.dgFreshPerspective || d.m.customData.dgMysticEssence || d.m.customData.dgOffensiveSacrifice || d.m.customData.dgDefensiveSacrifice || d.m.customData.dgGolemancy);
+          if (sc?.onDeathrattle || extraDRs.length > 0 || skelDRs > 0 || elemDRs > 0 || coinDR || tamsinDR || nightmareStacks > 0 || hasDgDr) {
             const insertIdx = Math.min(getBoard(side).length, Math.max(0, d.idx + offset));
+            const deadStats = computeEffectiveStats(d.m, getPlayer(side), getBoard(side), true, catalog);
             for (let t = 0; t < mult; t++) {
               const beforeLen = getBoard(side).length;
+              // 1a) Innate card Deathrattle FIRST (e.g. summon skeletons/tokens)
               if (sc?.onDeathrattle) {
                 emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 的亡语`, { side, actorUid: d.m.uid });
                 sc.onDeathrattle(makeCtx(side), d.m, insertIdx);
               }
+              // 1b) Summoning granted Deathrattles BEFORE buffing granted Deathrattles (so summoned tokens receive buffs!)
               if (skelDRs > 0) {
                 if (!sc?.onDeathrattle) {
-                  emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 的邪恶仪式亡语（召唤 ${skelDRs} 个骷髅）`, {
+                  emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 的亡语（召唤 ${skelDRs} 个骷髅）`, {
                     side,
                     actorUid: d.m.uid,
                   });
@@ -723,8 +746,56 @@ export function simulateCombat(
                   summonAt(side, 'BG_ICC_026t', insertIdx + s, false);
                 }
               }
+              if (elemDRs > 0) {
+                for (let e = 0; e < elemDRs; e++) {
+                  summonAt(side, 'BG22_HERO_001p_t1t', insertIdx + e, false, {
+                    nameOverride: '元素',
+                    baseAttack: 1,
+                    baseHealth: 1,
+                    racesOverride: ['ELEMENTAL'],
+                  });
+                }
+              }
               for (let nm = 0; nm < nightmareStacks; nm++) {
                 summonAt(side, 'BG37_Giant_822', insertIdx + nm, false);
+              }
+              if (d.m.customData.dgGolemancy) {
+                summonAt(side, 'BG_ICC_026t', insertIdx, false, {
+                  nameOverride: '魔像',
+                  baseAttack: Math.max(1, deadStats.attack),
+                  baseHealth: Math.max(1, deadStats.maxHealth),
+                });
+              }
+              if (coinDR) {
+                makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: 'BG28_810' });
+                emit('DEATHRATTLE', `${getMinionName(d.m, catalog)} 亡语：获取一张酒馆币`, { side, actorUid: d.m.uid });
+              }
+              // 1c) Buffing granted Deathrattles AFTER summoning Deathrattles (e.g., 香氛护命匣 buffs newly summoned skeletons!)
+              if (tamsinDR) {
+                const atk = Math.max(0, deadStats.attack);
+                const hp = Math.max(0, deadStats.maxHealth);
+                for (const ally of getBoard(side)) {
+                  const allySt = computeEffectiveStats(ally, getPlayer(side), getBoard(side), true, catalog);
+                  if (ally.uid !== d.m.uid && allySt.health > 0) {
+                    addCombatBuff(side, ally, atk, hp, '香氛护命匣');
+                  }
+                }
+              }
+              if (d.m.customData.dgFreshPerspective) {
+                const pl = getPlayer(side);
+                pl.persistentData.nextTurnFreeRefreshes = Number(pl.persistentData.nextTurnFreeRefreshes ?? 0) + 2;
+              }
+              if (d.m.customData.dgMysticEssence) {
+                const sp = pickRandom(rng, catalog.tavernSpells.filter((s) => s.techLevel <= getPlayer(side).tavernTier));
+                if (sp) makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: sp.id });
+              }
+              if (d.m.customData.dgOffensiveSacrifice) {
+                const ally = pickRandom(rng, getBoard(side));
+                if (ally) addCombatBuff(side, ally, deadStats.attack, 0, '黑暗之赐·进攻献祭');
+              }
+              if (d.m.customData.dgDefensiveSacrifice) {
+                const ally = pickRandom(rng, getBoard(side));
+                if (ally) addCombatBuff(side, ally, 0, deadStats.maxHealth, '黑暗之赐·防御献祭');
               }
               offset += Math.max(0, getBoard(side).length - beforeLen);
             }
@@ -889,12 +960,11 @@ export function simulateCombat(
           ? ['A', 'B']
           : ['B', 'A'];
 
-  // 1) Start of Combat (Hero Powers + Second Hero Powers first, then Minions left-to-right)
+  // 1A) Start of Combat: ALL Hero Powers & Second Hero Powers FIRST (highest priority!)
   for (const s of socOrder) {
     const pl = getPlayer(s);
     const heroSc = registry.heroes[getEffectiveHeroId(pl)];
     heroSc?.onStartOfCombat?.(makeCtx(s));
-    runTrinketsStartOfCombat(makeCtx(s));
     // 随风而行 (TB_BaconShop_HP_086): leftmost minion gains WF, DS, Taunt
     if (pl.secondHeroPowerId === 'TB_BaconShop_HP_086' && getBoard(s).length > 0) {
       addCombatBuff(s, getBoard(s)[0], 0, 0, '随风而行', ['WINDFURY', 'DIVINE_SHIELD', 'TAUNT']);
@@ -912,13 +982,43 @@ export function simulateCombat(
       }
     }
   }
+  // 1B) Start of Combat: Trinkets & Quest Rewards (after Hero Powers, before Minions)
+  for (const s of socOrder) {
+    runTrinketsStartOfCombat(makeCtx(s));
+    runDenathriusRewardStartOfCombat(makeCtx(s));
+  }
   for (const s of socOrder) {
     for (const m of getBoard(s).slice()) {
-      if (!getBoard(s).includes(m)) continue;
+      const curBoard = getBoard(s);
+      const mIdx = curBoard.indexOf(m);
+      if (mIdx < 0) continue;
       const sc = registry.minions[m.cardId];
       if (sc?.onStartOfCombat) {
         emit('START_OF_COMBAT', `战斗开始：${getMinionName(m, catalog)} 触发效果`, { side: s, actorUid: m.uid });
         sc.onStartOfCombat(makeCtx(s), m);
+      }
+      if (m.customData.dgJawsOfDeath && sc?.onDeathrattle) {
+        const drMult = getDeathrattleMultiplier(getBoard(s));
+        for (let r = 0; r < drMult; r++) sc.onDeathrattle(makeCtx(s), m, Math.min(getBoard(s).length, mIdx + 1));
+      }
+      if (m.customData.dgAdmiration && mIdx > 0) {
+        const left = getBoard(s)[mIdx - 1];
+        if (left) {
+          const lSt = computeEffectiveStats(left, getPlayer(s), getBoard(s), true, catalog);
+          addCombatBuff(s, m, lSt.attack, lSt.maxHealth, '黑暗之赐·倾心于左');
+        }
+      }
+      if (m.customData.dgResistance) {
+        const st = computeEffectiveStats(m, getPlayer(s), getBoard(s), true, catalog);
+        addCombatBuff(s, m, 0, st.maxHealth, '黑暗之赐·顽强抗性');
+      }
+      if (m.customData.dgHostility) {
+        const st = computeEffectiveStats(m, getPlayer(s), getBoard(s), true, catalog);
+        addCombatBuff(s, m, st.attack, 0, '黑暗之赐·敌意难息');
+      }
+      if (m.customData.dgTranscendence) {
+        const st = computeEffectiveStats(m, getPlayer(s), getBoard(s), true, catalog);
+        addCombatBuff(s, m, st.attack * 2, st.maxHealth * 2, '黑暗之赐·超凡脱俗');
       }
     }
     // Start of combat hand effects (e.g., 好斗的斥候 BG32_330)
@@ -1040,13 +1140,25 @@ export function simulateCombat(
       if (atkScript?.onAttack) {
         atkScript.onAttack(makeCtx(atkSide), attacker, defender);
       }
-      if (atkScript?.isRally || (catalog.minionById[attacker.cardId]?.mechanics.includes('BACON_RALLY'))) {
-        for (const ally of getBoard(atkSide).slice()) {
+      if (attacker.customData.dgConsanguinity) {
+        makeCtx(atkSide).queueHandCard(atkSide, { kind: 'SPELL', cardId: 'BG20_GEM' });
+        makeCtx(atkSide).queueHandCard(atkSide, { kind: 'SPELL', cardId: 'BG20_GEM' });
+      }
+      if (attacker.customData.dgCharisma) {
+        const pick = pickRandom(rng, catalog.minions.filter((c) => c.techLevel <= atkPlayer.tavernTier));
+        if (pick) makeCtx(atkSide).queueHandCard(atkSide, { kind: 'MINION', cardId: pick.id });
+      }
+      const isRallyAtk = Boolean(atkScript?.isRally || attacker.customData.dgConsanguinity || attacker.customData.dgCharisma || catalog.minionById[attacker.cardId]?.mechanics.includes('BACON_RALLY'));
+      for (const ally of getBoard(atkSide).slice()) {
+        if (isRallyAtk || ally.cardId === 'BG31_HERO_802pt5') {
           registry.minions[ally.cardId]?.onFriendlyRallyAttack?.(makeCtx(atkSide), ally, attacker);
         }
       }
 
-      // Recompute stats after onAttack triggers
+      // Trigger Defender's Akazamzarak Secrets (自动防御矩阵 / 眼镜蛇陷阱 / 毒蛇陷阱 / 集群战术) before damage
+      triggerAkazSecretOnAttacked(makeCtx(defSide), defender);
+
+      // Recompute stats after onAttack & Secret triggers
       const atkStatsNow = computeEffectiveStats(attacker, atkPlayer, getBoard(atkSide), true, catalog);
       const defStatsNow = computeEffectiveStats(defender, getPlayer(defSide), getBoard(defSide), true, catalog);
 
@@ -1054,7 +1166,7 @@ export function simulateCombat(
       if (getBoard(defSide).includes(defender)) {
         dealDamageToMinion(defSide, defender, atkStatsNow.attack, atkSide, attacker, true);
       }
-      if (getBoard(atkSide).includes(attacker)) {
+      if (getBoard(atkSide).includes(attacker) && !attacker.customData.dgImmuneAttacking && attacker.cardId !== 'BG31_HERO_811t8') {
         // Note: Attacker is NOT "attacked", so Resilient does NOT halve counter-damage
         dealDamageToMinion(atkSide, attacker, defStatsNow.attack, defSide, defender, false);
       }

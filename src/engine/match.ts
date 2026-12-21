@@ -1,4 +1,4 @@
-import { BASE_HERO_HEALTH, HERO_REQUIRED_TRIBE, START_GOLD, TAVERN_UPGRADE_BASE_COST, getBaseMaxGoldForTurn } from './constants';
+import { APM_BANNED_HERO_IDS, BASE_HERO_HEALTH, START_GOLD, TAVERN_UPGRADE_BASE_COST, getBaseMaxGoldForTurn, isHeroLegalForLobby } from './constants';
 import { computeEffectiveStats, createMinionInstance, getEffectiveHeroId, getMinionName, getMinionRaces, getMinionTechLevel } from './enchantments';
 import { NOOP_SEASONAL_PLUGIN, type SeasonalMechanicPlugin } from './plugins/seasonalPlugin';
 import { initPools, returnEliminatedPlayerToPools, returnShopToPools } from './pool';
@@ -35,11 +35,10 @@ export function createMatch(
   const rng = createRngState(config.seed);
   const { minionPool, minionPoolMax, spellPool, spellPoolMax } = initPools(catalog, config.activeTribes);
 
-  const activeTribeSet = new Set<string>(config.activeTribes);
   const legalHeroIds = catalog.heroes
     .filter((h) => {
-      const req = HERO_REQUIRED_TRIBE[h.id];
-      return !req || activeTribeSet.has(req);
+      if (config.apmPracticeMode && APM_BANNED_HERO_IDS.has(h.id)) return false;
+      return isHeroLegalForLobby(h.id, config.activeTribes);
     })
     .map((h) => h.id);
   let heroSelectOptions: string[] = [];
@@ -234,11 +233,9 @@ function initApmScalingOpponent(
   catalog: ActiveCatalog,
   avoidArchetypeId?: string,
 ): void {
-  const activeTribeSet = new Set(state.activeTribes);
   const legalHeroes = catalog.heroes.filter((h) => {
     if (h.id === human.heroId) return false;
-    const req = HERO_REQUIRED_TRIBE[h.id];
-    return !req || activeTribeSet.has(req);
+    return isHeroLegalForLobby(h.id, state.activeTribes);
   });
   const pickedHero = pickRandom(state.rng, legalHeroes.length > 0 ? legalHeroes : catalog.heroes);
   const availableArchs = APM_SCALING_ARCHETYPES.filter((a) => a.id !== avoidArchetypeId);
@@ -274,7 +271,7 @@ function initApmScalingOpponent(
   const newBoard: PlayerState['board'] = [];
   for (let i = 0; i < arch.slots.length; i++) {
     const slot = arch.slots[i];
-    if (!catalog.minionById[slot.cardId]) continue;
+    if (!catalog.minionById[slot.cardId] && !catalog.timewarpedMinionById[slot.cardId]) continue;
     const isGolden = initGoldenSet.has(i);
     const inst = createMinionInstance(makeUid(state, 'apmo'), catalog, slot.cardId, isGolden);
     if (slot.initKeywords && slot.initKeywords.length > 0) {
@@ -560,6 +557,35 @@ export function startRecruitTurn(
       m.customData.zerusTransformedThisTurn = false;
       delete m.customData.copiedDeathrattleCardId;
       delete m.customData.copiedDeathrattleCardIdsJson;
+      delete m.customData.copiedGraveCardId;
+      delete m.customData.copiedGraveSnapshotJson;
+      // Dark Gift: 正在孵化 (2-turn countdown -> double stats)
+      const incTurns = Number(m.customData.dgIncubationTurns ?? 0);
+      if (incTurns > 0) {
+        const nextInc = incTurns - 1;
+        m.customData.dgIncubationTurns = nextInc;
+        if (nextInc === 0) {
+          const eff = computeEffectiveStats(m, p, p.board, false, catalog);
+          m.permanentEnchantments.push({
+            id: makeUid(state, 'enc'),
+            sourceName: '黑暗之赐·正在孵化',
+            attack: eff.attack,
+            health: eff.maxHealth,
+          });
+        }
+      }
+      // Dark Gift: 时光倒转 (EoT triggers again at start of turn)
+      if (m.customData.dgTimeTurning) {
+        const rCtx = buildRecruitContext(state, p, catalog, registry);
+        rCtx.triggerMinionEndOfTurn(p, m);
+      }
+    }
+
+    // Apply carried-over free refreshes from combat (e.g., Dark Gift 刷新眼界)
+    const carriedFreeRefreshes = Number(p.persistentData.nextTurnFreeRefreshes ?? 0);
+    if (carriedFreeRefreshes > 0) {
+      p.turnCounters.nextRefreshFreeCount += carriedFreeRefreshes;
+      p.persistentData.nextTurnFreeRefreshes = 0;
     }
 
     // Unlock locked hand cards (搜寻时光 BG34_330)
@@ -647,10 +673,11 @@ export function startRecruitTurn(
     for (const o of p.shop) o.frozen = false;
     rollShopOffers(state, p, catalog, registry);
 
-    // 6) Clear one-shot combat spells from previous turn
+    // 6) Clear one-shot combat spells from previous turn (keep permanentWisdomball intact!)
     p.persistentData.nextCombatDoubleLeftmostAtk = false;
     p.persistentData.nextCombatUpperHand = false;
     p.persistentData.helpfulRefreshesLeft = 0;
+    p.persistentData.helpfulRefreshesThisTurn = false;
 
     // 6b) Repeating Timewarped start-of-turn effects
     if (state.turn > 1) {
@@ -665,6 +692,7 @@ export function startRecruitTurn(
           const pick = pickRandom(state.rng, catalog.minions.filter((m) => m.techLevel === nextTier));
           if (pick) {
             offer.cardId = pick.id;
+            offer.frozen = false;
             offer.minion = createMinionInstance(makeUid(state, 'sm'), catalog, pick.id, false);
           }
         }
@@ -817,8 +845,10 @@ function captureBoardSummary(state: GameState, player: PlayerState, catalog: Act
   };
 }
 
-function applyHeroCombatDamage(player: PlayerState, dmg: number): boolean {
+export function applyHeroCombatDamage(player: PlayerState, dmg: number): boolean {
   if (dmg <= 0 || player.infiniteHealth) return false;
+  // Armor damage also counts as hero damage taken (e.g., 痛苦汇集者 BG37_007)
+  player.persistentData.totalHeroDamageTaken = Number(player.persistentData.totalHeroDamageTaken ?? 0) + dmg;
   if (player.armor >= dmg) {
     player.armor -= dmg;
   } else {
@@ -901,8 +931,12 @@ export function endHumanRecruitAndRunCombats(
   if (state.phase !== 'RECRUIT') return;
   const human = state.players.find((p) => p.isHuman)!;
 
-  // Trigger human End-of-Turn effects (AI ran theirs at end of their recruit turn)
-  runEndOfTurnEffects(state, human, catalog, registry);
+  // Trigger human End-of-Turn effects (if not already applied immediately on Recruit screen)
+  if (human.persistentData._eotAlreadyRanThisTurn) {
+    human.persistentData._eotAlreadyRanThisTurn = false;
+  } else {
+    runEndOfTurnEffects(state, human, catalog, registry);
+  }
   seasonalPlugin.onRecruitTurnEnd?.(state, catalog);
 
   // 倒转练习模式 (1v1)：每回合按本局锁定的发育阵容从第 1 回合起真实成长

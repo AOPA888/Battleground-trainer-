@@ -1,5 +1,5 @@
 import { MAX_HAND_SIZE, TAVERN_MINION_SLOTS } from '../constants';
-import { computeEffectiveStats, getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
+import { computeEffectiveStats, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
 import { returnMinionToPool, returnShopToPools } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
@@ -221,7 +221,11 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       t.baseKeywords = nextDef.mechanics.filter((m): m is Keyword => KNOWN_KWS.has(m as Keyword));
       t.permanentEnchantments = [];
       const shopOffer = ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion?.uid === t.uid);
-      if (shopOffer) shopOffer.cardId = nextDef.id;
+      if (shopOffer) {
+        shopOffer.cardId = nextDef.id;
+        shopOffer.frozen = false;
+        ctx.player.shopFrozen = ctx.player.shop.some((o) => o.frozen);
+      }
       const handCard = ctx.player.hand.find((h) => h.kind === 'MINION' && h.minion?.uid === t.uid);
       if (handCard) handCard.cardId = nextDef.id;
     },
@@ -649,17 +653,18 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       buffAllFriendly(ctx, ctx.player, 2 + b.attack, 2 + b.health, '艾泽里特强化');
     },
   },
-  EBG_Spell_017: { // 大地母亲之眼 (5g)
+  EBG_Spell_017: { // 大地母亲之眼 (5g) - 点金4本及以下友方随从（含时空扭曲随从），发动牌可再次发动
     id: 'EBG_Spell_017',
-    needsTarget: 'friendly_non_golden_minion',
+    needsTarget: 'friendly_non_golden_le4',
     onCast: (ctx, _id, targetUid) => {
       const t = findMinionByUid(ctx.player, targetUid);
       if (!t || t.isGolden) return;
-      const def = ctx.catalog.minionById[t.cardId];
+      const def = ctx.catalog.minionById[t.cardId] ?? ctx.catalog.timewarpedMinionById[t.cardId];
       if (!def || def.techLevel > 4) return;
       t.isGolden = true;
-      t.baseAttack = def.goldenAttack;
-      t.baseHealth = def.goldenHealth;
+      t.baseAttack = def.goldenAttack ?? (def.attack ?? t.baseAttack) * 2;
+      t.baseHealth = def.goldenHealth ?? (def.health ?? t.baseHealth) * 2;
+      t.customData.activatedThisTurn = false;
     },
   },
 
@@ -951,21 +956,45 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       }
     },
   },
-  BG37_901: { // 剧烈生长 (对一个随从施放2个随机酒馆法术)
+  BG37_901: { // 剧烈生长 (4本2费：选择一个随从，随机施放2个酒馆法术，可触发巴琳达并记录动画)
     id: 'BG37_901',
     needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
       const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
+      const isFriendly = ctx.player.board.some((m) => m.uid === t.uid);
+      const targetName = getMinionName(t, ctx.catalog);
       const pool = ctx.catalog.tavernSpells.filter((s) => {
         if (s.id === 'BG37_901' || s.techLevel > ctx.player.tavernTier) return false;
         const sc = ctx.registry.spells[s.id];
         if (!sc?.needsTarget || sc.needsTarget === 'none') return false;
-        return sc.needsTarget === 'any_minion' || sc.needsTarget === 'friendly_minion' || sc.needsTarget === 'shop_or_friendly_minion';
+        if (isFriendly) {
+          return sc.needsTarget === 'any_minion' || sc.needsTarget === 'friendly_minion' || sc.needsTarget === 'shop_or_friendly_minion';
+        }
+        return sc.needsTarget === 'any_minion' || sc.needsTarget === 'shop_minion' || sc.needsTarget === 'shop_or_friendly_minion';
       });
+      const subRepeat = isFriendly ? getFriendlyTargetSpellMultiplier(ctx.player.board) : 1;
       for (let i = 0; i < 2; i++) {
         const sp = pickRandom(ctx.rng, pool);
-        if (sp) ctx.castSpellEffect(ctx.player, sp.id, t.uid, true);
+        if (!sp) continue;
+        if (typeof ctx.player.persistentData._pendingRandomCastSpells === 'string') {
+          try {
+            const arr = JSON.parse(ctx.player.persistentData._pendingRandomCastSpells) as Array<Record<string, unknown>>;
+            arr.push({
+              cardId: sp.id,
+              name: sp.name,
+              text: sp.text,
+              cost: sp.cost,
+              targetName,
+              repeat: subRepeat,
+            });
+            ctx.player.persistentData._pendingRandomCastSpells = JSON.stringify(arr);
+          } catch {
+            // ignore malformed JSON
+          }
+        }
+        ctx.log(`剧烈生长随机施放：${sp.name}${subRepeat > 1 ? `（×${subRepeat}）` : ''} → ${targetName}`);
+        ctx.castSpellEffect(ctx.player, sp.id, t.uid, false);
       }
     },
   },
@@ -1129,6 +1158,13 @@ export function resolveSpellChoice(
       // Swapping into 阮大师 (BG20_HERO_202) immediately triggers his 2-choice Hero Power selection!
       if (newHero.id === 'BG20_HERO_202') {
         ctx.registry.heroes['BG20_HERO_202']?.onStartOfTurn?.(ctx);
+      }
+      // Swapping into 双倍速 (BG34_HERO_002) immediately triples any existing pairs on board or in hand!
+      if (newHero.id === 'BG34_HERO_002') {
+        const candidateIds = new Set<string>();
+        for (const m of ctx.player.board) if (!m.isGolden) candidateIds.add(m.cardId);
+        for (const h of ctx.player.hand) if (h.kind === 'MINION' && h.minion && !h.minion.isGolden) candidateIds.add(h.cardId);
+        for (const cid of candidateIds) ctx.checkAndResolveTriple(ctx.player, cid);
       }
     }
     return true;

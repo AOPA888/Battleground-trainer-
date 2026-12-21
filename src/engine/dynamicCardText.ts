@@ -1,4 +1,6 @@
 import { countDistinctBonusKeywords, lookupMinionDef } from './enchantments';
+import { formatDenathriusHeroPowerText } from './quests';
+import { formatSpecial6HeroPowerText } from './scripts/heroesSpecial6';
 import { getSpellStatBonus } from './scripts/helpers';
 import type { ActiveCatalog, HandCard, MinionInstance, PlayerState } from './types';
 
@@ -39,6 +41,21 @@ export function getDynamicMinionText(
     case 'BG36_344': { // 掠夺大师钩牙
       const b = (2 + Number(pd.goldenPlayedCount ?? 0)) * sc(1, g);
       return `在你发现一张牌后，使你的其他海盗获得+${b}/+${b}。（本局已打出 ${Number(pd.goldenPlayedCount ?? 0)} 张金色随从）`;
+    }
+
+    // === 元素 Elementals（投球手系列动态数值） ===
+    case 'BG31_818': { // 冰雪投球手 (3/4)
+      const hp = Number(pd.ballerHp ?? 1) * sc(1, g);
+      return `当你出售本随从时，使你的随从获得+${hp}生命值。提升你此后投球手的效果。`;
+    }
+    case 'BG31_816': { // 火焰投球手 (4/3)
+      const atk = Number(pd.ballerAtk ?? 1) * sc(1, g);
+      return `当你出售本随从时，使你的随从获得+${atk}攻击力。提升你此后投球手的效果。`;
+    }
+    case 'BG36_181': { // 空气投球手 (6/6)
+      const atk = (Number(pd.ballerAtk ?? 1) + 1) * sc(1, g);
+      const hp = (Number(pd.ballerHp ?? 1) + 1) * sc(1, g);
+      return `当你出售本随从时，使你的随从获得+${atk}/+${hp}。提升你此后投球手的效果。`;
     }
 
     // === 中立 Neutrals ===
@@ -171,6 +188,31 @@ export function getDynamicMinionText(
       return `亡语：召唤一只 ${s}/${s} 的猿猴。（本局已施放 ${cast} 个酒馆法术）`;
     }
 
+    // === 特殊英雄专属随从（战列巡航舰 / 星灵） ===
+    case 'BG31_HERO_801pt': { // 战列巡航舰
+      const lines: string[] = [];
+      const yamato = Number(cd.yamatoDmg ?? 0) * sc(1, g);
+      if (yamato > 0) {
+        lines.push(`战斗开始时：对生命值最高的敌方随从造成 ${yamato} 点伤害${cd.missilePod ? '（触发两次）' : ''}。`);
+      }
+      const ball = Number(cd.ballisticsAtk ?? 0) * sc(1, g);
+      if (ball > 0) lines.push(`进击：使你的其他随从获得 +${ball} 攻击力。`);
+      const cad = Number(cd.caduceusStats ?? 0) * sc(1, g);
+      if (cad > 0) lines.push(`亡语：使你最左边的随从获得 +${cad}/+${cad}。`);
+      if (Number(cd.advancedConstruction ?? 0) > 0) lines.push(`每回合可免费购买 ${Number(cd.advancedConstruction)} 项战列巡航舰升级。`);
+      if (Number(cd.fortifiedBunker ?? 0) > 0) lines.push(`回合结束时：随机获取 ${Number(cd.fortifiedBunker) * sc(1, g)} 张磁力机械牌。`);
+      if (minion.rebornFullHealth) lines.push('复生时会保留所有生命值与附加效果。');
+      return lines.length > 0 ? lines.join('\n') : baseText;
+    }
+    case 'BG31_HERO_802pt': { // 巨像
+      const dmg = (g ? 4 : 2) + Number(cd.colossusExtraDmg ?? 0);
+      return `进击：对目标的相邻随从造成 ${dmg} 点伤害。（当你花费铸币时提升！）`;
+    }
+    case 'BG31_HERO_802pt1': { // 航母
+      const stat = (g ? 14 : 7) + Number(cd.carrierBonus ?? 0);
+      return `复仇（4）：召唤一架 ${stat}/${stat} 的拦截机。然后永久提升此效果。`;
+    }
+
     // === 机械 Mechs ===
     case 'BG37_019': { // 硬锤英雄 (4/4)
       const b = sc(1, g) + Number(cd.hammerExtra ?? 0);
@@ -219,6 +261,22 @@ export function getDynamicMinionText(
       const cnt = sc(Number(cd.scoutCount ?? 1), g);
       return `当你出售本随从时，随机获取 ${cnt} 张等级7的随从牌。（每回合都会提升！）`;
     }
+    case 'BG37_Giant_825': { // 时空扭曲盗墓贼
+      const raw = typeof cd.copiedGraveSnapshotJson === 'string' ? cd.copiedGraveSnapshotJson : '';
+      const cid = String(cd.copiedGraveCardId ?? '');
+      if (raw || cid) {
+        let snap: { cardId?: string; isGolden?: boolean; attack?: number; health?: number } | null = null;
+        if (raw) {
+          try { snap = JSON.parse(raw); } catch { snap = null; }
+        }
+        const targetCid = snap?.cardId || cid;
+        const tName = lookupMinionDef(catalog, targetCid)?.name ?? targetCid;
+        const cnt = sc(1, g);
+        const statStr = snap?.attack !== undefined && snap?.health !== undefined ? `（${snap.attack}/${snap.health}）` : '';
+        return `发动（0）：消灭另一个友方随从。已获得亡语（直到下回合）：召唤 ${cnt > 1 ? `${cnt}个 ` : ''}${snap?.isGolden ? '金色' : ''}${tName}${statStr}。`;
+      }
+      return baseText;
+    }
 
     default:
       break;
@@ -247,6 +305,12 @@ export function getDynamicMinionText(
     if (minion.missionCompleted) return '使命已完成：已发现等级 4 的随从！';
     const rem = Math.max(0, 5 - (minion.missionProgress ?? 0));
     return `使命：购买5张牌，发现一个等级 4 的随从。（还剩 ${rem} 张！）`;
+  }
+
+  const dgLabel = typeof cd.darkGiftLabel === 'string' ? cd.darkGiftLabel : '';
+  const dgDesc = typeof cd.darkGiftDesc === 'string' ? cd.darkGiftDesc : '';
+  if (dgLabel) {
+    return `${baseText}\n🌑 黑暗之赐·${dgLabel}：${dgDesc}`;
   }
 
   return baseText;
@@ -305,6 +369,11 @@ export function getDynamicHeroPowerText(
   const hpData = player?.heroPowerCustomData ?? {};
   const pd = player?.persistentData ?? {};
 
+  if (heroId === 'BG24_HERO_100') {
+    return formatDenathriusHeroPowerText(player);
+  }
+  const sp6Text = formatSpecial6HeroPowerText(heroId, player);
+  if (sp6Text) return sp6Text;
   if (heroId === 'TB_BaconShop_HERO_43') {
     if (hpData.brannDone) return `${baseText}（已完成！）`;
     const rem = Math.max(0, 4 - Number(hpData.bcCnt ?? 0));
@@ -395,6 +464,11 @@ export function getDynamicHeroPowerText(
   if (heroId === 'TB_BaconShop_HERO_38') {
     const rem = Number(hpData.buyCnt ?? 0);
     if (rem > 0) return `${baseText}（进度：${rem}）`;
+  }
+  if (heroId === 'BG37_HERO_300') {
+    const bought = player?.turnCounters?.minionsBought ?? 0;
+    const tier = Math.min(6, 1 + bought);
+    return `发现一个等级 ${tier} 的随从。（本回合已购买 ${bought} 个随从，每购买一个提升1级${tier >= 6 ? '，已达最高等级' : ''}！）`;
   }
   return baseText;
 }

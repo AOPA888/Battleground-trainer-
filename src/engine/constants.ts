@@ -21,20 +21,143 @@ export const NON_TRIPLABLE_CARD_IDS = new Set<string>([
   'BG33_890t', // 魔鳍学徒 (无法三连)
 ]);
 
-/** Heroes that require a specific tribe to be active in the lobby */
-export const HERO_REQUIRED_TRIBE: Record<string, ActiveTribe> = {
+/** Five Colorful Whelps that can triple with ANY mix of colors */
+export const COLORFUL_WHELP_IDS = [
+  'BG34_634t',
+  'BG34_635t',
+  'BG34_636t',
+  'BG34_637t',
+  'BG34_638t',
+] as const;
+export const COLORFUL_WHELP_SET = new Set<string>(COLORFUL_WHELP_IDS);
+
+/** Heroes that require a specific tribe to be active in the lobby (aligned with official Hearthstone BG through Patch 37.2.2) */
+export const HERO_REQUIRED_TRIBE: Record<string, ActiveTribe | 'NAGA'> = {
   TB_BaconShop_HERO_56: 'DRAGON', // 阿莱克丝塔萨
   TB_BaconShop_HERO_53: 'DRAGON', // 伊瑟拉
   TB_BaconShop_HERO_17: 'MECHANICAL', // 米尔菲丝·法力风暴
   BG22_HERO_200: 'MECHANICAL', // 伊妮·积雷
+  BG31_HERO_801: 'MECHANICAL', // 吉姆·雷诺
+  BG31_HERO_802: 'MECHANICAL', // 阿塔尼斯
   TB_BaconShop_HERO_18: 'PIRATE', // 海盗帕奇斯
   BG26_HERO_101: 'PIRATE', // 霍格船长
   TB_BaconShop_HERO_55: 'MURLOC', // 菌菇术士弗洛格尔
   TB_BaconShop_HERO_78: 'ELEMENTAL', // 齐恩瓦拉
   BG20_HERO_103: 'QUILBOAR', // 亡语者布莱克松
+  TB_BaconShop_HERO_37: 'DEMON', // 领主加拉克苏斯
   TB_BaconShop_HERO_702: 'UNDEAD', // 典狱长
+  BG25_HERO_100: 'UNDEAD', // 普崔塞德教授
   BG36_HERO_000: 'ABERRATION', // 德雷阿佳丝
+  BG22_HERO_007: 'NAGA', // 艾萨拉女王（当前赛季无纳迦，自动不出现）
+  // Patch 33.6: Cenarius, Ozumat, N'Zoth only appear in Beast lobbies
+  BG32_HERO_001: 'BEAST', // 森林之王塞纳留斯
+  BG23_HERO_201: 'BEAST', // 厄祖玛特
+  TB_BaconShop_HERO_93: 'BEAST', // 恩佐斯
 };
+
+/** Heroes that require AT LEAST ONE of the listed tribes to be active (Patch 33.6) */
+export const HERO_REQUIRED_ANY_TRIBES: Record<string, readonly ActiveTribe[]> = {
+  TB_BaconShop_HERO_01: ['PIRATE', 'ELEMENTAL', 'MURLOC'], // 艾德温·范克里夫
+};
+
+/** Heroes that are BANNED when any of the listed tribes is active (Patches 31.6.2, 33.6, 37.2) */
+export const HERO_BANNED_TRIBES: Record<string, readonly ActiveTribe[]> = {
+  // Patch 31.6.2: Greybough & Akazamzarak banned in Mech lobbies
+  TB_BaconShop_HERO_95: ['MECHANICAL'], // 格雷布
+  TB_BaconShop_HERO_21: ['MECHANICAL'], // 伟大的阿卡扎曼扎拉克
+  // Patch 33.6: Zephrys banned in Elemental lobbies
+  TB_BaconShop_HERO_91: ['ELEMENTAL'], // 了不起的杰弗里斯
+  // Patch 37.2: Sindragosa & Millhouse banned in Pirate lobbies
+  TB_BaconShop_HERO_27: ['PIRATE'], // 辛达苟萨
+  TB_BaconShop_HERO_49: ['PIRATE'], // 米尔豪斯·法力风暴
+};
+
+export function isHeroLegalForLobby(heroId: string, activeTribes: readonly string[]): boolean {
+  const req = HERO_REQUIRED_TRIBE[heroId];
+  if (req && !activeTribes.includes(req)) return false;
+  const reqAny = HERO_REQUIRED_ANY_TRIBES[heroId];
+  if (reqAny && !reqAny.some((t) => activeTribes.includes(t))) return false;
+  const banned = HERO_BANNED_TRIBES[heroId];
+  if (banned && banned.some((t) => activeTribes.includes(t))) return false;
+  return true;
+}
+
+export function getHeroLobbyIneligibilityReason(heroId: string, activeTribes: readonly string[]): string | null {
+  const req = HERO_REQUIRED_TRIBE[heroId];
+  if (req && !activeTribes.includes(req)) {
+    return `缺少${TRIBE_LABELS_ZH[req] ?? req}`;
+  }
+  const reqAny = HERO_REQUIRED_ANY_TRIBES[heroId];
+  if (reqAny && !reqAny.some((t) => activeTribes.includes(t))) {
+    const names = reqAny.map((t) => TRIBE_LABELS_ZH[t] ?? t).join('/');
+    return `需要${names}`;
+  }
+  const banned = HERO_BANNED_TRIBES[heroId];
+  if (banned) {
+    const hit = banned.find((t) => activeTribes.includes(t));
+    if (hit) return `${TRIBE_LABELS_ZH[hit] ?? hit}局禁用`;
+  }
+  return null;
+}
+
+/** Whether the hero can legally appear in at least one 5-tribe lobby of the current 10-tribe season */
+export function isHeroAvailableInSeason(heroId: string): boolean {
+  const liveSet = new Set<string>(ALL_LIVE_TRIBES_10);
+  const req = HERO_REQUIRED_TRIBE[heroId];
+  if (req && !liveSet.has(req)) return false;
+  const reqAny = HERO_REQUIRED_ANY_TRIBES[heroId];
+  if (reqAny && !reqAny.some((t) => liveSet.has(t))) return false;
+  const banned = new Set<string>(HERO_BANNED_TRIBES[heroId] ?? []);
+  const remainingCount = ALL_LIVE_TRIBES_10.filter((t) => !banned.has(t)).length;
+  return remainingCount >= 5;
+}
+
+/**
+ * Deterministically rolls 5 distinct live tribes seeded by `seed`.
+ * If `preselectedHeroId` is provided, guarantees the rolled 5-tribe lobby is 100% legal for that hero:
+ * - Always includes `HERO_REQUIRED_TRIBE[heroId]`
+ * - Always includes at least one tribe from `HERO_REQUIRED_ANY_TRIBES[heroId]`
+ * - Always excludes all tribes in `HERO_BANNED_TRIBES[heroId]`
+ */
+export function rollRandomTribesForHero(seed: number, preselectedHeroId?: string): string[] {
+  const pool = [...ALL_LIVE_TRIBES_10] as string[];
+  let s = seed >>> 0 || 1;
+  for (let i = pool.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  if (!preselectedHeroId || !isHeroAvailableInSeason(preselectedHeroId)) {
+    return pool.slice(0, 5);
+  }
+  const banned = new Set<string>(HERO_BANNED_TRIBES[preselectedHeroId] ?? []);
+  const candidates = pool.filter((t) => !banned.has(t));
+  const picked: string[] = [];
+
+  const req = HERO_REQUIRED_TRIBE[preselectedHeroId];
+  if (req && candidates.includes(req)) {
+    picked.push(req);
+  }
+
+  const reqAny = HERO_REQUIRED_ANY_TRIBES[preselectedHeroId];
+  if (reqAny && !reqAny.some((t) => picked.includes(t))) {
+    const firstMatch = candidates.find((t) => (reqAny as readonly string[]).includes(t));
+    if (firstMatch) picked.push(firstMatch);
+  }
+
+  for (const t of candidates) {
+    if (picked.length >= 5) break;
+    if (!picked.includes(t)) picked.push(t);
+  }
+  return picked;
+}
+
+/** Heroes that skip Turn 1 (gold = 0 / AFK) and are banned in 1v1 APM Practice mode */
+export const APM_BANNED_HERO_IDS = new Set<string>([
+  'BG37_HERO_301', // 伊特努丝（跳过第1回合前往大型时空扭曲）
+  'TB_BaconShop_HERO_16', // 挂机的阿凯（跳过前2回合）
+  'BG22_HERO_201', // 费林大使（跳过第1回合）
+]);
 
 export const ALL_KNOWN_TRIBES = [
   'BEAST',

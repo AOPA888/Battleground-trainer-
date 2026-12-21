@@ -251,15 +251,19 @@ function playAllHandCards(state: GameState, player: PlayerState, catalog: Active
           if (sc.needsTarget === 'friendly_quilboar') return hasTribe(m, 'QUILBOAR', catalog);
           if (sc.needsTarget === 'friendly_undead' || sc.needsTarget === 'other_friendly_undead') return hasTribe(m, 'UNDEAD', catalog);
           if (sc.needsTarget === 'friendly_aberration') return hasTribe(m, 'ABERRATION', catalog);
-          if (sc.needsTarget === 'friendly_non_golden_minion') return !m.isGolden;
+          if (sc.needsTarget === 'friendly_non_golden_minion' || sc.needsTarget === 'any_non_golden_minion') return !m.isGolden;
+          if (sc.needsTarget === 'friendly_non_golden_le4') return !m.isGolden && (catalog.minionById[m.cardId]?.techLevel ?? catalog.tier7ById[m.cardId]?.techLevel ?? catalog.timewarpedMinionById[m.cardId]?.techLevel ?? 1) <= 4;
+          if (sc.needsTarget === 'friendly_non_golden_le6') return !m.isGolden && (catalog.minionById[m.cardId]?.techLevel ?? catalog.tier7ById[m.cardId]?.techLevel ?? catalog.timewarpedMinionById[m.cardId]?.techLevel ?? 1) <= 6;
+          if (sc.needsTarget === 'other_friendly_non_golden_murloc') return !m.isGolden && hasTribe(m, 'MURLOC', catalog);
           return true;
         });
         targetUid =
           validBoard?.uid ??
-          player.board[0]?.uid ??
-          (sc.needsTarget === 'any_minion' || sc.needsTarget === 'shop_minion' || sc.needsTarget === 'shop_or_friendly_minion'
-            ? player.shop.find((o) => o.kind === 'MINION' && o.minion)?.minion?.uid
-            : undefined);
+          (sc.needsTarget === 'any_non_golden_minion'
+            ? player.shop.find((o) => o.kind === 'MINION' && o.minion && !o.minion.isGolden)?.minion?.uid
+            : sc.needsTarget === 'any_minion' || sc.needsTarget === 'shop_minion' || sc.needsTarget === 'shop_or_friendly_minion'
+              ? player.shop.find((o) => o.kind === 'MINION' && o.minion)?.minion?.uid
+              : player.board[0]?.uid);
         if (!targetUid) {
           skippedUids.add(candidate.uid);
           continue;

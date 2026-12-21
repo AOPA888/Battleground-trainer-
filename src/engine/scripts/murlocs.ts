@@ -16,19 +16,17 @@ export function setMurlocAllScriptsRef(ref: Record<string, MinionScript>): void 
  */
 export const MURLOC_SCRIPTS: Record<string, MinionScript> = {
   // === TIER 1 ===
-  BG32_330: { // 好斗的斥候 (3/3) 战斗开始时：如果本随从在你的手牌中，召唤一个它的复制。
+  BG32_330: { // 好斗的斥候 (3/3) 战斗开始时：如果本随从在你的手牌中，召唤一个它的复制（金色为双倍属性单个复制）。
     id: 'BG32_330',
     onStartOfCombatInHand: (ctx, selfCard) => {
       if (!selfCard.minion) return;
       const st = computeEffectiveStats(selfCard.minion, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
-      const count = scale(1, selfCard.minion.isGolden);
-      for (let i = 0; i < count; i++) {
-        ctx.summonAt(ctx.side, selfCard.cardId, ctx.friendlyBoard.length, selfCard.minion.isGolden, {
-          baseAttack: st.attack,
-          baseHealth: st.maxHealth,
-          baseKeywords: st.keywords,
-        });
-      }
+      const mult = selfCard.minion.isGolden ? 2 : 1;
+      ctx.summonAt(ctx.side, selfCard.cardId, ctx.friendlyBoard.length, selfCard.minion.isGolden, {
+        baseAttack: st.attack * mult,
+        baseHealth: st.maxHealth * mult,
+        baseKeywords: st.keywords,
+      });
     },
   },
   BG31_149: { // 气泡枪手 (2/2) 战吼：获得一个随机额外关键词。

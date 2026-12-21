@@ -7,6 +7,7 @@ import { ELEMENTAL_SCRIPTS } from './elementals';
 import { HERO_SCRIPTS, resolveHeroChoice, setHeroMinionScriptsRef } from './heroes';
 import { HERO_SCRIPTS_EXTRA_A, resolveExtraHeroChoiceA } from './heroesExtraA';
 import { HERO_SCRIPTS_EXTRA_B, resolveExtraHeroChoiceB } from './heroesExtraB';
+import { HERO_SCRIPTS_SPECIAL_6, SPECIAL6_MINION_SCRIPTS, SPECIAL6_SPELL_SCRIPTS, resolveSpecial6HeroChoice } from './heroesSpecial6';
 import { MECH_SCRIPTS, resolveMechChoice, setMechAllScriptsRef } from './mechs';
 import { MURLOC_SCRIPTS, resolveMurlocChoice, setMurlocAllScriptsRef } from './murlocs';
 import { NEUTRAL_SCRIPTS, resolveNeutralChoice } from './neutrals';
@@ -36,11 +37,13 @@ const ALL_MINION_SCRIPTS = {
   ...TIER7_SCRIPTS,
   ...TIMEWARPED_MINOR_MINION_SCRIPTS,
   ...TIMEWARPED_MAJOR_MINION_SCRIPTS,
+  ...SPECIAL6_MINION_SCRIPTS,
 };
 
 const ALL_SPELL_SCRIPTS = {
   ...TAVERN_SPELL_SCRIPTS,
   ...TIMEWARPED_SPELL_SCRIPTS,
+  ...SPECIAL6_SPELL_SCRIPTS,
 };
 
 // Fix 巨大的金刚鹦鹉 (BGS_078) so it triggers ANY tribe's deathrattle including 邪恶仪式骷髅 & 瑞文戴尔倍率
@@ -85,12 +88,14 @@ export const M1_SCRIPT_REGISTRY: CardScriptRegistry = {
     ...HERO_SCRIPTS,
     ...HERO_SCRIPTS_EXTRA_A,
     ...HERO_SCRIPTS_EXTRA_B,
+    ...HERO_SCRIPTS_SPECIAL_6,
   },
   resolveChoice: (ctx, effectKey, option, effectData, allOptions) => {
     if (resolveTimewarpChoice(ctx, effectKey, option, effectData)) return;
     if (resolveHeroChoice(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveExtraHeroChoiceA(ctx, effectKey, option, effectData)) return;
     if (resolveExtraHeroChoiceB(ctx, effectKey, option)) return;
+    if (resolveSpecial6HeroChoice(ctx, effectKey, option)) return;
     if (resolveBeastChoice(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveDemonChoice(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveMechChoice(ctx, effectKey, option, effectData, allOptions)) return;

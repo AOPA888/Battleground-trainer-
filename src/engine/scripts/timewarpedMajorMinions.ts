@@ -418,10 +418,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     },
   },
 
-  // 22. 时空扭曲高效机师: 发动（0）：触发你的所有随从的回合结束效果。
+  // 22. 时空扭曲高效机师: 发动（3）：触发你的所有随从的回合结束效果。
   BG37_Giant_401: {
     id: 'BG37_Giant_401',
-    activateCost: 0,
+    activateCost: 3,
     onActivate: (ctx, self) => {
       const times = scale(1, self.isGolden);
       for (let t = 0; t < times; t++) {
@@ -1179,14 +1179,26 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   // 72. 时空扭曲投喂手: 战吼：使另一个鱼人变为金色。
   BG37_Giant_801: {
     id: 'BG37_Giant_801',
-    needsTarget: 'other_friendly_minion',
+    needsTarget: 'other_friendly_non_golden_murloc',
     onBattlecry: (ctx, self, targetUid) => {
       const target =
         (targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null) ??
         ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'MURLOC', ctx.catalog) && !m.isGolden);
-      if (!target || !hasTribe(target, 'MURLOC', ctx.catalog)) return;
+      if (!target || target.isGolden || !hasTribe(target, 'MURLOC', ctx.catalog)) return;
+      const def =
+        ctx.catalog.minionById[target.cardId] ??
+        ctx.catalog.timewarpedMinionById[target.cardId] ??
+        ctx.catalog.tier7ById[target.cardId];
       target.isGolden = true;
-      ctx.log(`时空扭曲投喂手：将友方鱼人变为金色！`);
+      if (def) {
+        target.baseAttack = def.goldenAttack ?? (def.attack ?? target.baseAttack) * 2;
+        target.baseHealth = def.goldenHealth ?? (def.health ?? target.baseHealth) * 2;
+      } else {
+        target.baseAttack *= 2;
+        target.baseHealth *= 2;
+      }
+      target.customData.activatedThisTurn = false;
+      ctx.log(`时空扭曲投喂手：将 ${def?.name ?? '友方鱼人'} 变为金色！`);
     },
   },
 
@@ -1422,6 +1434,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
             3,
             (m) => m.techLevel >= 4 && m.races.some((r) => maj.includes(r)),
           ),
+          { turn: ctx.state.turn, catalog: ctx.catalog, registry: ctx.registry, player: ctx.player, activeTribes: ctx.state.activeTribes },
         );
         if (options.length === 0) break;
         ctx.enqueueChoice(ctx.player, {

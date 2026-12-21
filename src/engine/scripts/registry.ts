@@ -54,6 +54,7 @@ export interface RecruitContext {
 export interface CombatContext {
   catalog: ActiveCatalog;
   rng: RngState;
+  turn: number;
   side: 'A' | 'B';
   friendlyPlayer: PlayerState;
   enemyPlayer: PlayerState;

@@ -259,9 +259,12 @@ export function getDeathrattleMultiplier(board: MinionInstance[]): number {
   return mult;
 }
 
-/** Drakkari Enchanter (BG26_ICC_901): End-of-turn effects trigger twice (triple if golden); non-stacking max */
-export function getEndOfTurnMultiplier(board: MinionInstance[]): number {
+/** Drakkari Enchanter (BG26_ICC_901) / Ghastly Mask: End-of-turn effects trigger twice (triple if golden); non-stacking max */
+export function getEndOfTurnMultiplier(board: MinionInstance[], player?: PlayerState): number {
   let mult = 1;
+  if (player?.persistentData.denathriusRewardId === 'BG24_Reward_130') {
+    mult = Math.max(mult, 2);
+  }
   for (const m of board) {
     if (m.cardId === 'BG26_ICC_901') {
       mult = Math.max(mult, m.isGolden ? 3 : 2);

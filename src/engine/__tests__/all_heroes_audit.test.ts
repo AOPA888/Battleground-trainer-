@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getActiveCatalog } from '../../data/catalogLoader';
 import { runAiRecruitTurn } from '../ai';
-import { HERO_REQUIRED_TRIBE, NON_TRIPLABLE_CARD_IDS } from '../constants';
+import { HERO_BANNED_TRIBES, HERO_REQUIRED_ANY_TRIBES, HERO_REQUIRED_TRIBE, NON_TRIPLABLE_CARD_IDS } from '../constants';
 import { getDynamicMinionText } from '../dynamicCardText';
 import { computeEffectiveStats, createMinionInstance, getEffectiveHeroId } from '../enchantments';
 import {
@@ -50,10 +50,12 @@ const ALL_TRIBES = [
 
 function buildTribesForHero(heroId: string, idx: number): string[] {
   const req = HERO_REQUIRED_TRIBE[heroId];
-  const tribes: string[] = req ? [req] : [];
+  const reqAny = HERO_REQUIRED_ANY_TRIBES[heroId];
+  const banned = new Set<string>(HERO_BANNED_TRIBES[heroId] ?? []);
+  const tribes: string[] = req ? [req] : (reqAny && reqAny.length > 0 ? [reqAny[0]] : []);
   for (let offset = 0; tribes.length < 5 && offset < ALL_TRIBES.length; offset++) {
     const tr = ALL_TRIBES[(idx * 3 + offset) % ALL_TRIBES.length];
-    if (!tribes.includes(tr)) tribes.push(tr);
+    if (!tribes.includes(tr) && !banned.has(tr)) tribes.push(tr);
   }
   return tribes;
 }
