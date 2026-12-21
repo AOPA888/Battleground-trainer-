@@ -1176,14 +1176,20 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     },
   },
 
-  // 72. 时空扭曲投喂手: 战吼：使另一个鱼人变为金色。
+  // 72. 时空扭曲投喂手: 战吼：使另一个鱼人变为金色（支持友方或酒馆中的非金色鱼人）。
   BG37_Giant_801: {
     id: 'BG37_Giant_801',
-    needsTarget: 'other_friendly_non_golden_murloc',
+    needsTarget: 'any_other_non_golden_murloc',
     onBattlecry: (ctx, self, targetUid) => {
+      const shopMatch = targetUid
+        ? ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion?.uid === targetUid)?.minion
+        : null;
+      const boardMatch = targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null;
       const target =
-        (targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null) ??
-        ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'MURLOC', ctx.catalog) && !m.isGolden);
+        boardMatch ??
+        shopMatch ??
+        ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'MURLOC', ctx.catalog) && !m.isGolden) ??
+        ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion && !o.minion.isGolden && hasTribe(o.minion, 'MURLOC', ctx.catalog))?.minion;
       if (!target || target.isGolden || !hasTribe(target, 'MURLOC', ctx.catalog)) return;
       const def =
         ctx.catalog.minionById[target.cardId] ??
@@ -1198,7 +1204,11 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         target.baseHealth *= 2;
       }
       target.customData.activatedThisTurn = false;
-      ctx.log(`时空扭曲投喂手：将 ${def?.name ?? '友方鱼人'} 变为金色！`);
+      const inShop = ctx.player.shop.some((o) => o.kind === 'MINION' && o.minion?.uid === target.uid);
+      if (inShop && target.cardId !== 'BG32_236') {
+        target.grantsTripleReward = true;
+      }
+      ctx.log(`时空扭曲投喂手：将${inShop ? '酒馆中的 ' : ''}${def?.name ?? '鱼人'} 变为金色！`);
     },
   },
 

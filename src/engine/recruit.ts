@@ -1425,6 +1425,11 @@ export function isValidTarget(
       return !!friendly && !friendly.isGolden && getMinionTechLevel(friendly, catalog) <= 6;
     case 'other_friendly_non_golden_murloc':
       return !!friendly && !friendly.isGolden && hasTribe(friendly, 'MURLOC', catalog);
+    case 'any_other_non_golden_murloc':
+      return (
+        (!!friendly && !friendly.isGolden && hasTribe(friendly, 'MURLOC', catalog)) ||
+        (!!shop && !shop.isGolden && hasTribe(shop, 'MURLOC', catalog))
+      );
     case 'any_non_golden_minion':
       return (!!friendly && !friendly.isGolden) || (!!shop && !shop.isGolden);
     case 'shop_minion':

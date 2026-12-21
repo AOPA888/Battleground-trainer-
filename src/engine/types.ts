@@ -601,6 +601,7 @@ export type TargetRequirement =
   | 'friendly_non_golden_le4'
   | 'friendly_non_golden_le6'
   | 'other_friendly_non_golden_murloc'
+  | 'any_other_non_golden_murloc'
   | 'any_non_golden_minion'
   | 'friendly_battlecry'
   | 'friendly_without_divine_shield'

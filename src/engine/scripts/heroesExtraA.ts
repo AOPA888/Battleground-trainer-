@@ -307,8 +307,8 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
       const opts: ChoiceOption[] = [
         { id: 'earth', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t1', label: '大地祈咒', description: '战斗开始时：使4个随机友方随从获得“亡语：召唤一个1/1的元素”。' },
         { id: 'fire', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t2', label: '火焰祈咒', description: '战斗开始时：使你最左边的随从攻击力翻倍。' },
-        { id: 'lightning', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t3', label: '闪电祈咒', description: '战斗开始时：对5个随机敌方随从造成1点伤害。' },
-        { id: 'water', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t4', label: '水流祈咒', description: '战斗开始时：使你最右边的随从获得+3生命值和嘲讽。' },
+        { id: 'water', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t3', label: '水流祈咒', description: '战斗开始时：使你最右边的随从获得圣盾和嘲讽。' },
+        { id: 'lightning', kind: 'CUSTOM', cardId: 'BG22_HERO_001p_t4', label: '闪电祈咒', description: '战斗开始时：对5个随机敌方随从造成1点伤害。' },
       ];
       ctx.enqueueChoice(ctx.player, {
         kind: 'CHOOSE_ONE',
@@ -339,7 +339,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
         }
       } else if (elem === 'water') {
         const right = ctx.friendlyBoard[ctx.friendlyBoard.length - 1];
-        ctx.addCombatBuff(ctx.side, right, 0, 3, '水流祈咒', ['TAUNT']);
+        ctx.addCombatBuff(ctx.side, right, 0, 0, '水流祈咒', ['DIVINE_SHIELD', 'TAUNT']);
       }
     },
   },
@@ -1062,7 +1062,13 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
           ctx.player.heroPowerCustomData.galeTurns = 0;
           ctx.player.heroPowerCustomData.galeRoute = '';
           if (route === 'westfall') {
-            if (ctx.player.board[0]) addPermBuff(ctx, ctx.player.board[0], 2, 2, '西部荒野航线');
+            const oneCostSpells = ctx.catalog.tavernSpells.filter((s) => s.cost === 1 && s.techLevel <= ctx.player.tavernTier);
+            const fallbackOneCost = oneCostSpells.length > 0 ? oneCostSpells : ctx.catalog.tavernSpells.filter((s) => s.cost === 1);
+            const sp = pickRandom(ctx.rng, fallbackOneCost);
+            if (sp) {
+              ctx.addSpellToHand(ctx.player, sp.id);
+              ctx.log(`狂风之翼：抵达西部荒野，随机获取了 1 费酒馆法术【${sp.name}】！`);
+            }
           } else if (route === 'ironforge') {
             ctx.player.gold += 2;
             ctx.log('狂风之翼：抵达铁炉堡，获得 2 枚铸币！');
@@ -1090,7 +1096,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
         title: '狂风之翼：选择航线',
         sourceCardId: 'BG20_HERO_283',
         options: [
-          { id: 'westfall', kind: 'CUSTOM', cardId: 'BG20_HERO_283p_t1', label: '西部荒野（1回合）', description: '1回合后，使你最左边的随从获得+2/+2。' },
+          { id: 'westfall', kind: 'CUSTOM', cardId: 'BG20_HERO_283p_t1', label: '西部荒野（1回合）', description: '1回合后，随机获取一张消耗为（1）枚铸币的酒馆法术牌。' },
           { id: 'ironforge', kind: 'CUSTOM', cardId: 'BG20_HERO_283p_t2', label: '铁炉堡（2回合）', description: '2回合后，获得2枚铸币。' },
           { id: 'eastern', kind: 'CUSTOM', cardId: 'BG20_HERO_283p_t3', label: '东瘟疫之地（3回合）', description: '3回合后，发现一个你当前等级的随从。' },
         ],

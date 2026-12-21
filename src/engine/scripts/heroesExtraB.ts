@@ -267,23 +267,10 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         'BG34_HERO_000',        // 无限巨龙姆诺兹多
         'BG37_HERO_301',        // 伊特努丝
       ]);
-      const limitedMaxOffers: Record<string, number> = {
-        TB_BaconShop_HERO_41: 1, // 雷诺·杰克逊（整局最多出现1次）
-        BG31_HERO_005: 1,        // 克隆大师泽里克（整局最多出现1次）
-        TB_BaconShop_HERO_95: 3, // 了不起的杰弗里斯（整局最多出现3次）
-        BG25_HERO_100: 3,        // 普崔塞德教授（整局最多出现3次）
-      };
-      let offeredCounts: Record<string, number> = {};
-      try {
-        offeredCounts = JSON.parse(String(ctx.player.persistentData._nguyenOfferCounts ?? '{}'));
-      } catch {
-        offeredCounts = {};
-      }
+      // Powerful single-use HPs (Reno, Zerek) have lower appearance weight rather than a hard 1x offer cap
       const pool = ctx.catalog.heroes.filter((h) => {
         if (excluded.has(h.id)) return false;
         if (h.id.startsWith('BGDUO_')) return false;
-        const maxOffer = limitedMaxOffers[h.id];
-        if (maxOffer !== undefined && (offeredCounts[h.id] ?? 0) >= maxOffer) return false;
         if (!isHeroLegalForLobby(h.id, ctx.state.activeTribes)) return false;
         const sc = ctx.registry.heroes[h.id];
         if (!sc) return false;
@@ -292,13 +279,23 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         if (ctx.player.secondHeroPowerId && h.heroPowerId === ctx.player.secondHeroPowerId) return false;
         return true;
       });
-      const picks = sampleWithoutReplacement(ctx.rng, pool, Math.min(2, pool.length));
-      for (const p of picks) {
-        if (limitedMaxOffers[p.id] !== undefined) {
-          offeredCounts[p.id] = (offeredCounts[p.id] ?? 0) + 1;
+      const rareHps = new Set(['TB_BaconShop_HERO_41', 'BG31_HERO_005']);
+      const picks: typeof pool = [];
+      const rem = [...pool];
+      while (picks.length < Math.min(2, pool.length) && rem.length > 0) {
+        const weights = rem.map((h) => (rareHps.has(h.id) ? 0.35 : 1.0));
+        const totalW = weights.reduce((a, b) => a + b, 0);
+        let roll = (ctx.rng.seed = (Math.imul(ctx.rng.seed, 1664525) + 1013904223) >>> 0) / 4294967296 * totalW;
+        let idx = 0;
+        for (let i = 0; i < rem.length; i++) {
+          roll -= weights[i];
+          if (roll <= 0) {
+            idx = i;
+            break;
+          }
         }
+        picks.push(rem.splice(idx, 1)[0]);
       }
-      ctx.player.persistentData._nguyenOfferCounts = JSON.stringify(offeredCounts);
       if (picks.length > 0) {
         ctx.enqueueChoice(ctx.player, {
           kind: 'DISCOVER_HERO_POWER',
