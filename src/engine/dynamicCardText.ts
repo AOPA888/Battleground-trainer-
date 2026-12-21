@@ -233,6 +233,11 @@ export function getDynamicMinionText(
       const disc = Number(pd.totalCardsDiscarded ?? 0);
       return `在本局对战中，你每弃掉一张牌，便拥有+${sc(3, g)}/+${sc(3, g)}。（无论本随从在哪。已弃 ${disc} 张，当前 +${disc * sc(3, g)}/+${disc * sc(3, g)}）`;
     }
+    case 'BG37_Giant_528': { // 时空扭曲转化者
+      const disc = Number(pd.totalCardsDiscarded ?? 0);
+      const amt = (3 + disc) * sc(1, g);
+      return `亡语：使你的神明获得+${amt}/+${amt}。（本局每弃掉一张牌都会提升！已弃 ${disc} 张）`;
+    }
     case 'BG37_Giant_810': { // 时空扭曲獠牙队长
       const rem = Math.max(1, 5 - (Number(cd.goldSpent ?? 0) % 5));
       return `每当你花掉5枚铸币，本随从对你的所有野猪人各使用${sc(1, g)}张鲜血宝石。（还剩 ${rem} 枚！）`;
