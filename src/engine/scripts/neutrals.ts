@@ -335,9 +335,12 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
   BG37_312: {
     id: 'BG37_312',
     activateCost: 0,
-    onActivate: (ctx, self) => {
-      const target = pickRandom(ctx.rng, ctx.player.board.filter((m) => m.uid !== self.uid));
-      if (!target) return false;
+    needsTarget: 'other_friendly_minion',
+    onActivate: (ctx, self, targetUid) => {
+      const target =
+        (targetUid ? ctx.player.board.find((m) => m.uid === targetUid && m.uid !== self.uid) : undefined) ??
+        pickRandom(ctx.rng, ctx.player.board.filter((m) => m.uid !== self.uid));
+      if (!target || target.uid === self.uid) return false;
       for (let i = 0; i < scale(2, self.isGolden); i++) {
         ctx.grantRandomBonusKeyword(ctx.player, target, true, '神殿守卫');
       }

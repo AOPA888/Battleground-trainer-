@@ -879,6 +879,23 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       ctx.log('底价销售：本回合酒馆法术消耗的铸币减少（1）枚');
     },
   },
+  TB_BaconShop_HERO_90_TicketReward: { // 希拉斯·暗月：集齐3张暗月奖券后置入手牌的0费奖励法术
+    id: 'TB_BaconShop_HERO_90_TicketReward',
+    onCast: (ctx) => {
+      const tier = ctx.player.tavernTier;
+      const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, tier, 3, undefined, tier);
+      if (opts.length > 0) {
+        ctx.enqueueChoice(ctx.player, {
+          kind: 'DISCOVER_MINION',
+          title: `暗月奖券：发现一个等级 ${tier} 的随从`,
+          sourceCardId: 'TB_BaconShop_HERO_90_TicketReward',
+          sourceName: '暗月奖券',
+          options: opts,
+          effectKey: 'extra_hero_discover_to_hand',
+        });
+      }
+    },
+  },
   BG34_330: { // 搜寻时光 (发现一张当前等级随从，锁定1回合)
     id: 'BG34_330',
     onCast: (ctx) => {

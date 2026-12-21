@@ -43,6 +43,7 @@ export interface MinionTokenProps {
   validTarget?: boolean;
   magneticTarget?: boolean;
   tripleReady?: boolean;
+  darkmoonTicket?: boolean;
   conditionGlow?: boolean;
   conditionBadge?: string;
   isDraggingSource?: boolean;
@@ -89,6 +90,7 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
       validTarget = false,
       magneticTarget = false,
       tripleReady = false,
+      darkmoonTicket = false,
       conditionGlow = false,
       conditionBadge,
       isDraggingSource = false,
@@ -306,6 +308,7 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
         {/* Shop triple-ready golden aura + badge */}
         {tripleReady && <div className="hs-triple-ready-ring" />}
         {tripleReady && <div className="hs-triple-ready-badge">★ 三连</div>}
+        {darkmoonTicket && <div className="hs-darkmoon-ticket-badge">🎟️ 奖券</div>}
 
         {/* Conditional trigger glow (e.g. 蓝壳始祖龟 lost last combat -> 5 gold) */}
         {!tripleReady && conditionGlow && <div className="hs-condition-glow-ring" />}

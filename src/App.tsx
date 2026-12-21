@@ -2009,6 +2009,7 @@ export default function App() {
                       frozen={offer.frozen}
                       validTarget={isValid}
                       tripleReady={willTriple}
+                      darkmoonTicket={Boolean(offer.hasDarkmoonTicket || offer.minion.customData.hasDarkmoonTicket)}
                       conditionGlow={offer.cardId === 'BG24_018' && human.turnCounters.wonLastCombat === false}
                       conditionBadge="💰 5币"
                       isDraggingSource={!!isSource}

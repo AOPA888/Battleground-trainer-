@@ -806,37 +806,28 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     },
   },
 
-  // 75. 希拉斯·暗月 - 被动：酒馆加入暗月奖券，收集3张发现当前等级随从
+  // 75. 希拉斯·暗月 - 被动：酒馆加入暗月奖券，收集3张获得暗月奖券奖励法术（使用后发现当前等级随从）
   TB_BaconShop_HERO_90: {
     id: 'TB_BaconShop_HERO_90',
     isPassive: true,
-    onAnyMinionBought: (ctx) => {
-      const bought = Number(ctx.player.heroPowerCustomData.silasBought ?? 0) + 1;
-      ctx.player.heroPowerCustomData.silasBought = bought;
-      if (bought % 2 === 1) {
-        const tickets = Number(ctx.player.heroPowerCustomData.silasTickets ?? 0) + 1;
-        if (tickets >= 3) {
-          ctx.player.heroPowerCustomData.silasTickets = 0;
-          const opts = buildDiscoverMinionOptions(
-            ctx.state,
-            ctx.catalog,
-            ctx.player.tavernTier,
-            3,
-            undefined,
-            ctx.player.tavernTier,
-          );
-          if (opts.length > 0) {
-            ctx.enqueueChoice(ctx.player, {
-              kind: 'DISCOVER_MINION',
-              title: '希拉斯·暗月：集齐3张暗月奖券，发现一个当前等级随从',
-              sourceCardId: 'TB_BaconShop_HERO_90',
-              options: opts,
-              effectKey: 'extra_hero_discover_to_hand',
-            });
-          }
-        } else {
-          ctx.player.heroPowerCustomData.silasTickets = tickets;
-        }
+    onAnyMinionBought: (ctx, bought) => {
+      if (!bought.customData.hasDarkmoonTicket) return;
+      bought.customData.hasDarkmoonTicket = false;
+      const tickets = Number(ctx.player.heroPowerCustomData.silasTickets ?? 0) + 1;
+      if (tickets >= 3) {
+        ctx.player.heroPowerCustomData.silasTickets = 0;
+        ctx.addCardToHand(ctx.player, {
+          uid: ctx.nextUid('dmt'),
+          kind: 'CUSTOM_SPELL',
+          cardId: 'TB_BaconShop_HERO_90_TicketReward',
+          cost: 0,
+          nameOverride: '暗月奖券',
+          textOverride: '发现一个你当前等级的随从。',
+        });
+        ctx.log('🎟️ 希拉斯·暗月：集齐 3 张暗月奖券！获得「暗月奖券」法术（已置入手牌）');
+      } else {
+        ctx.player.heroPowerCustomData.silasTickets = tickets;
+        ctx.log(`🎟️ 获得 1 张暗月奖券（${tickets}/3）`);
       }
     },
   },

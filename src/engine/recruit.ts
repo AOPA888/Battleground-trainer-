@@ -866,12 +866,16 @@ export function rollShopOffers(
           keywords: extraBuff.ds ? ['DIVINE_SHIELD'] : undefined,
         });
       }
+      const isSilas = getEffectiveHeroId(player) === 'TB_BaconShop_HERO_90';
+      const hasTicket = isSilas && nextInt(state.rng, 0, 99) < 35;
+      if (hasTicket) m.customData.hasDarkmoonTicket = true;
       player.shop.push({
         uid: makeUid(state, 'of'),
         kind: 'MINION',
         cardId: def.id,
         cost: sc?.customBuyCost ?? MINION_BUY_COST,
         frozen: false,
+        ...(hasTicket ? { hasDarkmoonTicket: true } : {}),
         minion: m,
       });
     };
@@ -961,6 +965,8 @@ export function rollShopOffers(
     return;
   }
 
+  const isSilas = getEffectiveHeroId(player) === 'TB_BaconShop_HERO_90';
+  const newlyAddedMinionOffers: ShopOffer[] = [];
   for (let i = 0; i < minionsToAdd; i++) {
     const def = drawMinionFromPool(state.minionPool, catalog, state.rng, player.tavernTier);
     if (!def) break;
@@ -984,15 +990,28 @@ export function rollShopOffers(
     const sc = registry.minions[def.id];
     if (sc?.alwaysGoldenNoReward) m.isGolden = true;
     applyTavernBuffsToMinion(player, m, catalog);
+    const hasTicket = isSilas && nextInt(state.rng, 0, 99) < 35;
+    if (hasTicket) m.customData.hasDarkmoonTicket = true;
     const baseBuyCost = sc?.customBuyCost ?? MINION_BUY_COST;
-    player.shop.push({
+    const newOffer: ShopOffer = {
       uid: makeUid(state, 'of'),
       kind: 'MINION',
       cardId: def.id,
       cost: baseBuyCost,
       frozen: false,
+      ...(hasTicket ? { hasDarkmoonTicket: true } : {}),
       minion: m,
-    });
+    };
+    player.shop.push(newOffer);
+    newlyAddedMinionOffers.push(newOffer);
+  }
+  // On Turn 1 for Silas Darkmoon, guarantee at least 1 Darkmoon Ticket in the opening shop
+  if (isSilas && state.turn === 1 && newlyAddedMinionOffers.length > 0 && !newlyAddedMinionOffers.some((o) => o.hasDarkmoonTicket)) {
+    const picked = pickRandom(state.rng, newlyAddedMinionOffers);
+    if (picked?.minion) {
+      picked.hasDarkmoonTicket = true;
+      picked.minion.customData.hasDarkmoonTicket = true;
+    }
   }
 
   // Apply queued "on refresh, give a random shop minion +X/+Y" buffs (幼体水波 / 爆焰灯神 / 乘借东风)

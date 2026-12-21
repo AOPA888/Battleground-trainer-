@@ -246,6 +246,8 @@ export interface ShopOffer {
   cardId: string;
   cost: number;
   frozen: boolean;
+  /** Silas Darkmoon (TB_BaconShop_HERO_90): carries a Darkmoon Ticket */
+  hasDarkmoonTicket?: boolean;
   /** Pre-rolled shop buff applied to minion offers */
   minion?: MinionInstance;
 }
