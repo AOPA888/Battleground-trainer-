@@ -18,6 +18,21 @@ export function getDynamicMinionText(
   catalog: ActiveCatalog,
   baseText: string,
 ): string {
+  const core = getDynamicMinionCoreText(minion, player, catalog, baseText);
+  const dgLabel = typeof minion.customData.darkGiftLabel === 'string' ? minion.customData.darkGiftLabel : '';
+  const dgDesc = typeof minion.customData.darkGiftDesc === 'string' ? minion.customData.darkGiftDesc : '';
+  if (dgLabel && !core.includes('黑暗之赐·')) {
+    return `${core}\n🌑 黑暗之赐·${dgLabel}：${dgDesc}`;
+  }
+  return core;
+}
+
+function getDynamicMinionCoreText(
+  minion: MinionInstance,
+  player: PlayerState | undefined,
+  catalog: ActiveCatalog,
+  baseText: string,
+): string {
   const g = minion.isGolden;
   const cd = minion.customData;
   const pd = player?.persistentData ?? {};

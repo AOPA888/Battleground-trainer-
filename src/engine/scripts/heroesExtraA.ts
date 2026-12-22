@@ -474,9 +474,9 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
   TB_BaconShop_HERO_15: {
     id: 'TB_BaconShop_HERO_15',
     heroPowerCost: 1,
-    needsTarget: 'friendly_without_divine_shield',
+    needsTarget: 'any_minion',
     onHeroPower: (ctx, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return false;
       addPermBuff(ctx, t, 0, 0, '圣光恩泽', ['DIVINE_SHIELD']);
       return true;

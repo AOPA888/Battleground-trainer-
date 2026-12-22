@@ -4,7 +4,7 @@ import { returnMinionToPool, returnShopToPools } from '../pool';
 import { applyTavernBuffsToMinion, buildDiscoverMinionOptions, isValidTarget, makeUid } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import type { ChoiceOption } from '../types';
-import { addPermBuff, buffTavernCurrent, buffTavernPermanent, findMinionByUid, findShopMinionByUid } from './helpers';
+import { addPermBuff, buffTavernCurrent, buffTavernPermanent, findAnyMinionByUid, findMinionByUid, findShopMinionByUid } from './helpers';
 import type { HeroScript, RecruitContext } from './registry';
 
 let _minionScriptsRef: Record<string, import('./registry').MinionScript> = {};
@@ -397,9 +397,9 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
   TB_BaconShop_HERO_22: {
     id: 'TB_BaconShop_HERO_22',
     heroPowerCost: 0,
-    needsTarget: 'friendly_without_reborn',
+    needsTarget: 'any_minion',
     onHeroPower: (ctx, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return false;
       ctx.addBonusKeywordToMinion(ctx.player, t, 'REBORN', true, '复生庇佑');
       return true;

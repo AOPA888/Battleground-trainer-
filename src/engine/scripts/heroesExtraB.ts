@@ -23,7 +23,7 @@ import {
   runDenathriusRewardStartOfTurn,
 } from '../quests';
 import type { ActiveCatalog, ChoiceOption } from '../types';
-import { addPermBuff, findMinionByUid } from './helpers';
+import { addPermBuff, findAnyMinionByUid, findMinionByUid } from './helpers';
 import type { HeroScript, RecruitContext } from './registry';
 
 function cardNameByIdB(catalog: ActiveCatalog, cardId: string): string {
@@ -437,12 +437,15 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     id: 'TB_BaconShop_HERO_52',
     isPassive: true,
     onStartOfCombat: (ctx) => {
-      for (const m of ctx.friendlyBoard) ctx.addCombatBuff(ctx.side, m, 2, 0, '死亡之翼');
       const enemySide = ctx.side === 'A' ? 'B' : 'A';
-      for (const m of ctx.enemyBoard) ctx.addCombatBuff(enemySide, m, 2, 0, '死亡之翼');
-    },
-    onFriendlySummonedInCombat: (ctx, summoned) => {
-      ctx.addCombatBuff(ctx.side, summoned, 2, 0, '死亡之翼');
+      for (const m of ctx.friendlyBoard) {
+        ctx.addCombatBuff(ctx.side, m, 2, 0, '死亡之翼');
+        if (m.originUid) ctx.addPermanentDelta(ctx.side, { originUid: m.originUid, addAttack: 2, addHealth: 0, sourceName: '死亡之翼' });
+      }
+      for (const m of ctx.enemyBoard) {
+        ctx.addCombatBuff(enemySide, m, 2, 0, '死亡之翼');
+        if (m.originUid) ctx.addPermanentDelta(enemySide, { originUid: m.originUid, addAttack: 2, addHealth: 0, sourceName: '死亡之翼' });
+      }
     },
   },
 
@@ -451,6 +454,9 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     id: 'BG25_HERO_103',
     heroPowerCost: 0,
     needsTarget: 'friendly_minion',
+    onStartOfTurn: (ctx) => {
+      delete ctx.player.heroPowerCustomData.teronTargetUid;
+    },
     onHeroPower: (ctx, targetUid) => {
       const t = findMinionByUid(ctx.player, targetUid);
       if (!t) return false;
@@ -1029,12 +1035,12 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     id: 'BG26_HERO_102',
     heroPowerCost: 0,
     usesPerTurn: 2,
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onStartOfTurn: (ctx) => {
       ctx.player.heroPowerCustomData.ingeHpMode = ctx.state.turn % 2 === 0;
     },
     onHeroPower: (ctx, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return false;
       const val = ctx.player.tavernTier;
       if (ctx.state.turn % 2 === 1) {
