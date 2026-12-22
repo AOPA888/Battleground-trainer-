@@ -198,9 +198,9 @@ function getDynamicMinionCoreText(
       return `使命：本随从造成30点伤害，获取点金之触。（还剩 ${rem} 点！）`;
     }
     case 'BG37_324': { // 罗缇，魔暴龙形态 (10/10)
-      if (minion.missionCompleted) return '使命已完成：已获取等级6随从牌！';
+      if (minion.missionCompleted) return '使命已完成：已获取等级7随从牌！';
       const rem = Math.max(0, 40 - (minion.missionProgress ?? 0));
-      return `使命：本随从造成40点伤害，随机获取${sc(1, g)}张等级6随从牌。（还剩 ${rem} 点！）`;
+      return `使命：本随从造成40点伤害，随机获取${sc(1, g)}张等级7随从牌。（还剩 ${rem} 点！）`;
     }
     case 'BG35_602': { // 深潜巨兽 (3/9)
       const atk = Number(pd.deepBeastBonus ?? 3) * sc(1, g);
@@ -284,8 +284,8 @@ function getDynamicMinionCoreText(
       return `在你出售5个元素后，随机获取${sc(1, g)}张元素牌。（还剩 ${rem} 个！）`;
     }
     case 'BG37_Giant_895': { // 时空扭曲侦察兵/哨兵
-      const tier = Math.min(7, Number(cd.scoutTier ?? 1));
-      return `出售本随从时，获取等级 ${tier} 的随从。（每回合提升！）`;
+      const tier = Math.min(7, Number(cd.scoutTier ?? 2));
+      return `出售本随从时，发现${sc(1, g)}张具有黑暗之赐的等级 ${tier} 随从牌。（每回合提升！）`;
     }
     case 'BG34_Giant_333': { // 时空扭曲侦查员
       const cnt = sc(Number(cd.scoutCount ?? 1), g);
@@ -335,12 +335,6 @@ function getDynamicMinionCoreText(
     if (minion.missionCompleted) return '使命已完成：已发现等级 4 的随从！';
     const rem = Math.max(0, 5 - (minion.missionProgress ?? 0));
     return `使命：购买5张牌，发现一个等级 4 的随从。（还剩 ${rem} 张！）`;
-  }
-
-  const dgLabel = typeof cd.darkGiftLabel === 'string' ? cd.darkGiftLabel : '';
-  const dgDesc = typeof cd.darkGiftDesc === 'string' ? cd.darkGiftDesc : '';
-  if (dgLabel) {
-    return `${baseText}\n🌑 黑暗之赐·${dgLabel}：${dgDesc}`;
   }
 
   return baseText;

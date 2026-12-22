@@ -166,9 +166,10 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
         for (let i = 0; i < ctx.friendlyBoard.length; i++) {
           const ally = ctx.friendlyBoard[i];
           if (ally.uid === self.uid) continue;
-          if (ally.cardId === 'BG_CFM_315' || ally.cardId === 'BG26_800' || ally.cardId === 'BG19_010' || ally.cardId === 'BG37_326' || ally.cardId === 'BG37_330' || ally.cardId === 'BG35_604' || ally.cardId === 'BGS_008' || ally.cardId === 'BGS_018' || ally.cardId === 'BG36_730' || ally.cardId === 'BG36_731' || ally.cardId === 'BG32_891' || ally.cardId === 'BG34_856' || ally.cardId === 'BG35_881' || ally.cardId === 'BG37_016' || ally.cardId === 'BGS_121' || ally.cardId === 'BG37_014' || ally.cardId === 'BG29_611' || ally.cardId === 'BG32_172' || ally.cardId === 'BG36_854' || ally.cardId === 'BG33_809' || ally.cardId === 'BG26_148' || ally.cardId === 'BG36_521' || ally.cardId === 'BG33_821' || ally.cardId === 'BGS_012') {
+          const drScript = _beastAllScriptsRef[ally.cardId];
+          if (drScript?.onDeathrattle) {
             ctx.emit('DEATHRATTLE', `巨大的金刚鹦鹉触发 ${getMinionName(ally, ctx.catalog)} 的亡语`, { side: ctx.side, actorUid: self.uid, targetUid: ally.uid });
-            BEAST_SCRIPTS[ally.cardId]?.onDeathrattle?.(ctx, ally, i);
+            drScript.onDeathrattle(ctx, ally, i);
             break;
           }
         }
@@ -200,10 +201,10 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_330',
     onDeathrattle: (ctx, self, idx) => {
       const spellsCast = Number(ctx.friendlyPlayer.persistentData.totalTavernSpellsCast ?? 0);
-      const bonus = (1 + spellsCast) * scale(1, self.isGolden);
+      const stat = (2 + spellsCast) * scale(1, self.isGolden);
       ctx.summonAt(ctx.side, 'BG37_330t', idx, self.isGolden, {
-        baseAttack: 2 + bonus,
-        baseHealth: 2 + bonus,
+        baseAttack: stat,
+        baseHealth: stat,
       });
     },
   },

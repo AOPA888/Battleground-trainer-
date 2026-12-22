@@ -143,6 +143,13 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
               })}
             </div>
           </div>
+        ) : choice.options.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '18px 24px', color: '#e2e8f0' }}>
+            <div style={{ fontSize: 15, opacity: 0.9 }}>当前没有可选项。</div>
+            <button className="btn-primary" style={{ padding: '8px 28px', borderRadius: 999 }} onClick={() => onSelect('')}>
+              跳过 / 关闭
+            </button>
+          </div>
         ) : (
           <div style={{ display: 'flex', justifyContent: 'center', gap: 26, flexWrap: 'wrap' }}>
             {choice.options.map((opt) => {

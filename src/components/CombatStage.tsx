@@ -162,11 +162,12 @@ export const CombatStage: React.FC<CombatStageProps> = ({
         const raf = requestAnimationFrame(() => {
           setMissile((prev) => (prev ? { ...prev, launched: true } : null));
         });
+        const hitDelay = speed === 1 ? 360 : speed === 2 ? 210 : 110;
         const hitTimer = window.setTimeout(() => {
           setHeroHitSide(ev.side ?? null);
           setMissile(null);
           sfx.hit();
-        }, 360);
+        }, hitDelay);
         return () => {
           cancelAnimationFrame(raf);
           window.clearTimeout(hitTimer);

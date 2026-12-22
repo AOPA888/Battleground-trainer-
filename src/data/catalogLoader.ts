@@ -127,7 +127,9 @@ export function buildActiveCatalog(): ActiveCatalog {
     { id: 'TB_Bacon_Secrets_15', dbfId: 119207, type: 'SPELL', name: '集群战术', text: '奥秘：当一个友方随从受到攻击时，召唤一个该随从的3/3的复制。', cost: 0, techLevel: 1, mechanics: ['SECRET'] },
   ];
   for (const et of extraTokens) {
-    tokenById[et.id] = et;
+    if (!tokenById[et.id]) {
+      tokenById[et.id] = et;
+    }
   }
 
   const timewarpedMinor: TimewarpedCardDef[] = [

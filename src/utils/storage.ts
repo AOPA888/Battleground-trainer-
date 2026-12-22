@@ -76,7 +76,22 @@ export function loadAutosave(): GameState | null {
     const raw = localStorage.getItem(AUTOSAVE_KEY);
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<GameState>;
-    if (!p || !Array.isArray(p.players) || p.players.length < 2) return null;
+    if (
+      !p ||
+      typeof p !== 'object' ||
+      !Array.isArray(p.players) ||
+      p.players.length < 2 ||
+      !p.phase ||
+      p.phase === 'GAME_OVER' ||
+      !p.rng ||
+      !Array.isArray(p.activeTribes)
+    ) {
+      return null;
+    }
+    const validPlayers = p.players.every(
+      (pl) => pl && typeof pl === 'object' && Array.isArray(pl.board) && Array.isArray(pl.hand) && Array.isArray(pl.shop) && pl.persistentData && pl.turnCounters,
+    );
+    if (!validPlayers) return null;
     return p as GameState;
   } catch {
     return null;

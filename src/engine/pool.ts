@@ -279,12 +279,14 @@ export interface PoolTrackerRow {
 }
 
 export function getPoolTrackerSnapshot(state: GameState, catalog: ActiveCatalog): PoolTrackerRow[] {
-  return catalog.minions.map((m) => ({
-    cardId: m.id,
-    name: m.name,
-    techLevel: m.techLevel,
-    races: m.races,
-    remaining: state.minionPool[m.id] ?? 0,
-    max: state.minionPoolMax[m.id] ?? (MINION_POOL_COPIES[m.techLevel] ?? 7),
-  }));
+  return catalog.minions
+    .filter((m) => m.id in state.minionPoolMax)
+    .map((m) => ({
+      cardId: m.id,
+      name: m.name,
+      techLevel: m.techLevel,
+      races: m.races,
+      remaining: state.minionPool[m.id] ?? 0,
+      max: state.minionPoolMax[m.id] ?? (MINION_POOL_COPIES[m.techLevel] ?? 7),
+    }));
 }

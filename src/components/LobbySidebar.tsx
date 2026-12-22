@@ -27,7 +27,7 @@ function getVisibleBoardForPlayer(state: GameState, p: PlayerState, catalog: Act
       primaryTribe: p.lastKnownBoard?.primaryTribe ?? null,
       tribeCounts: p.lastKnownBoard?.tribeCounts ?? {},
       minions: p.board.map((m) => {
-        const s = computeEffectiveStats(m, p, p.board);
+        const s = computeEffectiveStats(m, p, p.board, false, catalog);
         return {
           cardId: m.cardId,
           name: getMinionName(m, catalog),

@@ -12,6 +12,7 @@ export interface OddsWorkerRequest {
   livingPlayerCount: number;
   simulations: number;
   seed: number;
+  isGhost?: boolean;
 }
 
 export interface OddsWorkerResponse {
@@ -22,7 +23,7 @@ export interface OddsWorkerResponse {
 const catalog = getActiveCatalog();
 
 self.onmessage = (evt: MessageEvent<OddsWorkerRequest>) => {
-  const { requestId, playerA, playerB, turn, livingPlayerCount, simulations, seed } = evt.data;
+  const { requestId, playerA, playerB, turn, livingPlayerCount, simulations, seed, isGhost } = evt.data;
   const start = performance.now();
   const n = Math.max(50, Math.min(2000, simulations || 500));
 
@@ -41,17 +42,18 @@ self.onmessage = (evt: MessageEvent<OddsWorkerRequest>) => {
     const rng = createRngState((seed + i * 2654435761) >>> 0);
     const res = simulateCombat(playerA, playerB, catalog, M1_SCRIPT_REGISTRY, rng, turn, livingPlayerCount, {
       recordEvents: false,
+      isGhost,
     });
     if (res.winnerId === null) {
       ties++;
     } else if (res.winnerId === playerA.id) {
       wins++;
       sumDmgDealt += res.cappedDamage;
-      if (res.cappedDamage >= hpB) lethalWins++;
+      if (!playerB.infiniteHealth && res.cappedDamage >= hpB) lethalWins++;
     } else {
       losses++;
       sumDmgTaken += res.cappedDamage;
-      if (res.cappedDamage >= hpA) lethalLosses++;
+      if (!playerA.infiniteHealth && res.cappedDamage >= hpA) lethalLosses++;
     }
   }
 

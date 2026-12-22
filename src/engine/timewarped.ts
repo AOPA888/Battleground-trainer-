@@ -947,7 +947,17 @@ export function enqueueDarkmoonPrizeT3Choice(ctx: RecruitContext): void {
 
 export function enqueueDarkGiftChoice(ctx: RecruitContext, targetUid: string, title = '选择一项黑暗之赐'): void {
   const target = findAnyMinionByUid(ctx.player, targetUid);
-  const pool = filterDarkGiftsForContext(ctx.state.turn, target ?? undefined, ctx.catalog);
+  const pool = filterDarkGiftsForContext(
+    {
+      turn: ctx.state.turn,
+      player: ctx.player,
+      activeTribes: ctx.state.activeTribes,
+      catalog: ctx.catalog,
+      registry: ctx.registry,
+    },
+    target ?? undefined,
+    ctx.catalog,
+  );
   const picks = sampleWithoutReplacement(ctx.rng, pool, Math.min(3, pool.length));
   ctx.enqueueChoice(ctx.player, {
     kind: 'DARK_GIFT',
@@ -1298,9 +1308,12 @@ export function resolveTimewarpChoice(
 
   if (effectKey === 'TW_HOLMES_GUESS' && option.cardId) {
     const targetId = String(effectData?.actualId ?? '');
+    const copies = Math.max(1, Number(effectData?.copies ?? 1));
     if (option.cardId === targetId) {
-      ctx.addMinionToHand(ctx.player, option.cardId, false, { checkTriple: true });
-      ctx.log('时空扭曲福尔摩斯：猜中了！获取一张复制！');
+      for (let i = 0; i < copies; i++) {
+        ctx.addMinionToHand(ctx.player, option.cardId, false, { checkTriple: true });
+      }
+      ctx.log(`时空扭曲福尔摩斯：猜中了！获取 ${copies} 张复制！`);
     } else {
       ctx.log('时空扭曲福尔摩斯：猜错了，下次再试');
     }

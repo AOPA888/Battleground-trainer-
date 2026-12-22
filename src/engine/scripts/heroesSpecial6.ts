@@ -386,7 +386,7 @@ export const SPECIAL6_MINION_SCRIPTS: Record<string, MinionScript> = {
           addAttack: 0,
           addHealth: 0,
           sourceName: '航母拦截机升级',
-          customDataDelta: { carrierBonus: bonus + inc },
+          customDataDelta: { carrierBonus: inc },
         });
       }
     },
@@ -501,19 +501,23 @@ export const SPECIAL6_MINION_SCRIPTS: Record<string, MinionScript> = {
     },
   },
 
-  // T2: 爆虫 (BG31_HERO_811t5) — 亡语：随机对一个敌方随从造成等同于本随从攻击力的伤害。
+  // T2: 爆虫 (BG31_HERO_811t5) — 亡语：随机对一个敌方随从造成等同于本随从攻击力的伤害。（金色：触发两次）
   BG31_HERO_811t5: {
     id: 'BG31_HERO_811t5',
     onDeathrattle: (ctx, self) => {
       const st = computeEffectiveStats(self, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
-      const dmg = st.attack * (self.isGolden ? 2 : 1);
+      const dmg = st.attack;
+      if (dmg <= 0) return;
       const enemySide = ctx.side === 'A' ? 'B' : 'A';
-      const alive = ctx.enemyBoard.filter(
-        (e) => computeEffectiveStats(e, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog).health > 0,
-      );
-      const target = pickRandom(ctx.rng, alive);
-      if (target && dmg > 0) {
-        ctx.dealDamageToMinion(enemySide, target, dmg, ctx.side, self, false);
+      const hits = self.isGolden ? 2 : 1;
+      for (let i = 0; i < hits; i++) {
+        const alive = ctx.enemyBoard.filter(
+          (e) => !e.markedForDeath && computeEffectiveStats(e, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog).health > 0,
+        );
+        const target = pickRandom(ctx.rng, alive);
+        if (target) {
+          ctx.dealDamageToMinion(enemySide, target, dmg, ctx.side, self, false);
+        }
       }
     },
   },

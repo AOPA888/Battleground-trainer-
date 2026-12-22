@@ -131,7 +131,6 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onBeforeHeroDamage: (ctx, self) => {
       const disc = scale(1, self.isGolden);
       ctx.player.persistentData.nextSpellCostDiscount = Number(ctx.player.persistentData.nextSpellCostDiscount ?? 0) + disc;
-      ctx.player.turnCounters.spellCostDiscount += disc;
       ctx.log(`时空扭曲阿克蒙德：回溯了英雄伤害，下一个酒馆法术减费 (${disc})。`);
       return true;
     },
@@ -223,7 +222,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
       if (idx === -1) return;
       const adj = [ctx.friendlyBoard[idx - 1], ctx.friendlyBoard[idx + 1]].filter((x): x is MinionInstance => !!x);
-      const extraLayers = scale(2, self.isGolden);
+      const extraLayers = self.isGolden ? 3 : 2;
       for (const m of adj) {
         if (hasKeyword(m, 'DIVINE_SHIELD')) {
           m.divineShieldLayers = Math.max(1, m.divineShieldLayers ?? 1) + extraLayers;
@@ -251,9 +250,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_Giant_618',
     onDeathrattle: (ctx, self) => {
       const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
-      const atkPerOverflow = scale(1, self.isGolden);
+      const count = self.isGolden ? 10 : 5;
+      const atkPerOverflow = 1;
       let overflow = 0;
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < count; i++) {
         const s = ctx.summonAt(ctx.side, SKELETON_TOKEN_ID, Math.max(0, idx) + i, false);
         if (!s) overflow++;
       }
@@ -293,10 +293,17 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const left = ctx.friendlyBoard[idx - 1];
       if (!left) return;
       const st = computeEffectiveStats(left, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
+      const wasSelfGolden = self.isGolden;
       self.cardId = left.cardId;
-      self.isGolden = self.isGolden || left.isGolden;
-      self.baseAttack = left.baseAttack;
-      self.baseHealth = left.baseHealth;
+      self.isGolden = wasSelfGolden || left.isGolden;
+      if (wasSelfGolden && !left.isGolden) {
+        const def = ctx.catalog.minionById[left.cardId] ?? ctx.catalog.timewarpedMinionById[left.cardId] ?? ctx.catalog.tokenById[left.cardId];
+        self.baseAttack = def?.goldenAttack ?? left.baseAttack * 2;
+        self.baseHealth = def?.goldenHealth ?? left.baseHealth * 2;
+      } else {
+        self.baseAttack = left.baseAttack;
+        self.baseHealth = left.baseHealth;
+      }
       self.permanentEnchantments = left.permanentEnchantments.map((e) => ({ ...e }));
       self.combatEnchantments = left.combatEnchantments.map((e) => ({ ...e }));
       self.baseKeywords = [...left.baseKeywords];
@@ -412,7 +419,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_811',
     onBloodGemApplied: (ctx, self, recipient) => {
       const used = Number(self.customData.boarResilientUsed ?? 0);
-      if (used >= 3) return;
+      if (used >= scale(3, self.isGolden)) return;
       self.customData.boarResilientUsed = used + 1;
       ctx.addBonusKeywordToMinion(ctx.player, recipient, 'RESILIENT', true, '时空扭曲坚忍野猪');
     },
@@ -543,11 +550,16 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_Giant_342',
     onStartOfCombat: (ctx, self) => {
       const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
-      const right = idx >= 0 ? ctx.friendlyBoard[idx + 1] : undefined;
-      if (!right || !hasTribe(right, 'UNDEAD', ctx.catalog)) return;
-      ctx.addCombatBuff(ctx.side, right, 0, 0, '时空扭曲魔巫', ['REBORN']);
-      right.rebornUsed = false;
-      right.rebornFullHealth = true;
+      if (idx < 0) return;
+      const targets = self.isGolden
+        ? [ctx.friendlyBoard[idx - 1], ctx.friendlyBoard[idx + 1]]
+        : [ctx.friendlyBoard[idx + 1]];
+      for (const target of targets) {
+        if (!target || !hasTribe(target, 'UNDEAD', ctx.catalog)) continue;
+        ctx.addCombatBuff(ctx.side, target, 0, 0, '时空扭曲魔巫', ['REBORN']);
+        target.rebornUsed = false;
+        target.rebornFullHealth = true;
+      }
     },
   },
 
@@ -676,9 +688,9 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       self.customData.kiljaedenBonus = Number(self.customData.kiljaedenBonus ?? 0) + 1;
     },
     onRefresh: (ctx, self) => {
-      const bonus = 11 + Number(self.customData.kiljaedenBonus ?? 0) * 2;
+      const bonus = (11 + Number(self.customData.kiljaedenBonus ?? 0) * 2) * scale(1, self.isGolden);
       const demons = ctx.catalog.minions.filter((m) => m.races.includes('DEMON') && m.techLevel <= Math.max(4, ctx.player.tavernTier));
-      for (let i = 0; i < scale(2, self.isGolden); i++) {
+      for (let i = 0; i < 2; i++) {
         const d = pickRandom(ctx.rng, demons);
         if (!d) continue;
         const m = ctx.createMinion(d.id);
@@ -904,7 +916,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_Giant_684',
     onStartOfCombat: (ctx, self) => {
       const candidates = getRandomFriendlyOfEachTribe(
-        ctx.friendlyBoard.filter((m) => m.uid !== self.uid && isAlive(m, ctx.catalog, ctx.friendlyPlayer, ctx.friendlyBoard)),
+        ctx.friendlyBoard.filter((m) => m.uid !== self.uid && m.cardId !== 'BG34_Giant_684' && isAlive(m, ctx.catalog, ctx.friendlyPlayer, ctx.friendlyBoard)),
         ctx.catalog,
       );
       const picked = sampleWithoutReplacement(ctx.rng, candidates, 3);
@@ -953,7 +965,11 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       );
       const t = pickRandom(ctx.rng, others);
       if (t) {
-        t.customData.nightmareStacks = Number(t.customData.nightmareStacks ?? 0) + scale(1, self.isGolden);
+        if (self.isGolden) {
+          t.customData.nightmareGoldenStacks = Number(t.customData.nightmareGoldenStacks ?? 0) + 1;
+        } else {
+          t.customData.nightmareStacks = Number(t.customData.nightmareStacks ?? 0) + 1;
+        }
       }
     },
   },
@@ -1104,7 +1120,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_171',
     onEndOfTurn: (ctx, self) => {
       const dsCount = ctx.player.board.filter((m) => hasKeyword(m, 'DIVINE_SHIELD')).length;
-      const repeats = Math.max(1, dsCount) * scale(1, self.isGolden);
+      const repeats = (1 + dsCount) * scale(1, self.isGolden);
       for (let i = 0; i < repeats; i++) {
         ctx.castSpellEffect(ctx.player, HOLY_SANCTUARY_ID, undefined, true);
       }
@@ -1181,34 +1197,40 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_801',
     needsTarget: 'any_other_non_golden_murloc',
     onBattlecry: (ctx, self, targetUid) => {
-      const shopMatch = targetUid
-        ? ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion?.uid === targetUid)?.minion
-        : null;
-      const boardMatch = targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null;
-      const target =
-        boardMatch ??
-        shopMatch ??
-        ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'MURLOC', ctx.catalog) && !m.isGolden) ??
-        ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion && !o.minion.isGolden && hasTribe(o.minion, 'MURLOC', ctx.catalog))?.minion;
-      if (!target || target.isGolden || !hasTribe(target, 'MURLOC', ctx.catalog)) return;
-      const def =
-        ctx.catalog.minionById[target.cardId] ??
-        ctx.catalog.timewarpedMinionById[target.cardId] ??
-        ctx.catalog.tier7ById[target.cardId];
-      target.isGolden = true;
-      if (def) {
-        target.baseAttack = def.goldenAttack ?? (def.attack ?? target.baseAttack) * 2;
-        target.baseHealth = def.goldenHealth ?? (def.health ?? target.baseHealth) * 2;
-      } else {
-        target.baseAttack *= 2;
-        target.baseHealth *= 2;
+      const count = scale(1, self.isGolden);
+      const gildOne = (preferredUid?: string) => {
+        const shopMatch = preferredUid
+          ? ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion?.uid === preferredUid)?.minion
+          : null;
+        const boardMatch = preferredUid && preferredUid !== self.uid ? findMinionByUid(ctx.player, preferredUid) : null;
+        const target =
+          (boardMatch && !boardMatch.isGolden && hasTribe(boardMatch, 'MURLOC', ctx.catalog) ? boardMatch : null) ??
+          (shopMatch && !shopMatch.isGolden && hasTribe(shopMatch, 'MURLOC', ctx.catalog) ? shopMatch : null) ??
+          ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'MURLOC', ctx.catalog) && !m.isGolden) ??
+          ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion && !o.minion.isGolden && hasTribe(o.minion, 'MURLOC', ctx.catalog))?.minion;
+        if (!target || target.isGolden || !hasTribe(target, 'MURLOC', ctx.catalog)) return;
+        const def =
+          ctx.catalog.minionById[target.cardId] ??
+          ctx.catalog.timewarpedMinionById[target.cardId] ??
+          ctx.catalog.tier7ById[target.cardId];
+        target.isGolden = true;
+        if (def) {
+          target.baseAttack = def.goldenAttack ?? (def.attack ?? target.baseAttack) * 2;
+          target.baseHealth = def.goldenHealth ?? (def.health ?? target.baseHealth) * 2;
+        } else {
+          target.baseAttack *= 2;
+          target.baseHealth *= 2;
+        }
+        target.customData.activatedThisTurn = false;
+        const inShop = ctx.player.shop.some((o) => o.kind === 'MINION' && o.minion?.uid === target.uid);
+        if (inShop && target.cardId !== 'BG32_236') {
+          target.grantsTripleReward = true;
+        }
+        ctx.log(`时空扭曲投喂手：将${inShop ? '酒馆中的 ' : ''}${def?.name ?? '鱼人'} 变为金色！`);
+      };
+      for (let i = 0; i < count; i++) {
+        gildOne(i === 0 ? targetUid : undefined);
       }
-      target.customData.activatedThisTurn = false;
-      const inShop = ctx.player.shop.some((o) => o.kind === 'MINION' && o.minion?.uid === target.uid);
-      if (inShop && target.cardId !== 'BG32_236') {
-        target.grantsTripleReward = true;
-      }
-      ctx.log(`时空扭曲投喂手：将${inShop ? '酒馆中的 ' : ''}${def?.name ?? '鱼人'} 变为金色！`);
     },
   },
 
@@ -1353,8 +1375,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG37_Giant_897: {
     id: 'BG37_Giant_897',
     activateCost: 3,
-    onActivate: (ctx) => {
-      enqueueDarkmoonPrizeT3Choice(ctx);
+    onActivate: (ctx, self) => {
+      for (let i = 0; i < scale(1, self.isGolden); i++) {
+        enqueueDarkmoonPrizeT3Choice(ctx);
+      }
       return true;
     },
   },
@@ -1417,12 +1441,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_529',
     onCardDiscarded: (ctx, self, discarded) => {
       const used = Number(self.customData.cultistUsed ?? 0);
-      if (used >= 3) return;
+      if (used >= scale(3, self.isGolden)) return;
       self.customData.cultistUsed = used + 1;
-      for (let i = 0; i < scale(1, self.isGolden); i++) {
-        if (discarded.kind === 'MINION') ctx.addMinionToHand(ctx.player, discarded.cardId, false, { checkTriple: false });
-        else ctx.addSpellToHand(ctx.player, discarded.cardId);
-      }
+      if (discarded.kind === 'MINION') ctx.addMinionToHand(ctx.player, discarded.cardId, false, { checkTriple: false });
+      else ctx.addSpellToHand(ctx.player, discarded.cardId);
     },
   },
 
@@ -1480,12 +1502,9 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         (m): m is MinionInstance => !!m && m.cardId !== 'BG34_Giant_331' && !!_twMajorAllScriptsRef[m.cardId]?.onDeathrattle,
       );
       if (adj.length === 0) return;
-      const target = pickRandom(ctx.rng, adj);
-      if (target) {
-        const times = scale(1, self.isGolden);
-        for (let i = 0; i < times; i++) {
-          _twMajorAllScriptsRef[target.cardId].onDeathrattle!(ctx, target, deathIndex);
-        }
+      const targets = self.isGolden ? adj : [pickRandom(ctx.rng, adj)].filter((t): t is MinionInstance => !!t);
+      for (const target of targets) {
+        _twMajorAllScriptsRef[target.cardId].onDeathrattle!(ctx, target, deathIndex);
       }
     },
   },

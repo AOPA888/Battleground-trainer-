@@ -817,7 +817,7 @@ export function rollShopOffers(
   const minionSlots = player.persistentData.shopAlways7 ? Math.max(6, baseMinionSlots) : baseMinionSlots;
   const currentMinions = player.shop.filter((o) => o.kind === 'MINION').length;
   const minionsToAdd = Math.max(0, minionSlots - currentMinions);
-  const hasLostCityRaider = player.board.some((m) => m.cardId === 'BG37_Giant_233');
+  const lostCityMaxTier = player.board.reduce((max, m) => (m.cardId === 'BG37_Giant_233' ? Math.max(max, m.isGolden ? 3 : 2) : max), 0);
   const helpfulLeft = Number(player.persistentData.helpfulRefreshesLeft ?? 0);
   const helpfulThisTurn = Boolean(player.persistentData.helpfulRefreshesThisTurn);
   const permWisdomball = Boolean(player.persistentData.permanentWisdomball);
@@ -997,8 +997,8 @@ export function rollShopOffers(
   for (let i = 0; i < minionsToAdd; i++) {
     const def = drawMinionFromPool(state.minionPool, catalog, state.rng, player.tavernTier);
     if (!def) break;
-    // 时空扭曲失落之城掠夺者 (BG37_Giant_233): T1/T2 minions become Pirate Bounties
-    if (hasLostCityRaider && def.techLevel <= 2) {
+    // 时空扭曲失落之城掠夺者 (BG37_Giant_233): T1/T2 (golden: <=T3) minions become Pirate Bounties
+    if (lostCityMaxTier > 0 && def.techLevel <= lostCityMaxTier) {
       const bountyId = pickRandomBountyId(state.rng);
       const bDef = catalog.spellById[bountyId] ?? catalog.tokenById[bountyId];
       if (bDef) {
@@ -1179,8 +1179,10 @@ export function getOfferEffectiveCost(
       !!registry.minions[offer.cardId]?.onBattlecry ||
       !!catalog?.minionById[offer.cardId]?.mechanics.includes('BATTLECRY');
     if (isBattlecry) {
+      const bcChargeDisc = Number(player.persistentData.nextBattlecryDiscountCharges ?? 0) > 0 ? 1 : 0;
       const bcDisc =
         Number(player.persistentData.nextBattlecryMinionCostDiscount ?? 0) +
+        bcChargeDisc +
         Number(player.turnCounters.battlecryMinionCostDiscount ?? 0);
       const champDisc = player.board.reduce((s, m) => s + (m.cardId === 'BG37_Giant_402' ? (m.isGolden ? 2 : 1) : 0), 0);
       cost -= bcDisc + champDisc;
@@ -1253,21 +1255,24 @@ export function buyOffer(
 
   if (offer.kind === 'MINION') {
     const minion = offer.minion ?? createMinionInstance(makeUid(state, 'm'), catalog, offer.cardId, false);
-    // 石头人 (BG34_950): next bought minion gets +30/+30 and stats doubled per stack
+    // 石头人 (BG34_950): next bought minion gets +30/+30 and stats doubled (golden: tripled) per stack
     const stoneStacks = Number(player.persistentData.nextBoughtMinionStoneStacks ?? 0);
+    const stoneGolden = Boolean(player.persistentData.nextBoughtMinionStoneGolden);
     if (stoneStacks > 0) {
       player.persistentData.nextBoughtMinionStoneStacks = 0;
+      player.persistentData.nextBoughtMinionStoneGolden = false;
+      const bonusMult = stoneGolden ? 2 : 1; // +100% for double, +200% for triple
       for (let s = 0; s < stoneStacks; s++) {
         addPermBuff(ctx, minion, 30, 30, '石头人');
         const curA = minion.baseAttack + minion.permanentEnchantments.reduce((acc, e) => acc + e.attack, 0);
         const curH = minion.baseHealth + minion.permanentEnchantments.reduce((acc, e) => acc + e.health, 0);
-        addPermBuff(ctx, minion, curA, curH, '石头人（翻倍）');
+        addPermBuff(ctx, minion, curA * bonusMult, curH * bonusMult, stoneGolden ? '石头人（三倍）' : '石头人（翻倍）');
       }
-      logRecruit(state, player, `石头人强化生效（×${stoneStacks}）！`);
+      logRecruit(state, player, `石头人强化生效（×${stoneStacks}${stoneGolden ? '，金色三倍' : ''}）！`);
     }
     const boughtCardId = minion.cardId;
     const minionSc = registry.minions[boughtCardId];
-    const isDoubleSpeed = getEffectiveHeroId(player) === 'BG34_HERO_002' || player.secondHeroPowerId === 'BG34_HERO_002p' || player.persistentData.denathriusRewardId === 'BG24_Reward_350';
+    const isDoubleSpeed = getEffectiveHeroId(player) === 'BG34_HERO_002' || player.secondHeroPowerId === 'BG34_HERO_002p';
     if (minion.isGolden && !minionSc?.alwaysGoldenNoReward) {
       if (isDoubleSpeed) {
         minion.grantsTripleReward = false;
@@ -1295,6 +1300,8 @@ export function buyOffer(
       !!catalog.minionById[boughtCardId]?.mechanics.includes('BATTLECRY');
     if (isBattlecry) {
       player.persistentData.nextBattlecryMinionCostDiscount = 0;
+      const charges = Number(player.persistentData.nextBattlecryDiscountCharges ?? 0);
+      if (charges > 0) player.persistentData.nextBattlecryDiscountCharges = charges - 1;
       player.turnCounters.battlecryMinionCostDiscount = 0;
     }
 
@@ -1592,8 +1599,8 @@ export function playHandCard(
     }
     player.hand.splice(idx, 1);
     if (card.linkedDiscardGroup) {
-      const sibling = player.hand.find((h) => h.linkedDiscardGroup === card.linkedDiscardGroup);
-      if (sibling) ctx.discardHandCard(player, sibling.uid, false);
+      const siblings = player.hand.filter((h) => h.linkedDiscardGroup === card.linkedDiscardGroup);
+      for (const s of siblings) ctx.discardHandCard(player, s.uid, false);
     }
     // Apply per-card bonus from 滑滑 (BG37_862)
     const prevTA = Number(player.persistentData._tempHandSpellAtk ?? 0);
@@ -1648,9 +1655,30 @@ export function playHandCard(
     }
     if (host) {
       player.hand.splice(idx, 1);
+      if (card.linkedDiscardGroup) {
+        player.hand = player.hand.filter((h) => h.linkedDiscardGroup !== card.linkedDiscardGroup);
+      }
       const totalAtk = minion.baseAttack + minion.permanentEnchantments.reduce((s, e) => s + e.attack, 0);
       const totalHp = minion.baseHealth + minion.permanentEnchantments.reduce((s, e) => s + e.health, 0);
-      const transferKws = minion.baseKeywords.filter((k) => k !== 'MAGNETIC');
+      const kwSet = new Set<Keyword>(minion.baseKeywords.filter((k) => k !== 'MAGNETIC'));
+      for (const enc of minion.permanentEnchantments) {
+        if (enc.keywords) {
+          for (const k of enc.keywords) {
+            if (k !== 'MAGNETIC') kwSet.add(k);
+          }
+        }
+      }
+      const transferKws = Array.from(kwSet);
+      const applyTransferExtras = (target: MinionInstance) => {
+        if (transferKws.includes('DIVINE_SHIELD')) {
+          target.divineShieldBroken = false;
+          target.divineShieldLayers = Math.max(1, target.divineShieldLayers ?? 0, minion.divineShieldLayers ?? 0);
+        }
+        if (minion.rebornFullHealth) target.rebornFullHealth = true;
+        for (const [k, v] of Object.entries(minion.customData)) {
+          if (k.startsWith('dg') && v) target.customData[k] = v;
+        }
+      };
       host.permanentEnchantments.push({
         id: makeUid(state, 'mag'),
         sourceName: `磁力：${getMinionName(minion, catalog)}`,
@@ -1667,7 +1695,7 @@ export function playHandCard(
         health: totalHp,
         keywords: transferKws,
       });
-      if (transferKws.includes('DIVINE_SHIELD')) host.divineShieldBroken = false;
+      applyTransferExtras(host);
       if (minion.isGolden) {
         player.persistentData.goldenPlayedCount = Number(player.persistentData.goldenPlayedCount ?? 0) + 1;
       }
@@ -1677,6 +1705,7 @@ export function playHandCard(
       for (const ally of player.board.slice()) {
         registry.minions[ally.cardId]?.onMagneticAttached?.(ctx, ally, host);
       }
+      registry.minions[minion.cardId]?.onMagneticAttached?.(ctx, minion, host);
       // 极性B-Box拳手 (BG26_149): also magnetize onto self if not the host
       for (const boxer of player.board) {
         if (boxer.cardId === 'BG26_149' && boxer.uid !== host.uid) {
@@ -1698,22 +1727,32 @@ export function playHandCard(
               health: totalHp,
               keywords: transferKws,
             });
-            if (transferKws.includes('DIVINE_SHIELD')) boxer.divineShieldBroken = false;
+            applyTransferExtras(boxer);
           }
           logRecruit(state, player, `极性B-Box拳手同步磁力吸附（+${totalAtk * copies}/+${totalHp * copies}）！`);
         }
       }
-      if (minion.grantsTripleReward) {
+      const isDoubleSpeedMag = getEffectiveHeroId(player) === 'BG34_HERO_002' || player.secondHeroPowerId === 'BG34_HERO_002p';
+      if (minion.customData.twDoubleSpeedCoin) {
+        minion.customData.twDoubleSpeedCoin = false;
+        ctx.addSpellToHand(player, 'BG28_810');
+        logRecruit(state, player, '双倍速：获得 1 张酒馆币！');
+      } else if (minion.grantsTripleReward) {
         minion.grantsTripleReward = false;
-        ctx.addCardToHand(player, {
-          uid: makeUid(state, 'tr'),
-          kind: 'TRIPLE_REWARD',
-          cardId: 'TRIPLE_REWARD',
-          cost: 0,
-          discoverTier: Math.min(6, player.tavernTier + 1),
-          nameOverride: '三连奖励',
-          textOverride: `发现一个等级 ${Math.min(6, player.tavernTier + 1)} 的随从。`,
-        });
+        if (isDoubleSpeedMag) {
+          ctx.addSpellToHand(player, 'BG28_810');
+          logRecruit(state, player, '双倍速：三连奖励替换为 1 张酒馆币！');
+        } else {
+          ctx.addCardToHand(player, {
+            uid: makeUid(state, 'tr'),
+            kind: 'TRIPLE_REWARD',
+            cardId: 'TRIPLE_REWARD',
+            cost: 0,
+            discoverTier: Math.min(6, player.tavernTier + 1),
+            nameOverride: '三连奖励',
+            textOverride: `发现一个等级 ${Math.min(6, player.tavernTier + 1)} 的随从。`,
+          });
+        }
       }
       return { ok: true };
     }
@@ -1726,8 +1765,8 @@ export function playHandCard(
   // Place minion onto board
   player.hand.splice(idx, 1);
   if (card.linkedDiscardGroup) {
-    const sibling = player.hand.find((h) => h.linkedDiscardGroup === card.linkedDiscardGroup);
-    if (sibling) ctx.discardHandCard(player, sibling.uid, false);
+    const siblings = player.hand.filter((h) => h.linkedDiscardGroup === card.linkedDiscardGroup);
+    for (const s of siblings) ctx.discardHandCard(player, s.uid, false);
   }
   const insertIdx =
     opts?.insertIndex !== undefined ? Math.max(0, Math.min(player.board.length, opts.insertIndex)) : player.board.length;
@@ -2024,6 +2063,9 @@ export function activateMinionAbility(
   const cost = sc.activateCost ?? 0;
   if (player.gold < cost) return { ok: false, error: '铸币不足' };
   if (m.customData.activatedThisTurn) return { ok: false, error: '本回合已发动过' };
+  if (sc.needsTarget && sc.needsTarget !== 'none' && !isValidTarget(player, sc.needsTarget, targetUid, catalog)) {
+    return { ok: false, error: '请选择有效的发动目标' };
+  }
 
   const ctx = buildRecruitContext(state, player, catalog, registry);
   const ok = sc.onActivate(ctx, m, targetUid);

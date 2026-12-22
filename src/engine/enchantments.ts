@@ -383,6 +383,7 @@ export function extractKeywordsFromMechanics(mechanics: string[] = []): Keyword[
   if (mechanics.includes('KEYWORD_RESILIENT') || mechanics.includes('RESILIENT')) kws.push('RESILIENT');
   if (mechanics.includes('STEALTH')) kws.push('STEALTH');
   if (mechanics.includes('MAGNETIC')) kws.push('MAGNETIC');
+  if (mechanics.includes('CLEAVE')) kws.push('CLEAVE');
   return kws;
 }
 

@@ -2,6 +2,7 @@ import { MAX_BOARD_SIZE, MAX_HAND_SIZE } from './constants';
 import { computeEffectiveStats, getEffectiveHeroId, getMinionRaces, hasKeyword, hasTribe } from './enchantments';
 import {
   buyOffer,
+  getHeroPowerEffectiveCost,
   getOfferEffectiveCost,
   getRefreshEffectiveCost,
   getUpgradeEffectiveCost,
@@ -300,8 +301,8 @@ function playAllHandCards(state: GameState, player: PlayerState, catalog: Active
           (m) => hasTribe(m, 'MECHANICAL', catalog) || (candidate.minion!.cardId === 'BG_DEEP_015' && hasTribe(m, 'UNDEAD', catalog)),
         );
         if (mechHost) {
-          playHandCard(state, player, candidate.uid, catalog, registry, { magneticHostUid: mechHost.uid });
-          continue;
+          const magRes = playHandCard(state, player, candidate.uid, catalog, registry, { magneticHostUid: mechHost.uid });
+          if (magRes.ok) continue;
         }
       }
       if (player.board.length >= MAX_BOARD_SIZE) {
@@ -374,15 +375,15 @@ export function runAiRecruitTurn(
     // 2) Try curve tavern upgrade
     const upgCost = getUpgradeEffectiveCost(player, registry);
     if (shouldUpgradeOnCurve(state, player, difficulty, upgCost)) {
-      upgradeTavern(state, player, catalog, registry);
-      continue;
+      const upgRes = upgradeTavern(state, player, catalog, registry);
+      if (upgRes.ok) continue;
     }
 
     // 3) Try Hero Power if affordable
     if (params.useHeroPower && !player.heroPowerUsedThisTurn && player.heroPowerUsesLeft > 0) {
       const heroSc = registry.heroes[getEffectiveHeroId(player)];
       if (heroSc && !heroSc.isPassive) {
-        const hpCost = heroSc.heroPowerCost ?? 0;
+        const hpCost = getHeroPowerEffectiveCost(player, catalog, registry);
         if (player.gold >= hpCost && (!heroSc.unlockTurn || state.turn >= heroSc.unlockTurn)) {
           let targetUid: string | undefined;
           if (heroSc.needsTarget === 'friendly_minion' || heroSc.needsTarget === 'friendly_non_golden_minion') {

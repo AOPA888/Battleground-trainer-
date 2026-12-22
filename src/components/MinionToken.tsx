@@ -149,7 +149,7 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     const hasCleave = kwSet.has('CLEAVE');
     const hasCantAttack = kwSet.has('CANT_ATTACK');
 
-    const def = catalog.minionById[cardId] ?? catalog.tokenById[cardId];
+    const def = catalog.minionById[cardId] ?? catalog.timewarpedMinionById[cardId] ?? catalog.tokenById[cardId];
     const mechanics = def?.mechanics ?? [];
     const attachedDRs = minion ? getAttachedDeathrattleDescriptions(minion, catalog) : [];
     const hasDeathrattle = mechanics.includes('DEATHRATTLE') || attachedDRs.length > 0;

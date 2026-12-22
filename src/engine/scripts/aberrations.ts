@@ -87,17 +87,19 @@ export const ABERRATION_SCRIPTS: Record<string, MinionScript> = {
   },
 
   // === TIER 2 ===
-  BG36_116: { // 孢林卵怪 (2/1) 亡语：召唤一个1/1的触手。使你的随从获得+1攻击力。
+  BG36_116: { // 孢林卵怪 (2/1) 亡语：召唤一个1/1的触手。使你的随从获得+1攻击力。（金色：两个普通触手，+2攻）
     id: 'BG36_116',
     onDeathrattle: (ctx, self, idx) => {
-      ctx.summonAt(ctx.side, 'BGFYM_002t', idx, self.isGolden);
+      const count = self.isGolden ? 2 : 1;
+      for (let i = 0; i < count; i++) ctx.summonAt(ctx.side, 'BGFYM_002t', idx + i, false);
       const a = scale(1, self.isGolden);
       for (const ally of ctx.friendlyBoard) {
         ctx.addCombatBuff(ctx.side, ally, a, 0, '孢林卵怪');
       }
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      ctx.summonMinionInRecruit(ctx.player, 'BGFYM_002t', self.isGolden);
+      const count = self.isGolden ? 2 : 1;
+      for (let i = 0; i < count; i++) ctx.summonMinionInRecruit(ctx.player, 'BGFYM_002t', false);
       buffAllFriendly(ctx, ctx.player, scale(1, self.isGolden), 0, '孢林卵怪');
     },
   },
@@ -185,12 +187,13 @@ export const ABERRATION_SCRIPTS: Record<string, MinionScript> = {
       ctx.buffOldGodInCombat(ctx.side, b, b, '复仇的布道者');
     },
   },
-  BG37_051: { // 孢林感染者 (6/4) 亡语：召唤两个1/1的触手，并使其获得本随从的攻击力。
+  BG37_051: { // 孢林感染者 (6/4) 亡语：召唤两个1/1的触手，并使其获得本随从的攻击力。（金色：四个普通触手）
     id: 'BG37_051',
     onDeathrattle: (ctx, self, idx) => {
       const st = computeEffectiveStats(self, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
-      for (let i = 0; i < 2; i++) {
-        ctx.summonAt(ctx.side, 'BGFYM_002t', idx + i, self.isGolden, {
+      const count = self.isGolden ? 4 : 2;
+      for (let i = 0; i < count; i++) {
+        ctx.summonAt(ctx.side, 'BGFYM_002t', idx + i, false, {
           baseAttack: 1 + st.attack,
           baseHealth: 1,
         });
@@ -198,8 +201,9 @@ export const ABERRATION_SCRIPTS: Record<string, MinionScript> = {
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
       const st = computeEffectiveStats(self, ctx.player, ctx.player.board, false, ctx.catalog);
-      for (let i = 0; i < 2; i++) {
-        const s = ctx.summonMinionInRecruit(ctx.player, 'BGFYM_002t', self.isGolden);
+      const count = self.isGolden ? 4 : 2;
+      for (let i = 0; i < count; i++) {
+        const s = ctx.summonMinionInRecruit(ctx.player, 'BGFYM_002t', false);
         if (s) addPermBuff(ctx, s, st.attack, 0, '孢林感染者');
       }
     },

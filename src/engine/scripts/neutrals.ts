@@ -202,18 +202,20 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
   BG24_018: {
     id: 'BG24_018',
   },
-  // T4: 砰砰箱 (5/10) 嘲讽。战斗开始时：对所有其他随从造成3点伤害。
+  // T4: 砰砰箱 (5/10) 嘲讽。战斗开始时：对所有其他随从造成3点伤害。（金色：触发两次）
   BG36_620: {
     id: 'BG36_620',
     onStartOfCombat: (ctx, self) => {
-      const dmg = scale(3, self.isGolden);
       const oppSide = ctx.side === 'A' ? 'B' : 'A';
-      for (const m of ctx.friendlyBoard.slice()) {
-        if (m.uid === self.uid) continue;
-        ctx.dealDamageToMinion(ctx.side, m, dmg, ctx.side, self, false);
-      }
-      for (const m of ctx.enemyBoard.slice()) {
-        ctx.dealDamageToMinion(oppSide, m, dmg, ctx.side, self, false);
+      const times = scale(1, self.isGolden);
+      for (let t = 0; t < times; t++) {
+        for (const m of ctx.friendlyBoard.slice()) {
+          if (m.uid === self.uid) continue;
+          ctx.dealDamageToMinion(ctx.side, m, 3, ctx.side, self, false);
+        }
+        for (const m of ctx.enemyBoard.slice()) {
+          ctx.dealDamageToMinion(oppSide, m, 3, ctx.side, self, false);
+        }
       }
     },
   },
@@ -381,14 +383,15 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
   BG35_883: {
     id: 'BG35_883',
   },
-  // T6: 螳螂妖女皇 (5/5) 烈毒。战斗开始时：你每有一个随从类型，获得+5/+5和一个随机额外关键词。
+  // T6: 螳螂妖女皇 (5/5) 烈毒。战斗开始时：你每有一个随从类型，获得+5/+5和一个随机额外关键词。（金色：双倍）
   BG22_402: {
     id: 'BG22_402',
     onStartOfCombat: (ctx, self) => {
       const tribes = Math.max(1, getDistinctTribeCount(ctx.friendlyBoard, ctx.catalog));
-      const b = 5 * scale(1, self.isGolden) * tribes;
+      const mult = scale(1, self.isGolden);
+      const b = 5 * mult * tribes;
       ctx.addCombatBuff(ctx.side, self, b, b, '螳螂妖女皇');
-      for (let i = 0; i < Math.min(3, tribes); i++) {
+      for (let i = 0; i < tribes * mult; i++) {
         ctx.grantRandomBonusKeywordInCombat(ctx.side, self, '螳螂妖女皇');
       }
       void hasKeyword;

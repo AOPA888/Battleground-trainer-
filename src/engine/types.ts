@@ -456,6 +456,8 @@ export interface PermanentDelta {
   setMissionCompleted?: boolean;
   addMissionProgress?: number;
   customDataDelta?: Record<string, number | string | boolean>;
+  /** When true, originUid references a HandCard uid (or its minion uid) instead of a board minion. */
+  isHand?: boolean;
 }
 
 export interface CombatResult {

@@ -1,6 +1,6 @@
-import { MAX_BOARD_SIZE, MAX_HAND_SIZE } from './constants';
+import { MAX_BOARD_SIZE, MAX_HAND_SIZE, TAVERN_UPGRADE_BASE_COST } from './constants';
 import { createMinionInstance } from './enchantments';
-import { takeSpecificMinionFromPool } from './pool';
+import { returnMinionToPool, takeSpecificMinionFromPool } from './pool';
 import { makeUid } from './recruit';
 import type { ActionResult, ActiveCatalog, GameState, PlayerState, SavedSnapshot } from './types';
 
@@ -15,7 +15,11 @@ export function sandboxSetPlayerStats(
   if (updates.maxGold !== undefined) p.maxGold = Math.max(1, Math.min(99, Math.floor(updates.maxGold)));
   if (updates.health !== undefined) p.health = Math.max(1, Math.min(99, Math.floor(updates.health)));
   if (updates.armor !== undefined) p.armor = Math.max(0, Math.min(99, Math.floor(updates.armor)));
-  if (updates.tavernTier !== undefined) p.tavernTier = Math.max(1, Math.min(6, Math.floor(updates.tavernTier)));
+  if (updates.tavernTier !== undefined) {
+    const newTier = Math.max(1, Math.min(6, Math.floor(updates.tavernTier)));
+    p.tavernTier = newTier;
+    p.upgradeCost = newTier >= 6 ? 0 : (TAVERN_UPGRADE_BASE_COST[newTier + 1] ?? 10);
+  }
   return { ok: true };
 }
 
@@ -29,19 +33,25 @@ export function sandboxSpawnMinion(
 ): ActionResult {
   const p = state.players.find((x) => x.id === playerId);
   if (!p) return { ok: false, error: '未找到玩家' };
-  if (!catalog.minionById[cardId] && !catalog.tokenById[cardId]) {
+  if (
+    !catalog.minionById[cardId] &&
+    !catalog.tokenById[cardId] &&
+    !catalog.timewarpedMinionById[cardId] &&
+    !catalog.tier7Minions?.some((m) => m.id === cardId)
+  ) {
     return { ok: false, error: '未知随从ID' };
   }
+
+  if (destination === 'hand' && p.hand.length >= MAX_HAND_SIZE) return { ok: false, error: '手牌已满' };
+  if (destination === 'board' && p.board.length >= MAX_BOARD_SIZE) return { ok: false, error: '场面已满' };
 
   // Respect pool count only gently (take if available, still allow sandbox creation if empty)
   takeSpecificMinionFromPool(state.minionPool, cardId, isGolden ? 3 : 1);
   const m = createMinionInstance(makeUid(state, 'sb'), catalog, cardId, isGolden);
 
   if (destination === 'hand') {
-    if (p.hand.length >= MAX_HAND_SIZE) return { ok: false, error: '手牌已满' };
     p.hand.push({ uid: makeUid(state, 'sbh'), kind: 'MINION', cardId, cost: 0, minion: m });
   } else if (destination === 'board') {
-    if (p.board.length >= MAX_BOARD_SIZE) return { ok: false, error: '场面已满' };
     p.board.push(m);
   } else {
     p.shop.push({ uid: makeUid(state, 'sbs'), kind: 'MINION', cardId, cost: 3, frozen: false, minion: m });
@@ -86,6 +96,10 @@ export function sandboxSpawnSpell(
 export function sandboxRemoveOpponentMinion(state: GameState, opponentId: string, minionUid: string): ActionResult {
   const p = state.players.find((x) => x.id === opponentId);
   if (!p) return { ok: false, error: '未找到对手' };
+  const removed = p.board.find((m) => m.uid === minionUid);
+  if (removed) {
+    returnMinionToPool(state, removed.cardId, removed.isGolden ? 3 : 1);
+  }
   p.board = p.board.filter((m) => m.uid !== minionUid);
   return { ok: true };
 }
@@ -93,6 +107,9 @@ export function sandboxRemoveOpponentMinion(state: GameState, opponentId: string
 export function sandboxClearBoard(state: GameState, playerId: string): ActionResult {
   const p = state.players.find((x) => x.id === playerId);
   if (!p) return { ok: false, error: '未找到玩家' };
+  for (const m of p.board) {
+    returnMinionToPool(state, m.cardId, m.isGolden ? 3 : 1);
+  }
   p.board = [];
   return { ok: true };
 }
@@ -108,7 +125,8 @@ export function parseSnapshotJson(jsonText: string): { ok: true; snapshot: Saved
       return { ok: false, error: '无效的快照 JSON 格式' };
     }
     const st = parsed.state as Partial<GameState>;
-    if (!Array.isArray(st.players) || st.players.length !== 8 || !st.minionPool) {
+    const expectedPlayers = st.config?.apmPracticeMode ? 2 : 8;
+    if (!Array.isArray(st.players) || (st.players.length !== 8 && st.players.length !== expectedPlayers) || !st.minionPool) {
       return { ok: false, error: '快照缺少完整的8人对局状态' };
     }
     return {

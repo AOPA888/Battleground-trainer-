@@ -68,7 +68,9 @@ export const MECH_SCRIPTS: Record<string, MinionScript> = {
       }
       if (done) {
         self.missionCompleted = true;
-        const magMechs = ctx.catalog.minions.filter((m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC'));
+        const magMechs = ctx.catalog.minions.filter(
+          (m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC') && m.techLevel <= ctx.friendlyPlayer.tavernTier,
+        );
         for (let i = 0; i < scale(2, self.isGolden); i++) {
           const p = pickRandom(ctx.rng, magMechs);
           if (p) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
@@ -187,7 +189,9 @@ export const MECH_SCRIPTS: Record<string, MinionScript> = {
   BG26_148: {
     id: 'BG26_148',
     onDeathrattle: (ctx, self) => {
-      const magMechs = ctx.catalog.minions.filter((m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC'));
+      const magMechs = ctx.catalog.minions.filter(
+        (m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC') && m.techLevel <= ctx.friendlyPlayer.tavernTier,
+      );
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, magMechs);
         if (p) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });

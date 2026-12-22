@@ -258,9 +258,9 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
   },
   BG34_Treasure_933: { // 时空扭曲异变: 选择一个随从，变形成为发现的等级6随从，身材变为40/40
     id: 'BG34_Treasure_933',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid) ?? ctx.player.board[0];
+      const t = findAnyMinionByUid(ctx.player, targetUid) ?? ctx.player.board[0];
       if (!t) return;
       const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, 6, 3, undefined, 6);
       if (opts.length) {
@@ -354,8 +354,14 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
       const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
       addPermBuff(ctx, t, 2, 2, '时空扭曲笼中之鼠');
-      const curA = t.baseAttack + t.permanentEnchantments.reduce((s, e) => s + e.attack, 0);
-      const curH = t.baseHealth + t.permanentEnchantments.reduce((s, e) => s + e.health, 0);
+      const curA =
+        t.baseAttack +
+        t.permanentEnchantments.reduce((s, e) => s + e.attack, 0) +
+        t.combatEnchantments.reduce((s, e) => s + e.attack, 0);
+      const curH =
+        t.baseHealth +
+        t.permanentEnchantments.reduce((s, e) => s + e.health, 0) +
+        t.combatEnchantments.reduce((s, e) => s + e.health, 0);
       addPermBuff(ctx, t, curA, curH, '时空扭曲笼中之鼠（翻倍）');
     },
   },
@@ -395,8 +401,7 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
       if (!t) return;
       const copy = ctx.addMinionToHand(ctx.player, t.cardId, false, { checkTriple: false, allowOverflow: true });
       if (copy) {
-        applyDarkGiftToMinion(ctx, copy);
-        enqueueDarkGiftChoice(ctx, t.uid, '时空扭曲暴行祭礼：为目标选择一项黑暗之赐');
+        enqueueDarkGiftChoice(ctx, copy.uid, '时空扭曲暴行祭礼：为复制体选择一项黑暗之赐');
       }
     },
   },

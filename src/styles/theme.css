@@ -3233,7 +3233,7 @@ select:focus {
   position: fixed;
   inset: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   pointer-events: none;
   z-index: 210;
 }
@@ -4423,7 +4423,7 @@ select:focus {
   .hs-hand-card-slot {
     margin-left: -10px;
     flex-shrink: 0;
-    touch-action: pan-x;
+    touch-action: none;
   }
 
   .hs-hand-card-slot:first-child {
@@ -5447,7 +5447,7 @@ select:focus {
   position: fixed;
   inset: 0;
   width: 100vw;
-  height: 100vh;
+  height: 100dvh;
   pointer-events: none;
   z-index: 254;
 }

@@ -40,7 +40,7 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
   TB_BaconShop_HERO_49: {
     id: 'TB_BaconShop_HERO_49',
     isPassive: true,
-    onModifyBuyCost: (_p, kind, def) => (kind === 'MINION' ? Math.max(0, def - 1) : def),
+    onModifyBuyCost: (_p, kind, def) => (kind === 'MINION' ? 2 : def),
     onModifyRefreshCost: () => 2,
     onModifyUpgradeCost: (_p, def) => def + 1,
   },

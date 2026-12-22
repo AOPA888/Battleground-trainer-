@@ -375,8 +375,8 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
   if (tr.id === 'BG35_MagicItem_820' && !isRepeat) {
     // 安全徽章: 施放寒冰屏障，获得5枚铸币
     p.gold += 5;
-    p.armor += 10;
-    ctx.log('安全徽章：获得 5 枚铸币与护盾保护！');
+    p.persistentData.iceBlockActive = true;
+    ctx.log('安全徽章：施放寒冰屏障，并获得 5 枚铸币！');
     return;
   }
 
@@ -470,17 +470,34 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
   // 2. General structured Chinese-text parser for ALL remaining official trinkets
   // Gold gain: 获得X枚铸币
   const goldM = txt.match(/获得\s*(\d+|[一两二三四五六])\s*枚铸币/);
-  if (goldM && !txt.includes('每有一个')) {
+  if (
+    goldM &&
+    !txt.includes('每有一个') &&
+    !txt.includes('当你升至') &&
+    !txt.includes('两回合后') &&
+    !txt.includes('在你购买') &&
+    !txt.includes('每当你') &&
+    (isRepeat || (!txt.includes('每两个回合') && !txt.includes('每2个回合') && !txt.includes('每3个回合')))
+  ) {
     p.gold += parseZhCount(goldM[1], 1);
   }
   // Max gold increase: 铸币上限提高X
   const maxGoldM = txt.match(/铸币上限提高\s*(\d+|[一两二三四五六])/);
   if (maxGoldM && !isRepeat) {
-    p.bonusMaxGold += parseZhCount(maxGoldM[1], 1);
+    const inc = parseZhCount(maxGoldM[1], 1);
+    p.bonusMaxGold += inc;
+    p.maxGold += inc;
   }
   // Blood gems: 获取X张鲜血宝石
   const gemM = txt.match(/获取\s*(\d+|[一两二三四五六])\s*张鲜血宝石/);
-  if (gemM) {
+  if (
+    gemM &&
+    !txt.includes('战斗开始') &&
+    !txt.includes('亡语') &&
+    !txt.includes('复仇') &&
+    !txt.includes('每当你') &&
+    !txt.includes('在你')
+  ) {
     const cnt = parseZhCount(gemM[1], 1);
     for (let i = 0; i < cnt; i++) ctx.addSpellToHand(p, 'BG20_GEM', undefined, { allowOverflow: true });
   }
@@ -498,7 +515,7 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
   }
   // Permanent Tavern Minion buff: 酒馆中的随从[^。]*?\+(\d+)/\+(\d+)
   const tavBuffM = txt.match(/酒馆中的随从[^。]*?\+(\d+)\/\+(\d+)/);
-  if (tavBuffM && !isRepeat && !txt.includes('在你') && !txt.includes('每当')) {
+  if (tavBuffM && !isRepeat && !txt.includes('在你') && !txt.includes('每当') && !txt.includes('刷新后') && !txt.includes('在本回合中')) {
     buffTavernPermanent(p, Number(tavBuffM[1]), Number(tavBuffM[2]));
   }
   // Instant friendly warband buff: 使你的所有随从获得+A/+B
@@ -607,9 +624,13 @@ export function runTrinketsStartOfTurn(ctx: RecruitContext): void {
   for (const tr of getOwnedTrinkets(p)) {
     if (tr.text.includes('每个回合开始时') || tr.text.includes('在你的回合开始时')) {
       triggerImmediateTextEffect(ctx, tr, true);
-    } else if (tr.text.includes('每2个回合') && ctx.state.turn % 2 === 0) {
+    } else if (
+      (tr.text.includes('每2个回合') || tr.text.includes('每两个回合')) &&
+      !tr.text.includes('回合结束时') &&
+      ctx.state.turn % 2 === 0
+    ) {
       triggerImmediateTextEffect(ctx, tr, true);
-    } else if (tr.text.includes('每3个回合') && ctx.state.turn % 3 === 0) {
+    } else if (tr.text.includes('每3个回合') && !tr.text.includes('回合结束时') && ctx.state.turn % 3 === 0) {
       triggerImmediateTextEffect(ctx, tr, true);
     }
   }
@@ -626,7 +647,27 @@ export function runTrinketsEndOfTurn(ctx: RecruitContext): void {
       }
       continue;
     }
+    if (tr.id === 'BG32_MagicItem_925') {
+      // 黑客鱼人肖像: 在每个回合结束时，触发你的黑客鱼人的战吼
+      const bcSc = ctx.registry.minions['BG31_148'];
+      if (bcSc?.onBattlecry) {
+        for (const m of p.board.slice()) {
+          if (m.cardId === 'BG31_148') {
+            bcSc.onBattlecry(ctx, m);
+          }
+        }
+      }
+      continue;
+    }
     if (tr.text.includes('每个回合结束时') || tr.text.includes('在你的回合结束时')) {
+      triggerImmediateTextEffect(ctx, tr, true);
+    } else if (
+      (tr.text.includes('每2个回合') || tr.text.includes('每两个回合')) &&
+      tr.text.includes('回合结束时') &&
+      ctx.state.turn % 2 === 0
+    ) {
+      triggerImmediateTextEffect(ctx, tr, true);
+    } else if (tr.text.includes('每3个回合') && tr.text.includes('回合结束时') && ctx.state.turn % 3 === 0) {
       triggerImmediateTextEffect(ctx, tr, true);
     }
   }

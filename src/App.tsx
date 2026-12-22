@@ -389,7 +389,7 @@ export default function App() {
     const w = workerRef.current;
     if (!w) return;
     const human = curState.players.find((p) => p.isHuman);
-    const { opponent } = getHumanOpponent(curState);
+    const { opponent, isGhost } = getHumanOpponent(curState);
     if (!human || !opponent) return;
     const reqId = ++workerReqIdRef.current;
     setOddsLoading(true);
@@ -403,13 +403,14 @@ export default function App() {
       livingPlayerCount: livingCount,
       simulations: 500,
       seed: (curState.rng.seed ^ (curState.turn * 997)) >>> 0,
+      isGhost,
     };
     w.postMessage(payload);
   }, []);
 
   useEffect(() => {
     if (!state || state.phase !== 'COMBAT') return;
-    if (state.config.trainingMode) {
+    if (state.config.trainingMode && !odds && !oddsLoading) {
       runOddsForCurrentMatchup(state);
     }
   }, [state?.phase, state?.turn]);
@@ -719,11 +720,13 @@ export default function App() {
 
   const handleEndTurn = useCallback(() => {
     const prev = stateRef.current;
+    const prevHuman = prev?.players.find((p) => p.isHuman);
     if (
       !prev ||
       prev.phase !== 'RECRUIT' ||
       endingTurnRef.current ||
-      prev.players.find((p) => p.isHuman)?.pendingChoices.length
+      prevHuman?.pendingChoices.length ||
+      prevHuman?.timewarpSession
     ) {
       return;
     }
@@ -740,6 +743,10 @@ export default function App() {
       const latest = stateRef.current;
       if (!latest || latest.phase !== 'RECRUIT') return;
       try {
+        const preCombatSnapshot = deepCloneState(latest);
+        if (preCombatSnapshot.config.trainingMode) {
+          runOddsForCurrentMatchup(preCombatSnapshot);
+        }
         const next = deepCloneState(latest);
         endHumanRecruitAndRunCombats(next, catalog, M1_SCRIPT_REGISTRY);
         setUndoStack([]);
@@ -1620,7 +1627,7 @@ export default function App() {
 
   const hpEffCost = getHeroPowerEffectiveCost(human, catalog, M1_SCRIPT_REGISTRY);
   const hpCd = Number(human.heroPowerCustomData.cooldown ?? 0);
-  const isModalLocked = state.phase === 'RECRUIT' && (human.pendingChoices.length > 0 || !!human.timewarpSession);
+  const isModalLocked = (state.phase === 'RECRUIT' && (human.pendingChoices.length > 0 || !!human.timewarpSession)) || isEndingTurn;
 
   const hpUsable =
     state.phase === 'RECRUIT' &&
@@ -2070,6 +2077,8 @@ export default function App() {
                         setDrag({
                           kind: 'SHOP_OFFER',
                           offer,
+                          pointerId: e.pointerId,
+                          pointerType: e.pointerType,
                           startX: e.clientX,
                           startY: e.clientY,
                           x: e.clientX,
@@ -2104,6 +2113,8 @@ export default function App() {
                     setDrag({
                       kind: 'SHOP_OFFER',
                       offer,
+                      pointerId: e.pointerId,
+                      pointerType: e.pointerType,
                       startX: e.clientX,
                       startY: e.clientY,
                       x: e.clientX,
@@ -2354,7 +2365,7 @@ export default function App() {
                 const hp2Passive = hp2Def.cost < 0 || hp2Id === 'BG34_HERO_002p' || hp2Id === 'BG20_HERO_242p' || hp2Id === 'TB_BaconShop_HP_086' || hp2Id === 'BG34_HERO_000p' || hp2Id === 'BG32_HERO_002p';
                 const hp2Cd = Number(human.secondHeroPowerCustomData?.cooldown ?? 0);
                 const hp2Used = Boolean(human.secondHeroPowerUsedThisTurn) || (hp2Id === 'BG31_HERO_005p' && Boolean(human.secondHeroPowerCustomData?.usedOnce)) || hp2Cd > 0;
-                const hp2Usable = state.phase === 'RECRUIT' && !hp2Passive && !hp2Used && human.gold >= hp2Cost;
+                const hp2Usable = state.phase === 'RECRUIT' && !isModalLocked && !hp2Passive && !hp2Used && human.gold >= hp2Cost;
                 const handleSecondHpClick = (e: React.MouseEvent) => {
                   if (!hp2Usable) return;
                   const req = getSecondHeroPowerTargetReq(hp2Id);
@@ -2544,8 +2555,8 @@ export default function App() {
             <div className="hs-end-turn-socket">
               <button
                 className={`hs-end-turn-btn ${isEndingTurn ? 'is-ending' : human.gold === 0 ? 'ready-glow' : ''}`}
-                disabled={isEndingTurn}
-                onMouseEnter={() => !isEndingTurn && sfx.hover()}
+                disabled={isEndingTurn || isModalLocked}
+                onMouseEnter={() => !isEndingTurn && !isModalLocked && sfx.hover()}
                 onClick={handleEndTurn}
               >
                 {isEndingTurn ? '结算中...' : '准备就绪'}

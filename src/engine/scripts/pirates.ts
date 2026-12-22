@@ -21,9 +21,10 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
   BG37_031: {
     id: 'BG37_031',
     onStartOfTurn: (ctx, self) => {
-      const picks = sampleWithoutReplacement(ctx.rng, ctx.player.shop, scale(2, self.isGolden));
+      const picks = sampleWithoutReplacement(ctx.rng, ctx.player.shop, 2);
+      const disc = scale(1, self.isGolden);
       for (const offer of picks) {
-        offer.cost = Math.max(0, offer.cost - 1);
+        offer.cost = Math.max(0, offer.cost - disc);
       }
     },
   },
@@ -46,7 +47,7 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
     onBattlecry: (ctx, self) => {
       const existing = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
       if (existing && existing.customData) {
-        existing.customData.turnsLeft = Math.max(1, Number(existing.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
+        existing.customData.turnsLeft = Math.max(0, Number(existing.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
         existing.textOverride = `无法使用。${existing.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
         return;
       }
@@ -82,8 +83,17 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
       const existing = hand.find((h) => h.cardId === 'BG36_520t');
       if (existing) {
         if (!existing.customData) existing.customData = { turnsLeft: 5 };
-        existing.customData.turnsLeft = Math.max(0, Number(existing.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
+        const dec = scale(1, self.isGolden);
+        existing.customData.turnsLeft = Math.max(0, Number(existing.customData.turnsLeft ?? 5) - dec);
         existing.textOverride = `无法使用。${existing.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: existing.uid,
+          isHand: true,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '铐住的哗变者',
+          customDataDelta: { turnsLeft: -dec },
+        });
         return;
       }
       ctx.queueHandCard(ctx.side, {
@@ -92,12 +102,14 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
       });
     },
   },
-  // T3: 佩吉·斯特迪伯 (2/2) 每当一张卡牌被置入你的手牌，使另一个友方海盗获得+2/+2。
+  // T3: 佩吉·斯特迪伯 (2/2) 每当一张卡牌被置入你的手牌，使另一个友方海盗获得+2/+2。（金色：触发两次）
   BG25_032: {
     id: 'BG25_032',
     onCardAddedToHand: (ctx, self) => {
-      const b = scale(2, self.isGolden);
-      buffRandomFriendly(ctx, ctx.player, b, b, '佩吉·斯特迪伯', (m) => hasTribe(m, 'PIRATE', ctx.catalog), self.uid);
+      const times = scale(1, self.isGolden);
+      for (let i = 0; i < times; i++) {
+        buffRandomFriendly(ctx, ctx.player, 2, 2, '佩吉·斯特迪伯', (m) => hasTribe(m, 'PIRATE', ctx.catalog), self.uid);
+      }
     },
   },
   // T3: 时空船长钩尾 (1/4 DRAGON/PIRATE) 每当你施放一个酒馆法术，使你的随从获得+1攻击力。

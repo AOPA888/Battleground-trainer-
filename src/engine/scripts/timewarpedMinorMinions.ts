@@ -83,15 +83,18 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲增生体', kws.length ? kws : undefined);
     },
   },
-  BG37_Giant_522: { // 时空扭曲摧心怪: 发动(1): 获取3张酒馆法术，施放其中一张时弃掉其余
+  BG37_Giant_522: { // 时空扭曲摧心怪: 发动(1): 获取3张酒馆法术，施放其中一张时弃掉其余（金色：2组）
     id: 'BG37_Giant_522',
     activateCost: 1,
     onActivate: (ctx, self) => {
-      const grp = ctx.nextUid('ld');
       const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
-      for (let i = 0; i < scale(3, self.isGolden); i++) {
-        const sp = pickRandom(ctx.rng, pool);
-        if (sp) ctx.addSpellToHand(ctx.player, sp.id, { linkedDiscardGroup: grp });
+      const groups = self.isGolden ? 2 : 1;
+      for (let g = 0; g < groups; g++) {
+        const grp = ctx.nextUid('ld');
+        for (let i = 0; i < 3; i++) {
+          const sp = pickRandom(ctx.rng, pool);
+          if (sp) ctx.addSpellToHand(ctx.player, sp.id, { linkedDiscardGroup: grp });
+        }
       }
       return true;
     },
@@ -265,7 +268,8 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const st = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
       const idx = ctx.player.board.indexOf(t);
       if (idx >= 0) ctx.player.board.splice(idx, 1);
-      addPermBuff(ctx, self, st.attack, st.maxHealth, '时空扭曲吞噬者');
+      const mult = scale(1, self.isGolden);
+      addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲吞噬者');
       ctx.player.gold += scale(3, self.isGolden);
       for (const ally of ctx.player.board.slice()) {
         _twMinorAllScriptsRef[ally.cardId]?.onAnyMinionConsumed?.(ctx, ally, st.attack, st.maxHealth);
@@ -294,7 +298,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       if (!offer.minion) return false;
       const st = computeEffectiveStats(offer.minion, ctx.player, ctx.player.board, false, ctx.catalog);
       const mult = scale(1, self.isGolden);
-      const bonusKws = offer.minion.baseKeywords.filter((k) =>
+      const bonusKws = st.keywords.filter((k) =>
         ['TAUNT', 'DIVINE_SHIELD', 'WINDFURY', 'REBORN', 'VENOMOUS', 'STEALTH', 'RESILIENT'].includes(k),
       );
       addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲挑食魔犬', bonusKws);
@@ -385,8 +389,9 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const idx = ctx.player.board.indexOf(t);
       if (idx >= 0) ctx.player.board.splice(idx, 1);
       ctx.player.gold += 1;
+      const mult = scale(1, self.isGolden);
       const kws = st.keywords.filter((k) => BONUS_KEYWORD_POOL.includes(k as (typeof BONUS_KEYWORD_POOL)[number]));
-      addPermBuff(ctx, self, st.attack, st.maxHealth, '时空扭曲雪崩召唤者', kws.length ? kws : undefined);
+      addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲雪崩召唤者', kws.length ? kws : undefined);
       return true;
     },
   },
@@ -443,23 +448,29 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG34_Giant_598: { // 时空扭曲母舰: 复仇(4)随机获取星元/磁力机械
+  BG34_Giant_598: { // 时空扭曲母舰: 复仇(4)随机获取星灵随从牌
     id: 'BG34_Giant_598',
     avengeThreshold: 4,
     onAvenge: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC'));
+      const protossIds = ['BG31_HERO_802pt', 'BG31_HERO_802pt1', 'BG31_HERO_802pt4', 'BG31_HERO_802pt5', 'BG31_HERO_802pt7'];
       for (let i = 0; i < scale(1, self.isGolden); i++) {
-        const p = pickRandom(ctx.rng, pool);
-        if (p) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
+        const cid = pickRandom(ctx.rng, protossIds);
+        if (cid) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: cid });
       }
     },
   },
-  BG37_170: { // 时空扭曲健身肌器人
+  BG37_170: { // 时空扭曲健身肌器人: 使命：对本随从磁力吸附3个机械即可使本随从属性值翻倍/三倍
     id: 'BG37_170',
-    onStartOfCombat: (ctx, self) => {
-      const b = scale(2, self.isGolden);
-      for (const ally of ctx.friendlyBoard) {
-        if (hasTribe(ally, 'MECHANICAL', ctx.catalog)) ctx.addCombatBuff(ctx.side, ally, b, b, '时空扭曲健身肌器人');
+    onMagneticAttached: (ctx, self, host) => {
+      if (host.uid !== self.uid || self.missionCompleted) return;
+      const next = Number(self.missionProgress ?? 0) + 1;
+      self.missionProgress = next;
+      if (next >= 3) {
+        self.missionCompleted = true;
+        const st = computeEffectiveStats(self, ctx.player, ctx.player.board, false, ctx.catalog);
+        const mult = self.isGolden ? 2 : 1;
+        addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲健身肌器人·使命完成');
+        ctx.log(`时空扭曲健身肌器人使命完成！属性值变为 ${self.isGolden ? '3' : '2'} 倍！`);
       }
     },
   },
@@ -501,11 +512,13 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_Giant_591',
     onStartOfTurn: (ctx, self) => {
       const b = scale(2, self.isGolden);
-      const roll = ctx.rng.seed % 4;
+      const roll = pickRandom(ctx.rng, [0, 1, 2, 3]) ?? 0;
       if (roll === 0) buffAllFriendly(ctx, ctx.player, b, b, '命运之轮');
       else if (roll === 1) ctx.player.gold += b;
       else if (roll === 2) buffTavernPermanent(ctx.player, b, b);
-      else ctx.addSpellToHand(ctx.player, 'BG28_897');
+      else {
+        for (let i = 0; i < scale(1, self.isGolden); i++) ctx.addSpellToHand(ctx.player, 'BG28_897');
+      }
     },
   },
   BG34_Giant_071: { // 时空扭曲低音提琴鱼人: 亡语召唤手牌生命最高随从并获圣盾
@@ -536,7 +549,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG37_Giant_910: { // 时空扭曲福尔摩斯: 发动(0): 猜中下个对手战队随从获复制
     id: 'BG37_Giant_910',
     activateCost: 0,
-    onActivate: (ctx) => {
+    onActivate: (ctx, self) => {
       const opps = ctx.state.players.filter((p) => !p.isHuman && p.board.length > 0);
       const opp = pickRandom(ctx.rng, opps);
       if (!opp) return false;
@@ -561,7 +574,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         title: '时空扭曲福尔摩斯：猜哪张在对手战队中！',
         options: opts,
         effectKey: 'TW_HOLMES_GUESS',
-        effectData: { actualId: actual.cardId },
+        effectData: { actualId: actual.cardId, copies: scale(1, self.isGolden) },
       });
       return true;
     },
@@ -574,6 +587,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const leftmost = ctx.getPlayerHand(ctx.side).find((h) => h.kind === 'MINION' && h.minion);
       if (leftmost?.minion) {
         leftmost.minion.permanentEnchantments.push({ id: ctx.nextUid('mr'), sourceName: '时空扭曲摩拉克力斯', attack: b, health: b });
+        ctx.addPermanentDelta(ctx.side, { originUid: leftmost.uid, isHand: true, addAttack: b, addHealth: b, sourceName: '时空扭曲摩拉克力斯' });
       }
     },
   },
@@ -599,6 +613,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       if (!pick?.minion) return;
       const b = scale(10, self.isGolden);
       pick.minion.permanentEnchantments.push({ id: ctx.nextUid('th'), sourceName: '时空扭曲寻宝鱼人', attack: b, health: b });
+      ctx.addPermanentDelta(ctx.side, { originUid: pick.uid, isHand: true, addAttack: b, addHealth: b, sourceName: '时空扭曲寻宝鱼人' });
       ctx.summonFromHandInCombat(ctx.side, pick.uid);
     },
   },
@@ -626,7 +641,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG37_Giant_891: { // 时空扭曲氏族训练官: 发动(3): 使攻击最低的2个随从属性翻倍
+  BG37_Giant_891: { // 时空扭曲氏族训练官: 发动(3): 使攻击最低的2个随从属性翻倍（金色：改为三倍）
     id: 'BG37_Giant_891',
     activateCost: 3,
     onActivate: (ctx, self) => {
@@ -637,10 +652,11 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
             computeEffectiveStats(a, ctx.player, ctx.player.board, false, ctx.catalog).attack -
             computeEffectiveStats(b, ctx.player, ctx.player.board, false, ctx.catalog).attack,
         )
-        .slice(0, scale(2, self.isGolden));
+        .slice(0, 2);
+      const bonusMult = self.isGolden ? 2 : 1; // +1x for double, +2x for triple
       for (const m of sorted) {
         const st = computeEffectiveStats(m, ctx.player, ctx.player.board, false, ctx.catalog);
-        addPermBuff(ctx, m, st.attack, st.maxHealth, '时空扭曲氏族训练官');
+        addPermBuff(ctx, m, st.attack * bonusMult, st.maxHealth * bonusMult, '时空扭曲氏族训练官');
       }
       return sorted.length > 0;
     },
@@ -670,8 +686,8 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   },
   BG34_Giant_593: { // 时空扭曲匪徒: 战斗中消灭第2个随从后获取原始版复制
     id: 'BG34_Giant_593',
-    onFriendlyMinionDiedInCombat: () => {},
-    onAttack: (ctx, self, target) => {
+    onAfterDealDamage: (ctx, self, target, _dmg, killed) => {
+      if (!killed) return;
       const k = Number(self.customData.banditKills ?? 0) + 1;
       self.customData.banditKills = k;
       if (k === 2) {
@@ -952,21 +968,55 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     isRally: true,
     onBattlecry: (ctx, self) => {
       const chest = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
-      if (chest?.customData) {
-        chest.customData.turnsLeft = Math.max(0, Number(chest.customData.turnsLeft ?? 1) - scale(1, self.isGolden));
+      if (chest) {
+        if (!chest.customData) chest.customData = { turnsLeft: 5 };
+        chest.customData.turnsLeft = Math.max(0, Number(chest.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
+        chest.textOverride = `无法使用。${chest.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
       } else {
         ctx.addSpellToHand(ctx.player, 'BG36_520t', {
           nameOverride: '上锁宝箱',
-          textOverride: '在你的回合开始时倒计时，归零开启随机悬赏令与铸币！',
-          customData: { turnsLeft: 3 },
+          textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
+          customData: { turnsLeft: 5 },
         });
       }
     },
     onAttack: (ctx, self) => {
-      for (let i = 0; i < scale(1, self.isGolden); i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: pickRandom(ctx.rng, BOUNTY_IDS)! });
+      const chest = ctx.getPlayerHand(ctx.side).find((h) => h.cardId === 'BG36_520t');
+      if (chest) {
+        const dec = scale(1, self.isGolden);
+        if (!chest.customData) chest.customData = { turnsLeft: 5 };
+        chest.customData.turnsLeft = Math.max(0, Number(chest.customData.turnsLeft ?? 5) - dec);
+        chest.textOverride = `无法使用。${chest.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: chest.uid,
+          isHand: true,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '时空扭曲爆破手',
+          customDataDelta: { turnsLeft: -dec },
+        });
+      } else {
+        ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG36_520t' });
+      }
     },
     onDeathrattle: (ctx, self) => {
-      for (let i = 0; i < scale(1, self.isGolden); i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: pickRandom(ctx.rng, BOUNTY_IDS)! });
+      const chest = ctx.getPlayerHand(ctx.side).find((h) => h.cardId === 'BG36_520t');
+      if (chest) {
+        const dec = scale(1, self.isGolden);
+        if (!chest.customData) chest.customData = { turnsLeft: 5 };
+        chest.customData.turnsLeft = Math.max(0, Number(chest.customData.turnsLeft ?? 5) - dec);
+        chest.textOverride = `无法使用。${chest.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: chest.uid,
+          isHand: true,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '时空扭曲爆破手',
+          customDataDelta: { turnsLeft: -dec },
+        });
+      } else {
+        ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG36_520t' });
+      }
     },
   },
   BG34_Giant_001: { // 时空扭曲卖艺者: 战吼亡语下回合获得1枚铸币

@@ -155,12 +155,16 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
           );
           const target = pickRandom(ctx.rng, aliveEnemies);
           if (target) {
+            const defAtk = computeEffectiveStats(target, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog).attack;
             ctx.emit('ATTACK', '奥妮克希亚召唤的雏龙立即发起攻击！', {
               side: ctx.side,
               actorUid: whelp.uid,
               targetUid: target.uid,
             });
             ctx.dealDamageToMinion(ctx.side === 'A' ? 'B' : 'A', target, 1 + scale, ctx.side, whelp, true);
+            if (defAtk > 0) {
+              ctx.dealDamageToMinion(ctx.side, whelp, defAtk, ctx.side === 'A' ? 'B' : 'A', target, false);
+            }
           }
         }
       } else {
@@ -179,7 +183,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
         ctx.player.heroPowerCustomData.barovBet = '';
         const picked = ctx.state.players.find((p) => p.id === pickedId);
         const won = picked
-          ? picked.eliminatedTurn === null && (ctx.rng.seed % 2 === 0 || picked.tavernTier >= ctx.player.tavernTier)
+          ? picked.eliminatedTurn === null && (Boolean(pickRandom(ctx.rng, [true, false])) || picked.tavernTier >= ctx.player.tavernTier)
           : false;
         if (won) {
           for (let i = 0; i < 3; i++) ctx.addSpellToHand(ctx.player, 'BG28_810');

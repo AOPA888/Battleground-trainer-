@@ -129,14 +129,11 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
       buffTavernCurrent(ctx, ctx.player, b, b, '灰烬腐蚀者');
     },
   },
-  // T4: 魔焰执行者 (4/5 ELEMENTAL/DEMON) 在你的回合结束时，吞食酒馆中生命值最高的随从以获得其属性值。
+  // T4: 魔焰执行者 (4/5 ELEMENTAL/DEMON) 在你的回合结束时，吞食酒馆中生命值最高的随从以获得其属性值。（金色：双倍）
   BG34_500: {
     id: 'BG34_500',
     onEndOfTurn: (ctx, self) => {
-      const n = scale(1, self.isGolden);
-      for (let i = 0; i < n; i++) {
-        ctx.consumeTavernMinion(ctx.player, self, 'highest_hp', false, '魔焰执行者');
-      }
+      ctx.consumeTavernMinion(ctx.player, self, 'highest_hp', self.isGolden, '魔焰执行者');
     },
   },
   // T4: 奇瑰打击乐手 (4/4) 战吼：发现一张恶魔牌，对你的英雄造成等同于其等级的伤害。
@@ -223,17 +220,14 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  // T6: 狂蝠恐惧卫士 (6/2) 在你施放一个酒馆法术后，另一个友方恶魔会吞食酒馆中的一个随从以获得其属性值。
+  // T6: 狂蝠恐惧卫士 (6/2) 在你施放一个酒馆法术后，另一个友方恶魔会吞食酒馆中的一个随从以获得其属性值。（金色：双倍）
   BG31_871: {
     id: 'BG31_871',
     onCastSpell: (ctx, self) => {
       const demons = ctx.player.board.filter((m) => m.uid !== self.uid && hasTribe(m, 'DEMON', ctx.catalog));
       const consumer = pickRandom(ctx.rng, demons);
       if (!consumer) return;
-      const n = scale(1, self.isGolden);
-      for (let i = 0; i < n; i++) {
-        ctx.consumeTavernMinion(ctx.player, consumer, 'random', false, '狂蝠恐惧卫士');
-      }
+      ctx.consumeTavernMinion(ctx.player, consumer, 'random', self.isGolden, '狂蝠恐惧卫士');
     },
   },
   // T6: 扭曲的愤怒卫士 (8/8) 在你出售一个随从后，在你的下一次刷新中添加一个恶魔饲料（金色两个）。

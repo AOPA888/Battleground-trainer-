@@ -92,12 +92,20 @@ export function simulateCombat(
     ...playerA,
     persistentData: { ...playerA.persistentData },
     heroPowerCustomData: { ...playerA.heroPowerCustomData },
+    secondHeroPowerCustomData: playerA.secondHeroPowerCustomData ? { ...playerA.secondHeroPowerCustomData } : {},
+    turnCounters: { ...playerA.turnCounters },
+    tempElementalBonusKeyword: playerA.tempElementalBonusKeyword ? [...playerA.tempElementalBonusKeyword] : [],
+    pendingChoices: [],
     board: [],
   };
   const pB: PlayerState = {
     ...playerB,
     persistentData: { ...playerB.persistentData },
     heroPowerCustomData: { ...playerB.heroPowerCustomData },
+    secondHeroPowerCustomData: playerB.secondHeroPowerCustomData ? { ...playerB.secondHeroPowerCustomData } : {},
+    turnCounters: { ...playerB.turnCounters },
+    tempElementalBonusKeyword: playerB.tempElementalBonusKeyword ? [...playerB.tempElementalBonusKeyword] : [],
+    pendingChoices: [],
     board: [],
   };
 
@@ -363,7 +371,10 @@ export function simulateCombat(
     });
     if (keywords) {
       for (const kw of keywords) {
-        if (kw === 'DIVINE_SHIELD') target.divineShieldBroken = false;
+        if (kw === 'DIVINE_SHIELD') {
+          target.divineShieldBroken = false;
+          target.divineShieldLayers = Math.max(1, target.divineShieldLayers ?? 0);
+        }
         if (kw === 'VENOMOUS') target.venomousConsumed = false;
         if (kw === 'REBORN') target.rebornUsed = false;
       }
@@ -532,7 +543,12 @@ export function simulateCombat(
 
       // Venomous / Poisonous check
       let venomKilled = false;
-      if (source && (hasKeyword(source, 'VENOMOUS') || hasKeyword(source, 'POISONOUS'))) {
+      if (
+        source &&
+        (hasKeyword(source, 'VENOMOUS') || hasKeyword(source, 'POISONOUS')) &&
+        !target.markedForDeath &&
+        beforeStats.health > 0
+      ) {
         venomKilled = true;
         target.markedForDeath = true;
         if (hasKeyword(source, 'VENOMOUS') && !hasKeyword(source, 'POISONOUS')) {
@@ -714,16 +730,21 @@ export function simulateCombat(
 
       // 0) Hero Power board-space triggers have HIGHEST priority (e.g., 范达尔·雷矛, 德雷克塔尔, 厄祖玛特, 塔维什)
       //    firing as soon as board space opens, BEFORE Deathrattles, Reborn, Avenge, Old Gods, and Minion hooks!
+      let heroSpaceFiredA = false;
+      let heroSpaceFiredB = false;
       if (boardA.length < MAX_BOARD_SIZE) {
+        heroSpaceFiredA = true;
         registry.heroes[getEffectiveHeroId(pA)]?.onBoardSpaceOpened?.(makeCtx('A'));
       }
       if (boardB.length < MAX_BOARD_SIZE) {
+        heroSpaceFiredB = true;
         registry.heroes[getEffectiveHeroId(pB)]?.onBoardSpaceOpened?.(makeCtx('B'));
       }
 
       // 1) Fire DEATHRATTLES (official rule: Deathrattle resolves before Reborn!)
       const triggerSideDR = (side: 'A' | 'B', list: Array<{ m: MinionInstance; idx: number }>, mult: number) => {
         let offset = 0;
+        let removedBefore = 0;
         for (const d of list) {
           const sc = registry.minions[d.m.cardId];
           const extraDRs = Array.isArray(d.m.customData.extraDeathrattles) ? d.m.customData.extraDeathrattles : [];
@@ -732,10 +753,11 @@ export function simulateCombat(
           const coinDR = !!d.m.customData.extraCoinDeathrattle;
           const tamsinDR = !!d.m.customData._tamsinDr;
           const nightmareStacks = Number(d.m.customData.nightmareStacks ?? 0);
+          const nightmareGoldenStacks = Number(d.m.customData.nightmareGoldenStacks ?? 0);
           const hasDgDr = !!(d.m.customData.dgFreshPerspective || d.m.customData.dgMysticEssence || d.m.customData.dgOffensiveSacrifice || d.m.customData.dgDefensiveSacrifice || d.m.customData.dgGolemancy);
           const magDRs = (d.m.magneticAttachments ?? []).filter((att) => !!registry.minions[att.cardId]?.onDeathrattle);
-          if (sc?.onDeathrattle || magDRs.length > 0 || extraDRs.length > 0 || skelDRs > 0 || elemDRs > 0 || coinDR || tamsinDR || nightmareStacks > 0 || hasDgDr) {
-            const insertIdx = Math.min(getBoard(side).length, Math.max(0, d.idx + offset));
+          if (sc?.onDeathrattle || magDRs.length > 0 || extraDRs.length > 0 || skelDRs > 0 || elemDRs > 0 || coinDR || tamsinDR || nightmareStacks > 0 || nightmareGoldenStacks > 0 || hasDgDr) {
+            const insertIdx = Math.min(getBoard(side).length, Math.max(0, d.idx - removedBefore + offset));
             const deadStats = computeEffectiveStats(d.m, getPlayer(side), getBoard(side), true, catalog);
             for (let t = 0; t < mult; t++) {
               const beforeLen = getBoard(side).length;
@@ -772,6 +794,9 @@ export function simulateCombat(
               }
               for (let nm = 0; nm < nightmareStacks; nm++) {
                 summonAt(side, 'BG37_Giant_822', insertIdx + nm, false);
+              }
+              for (let nm = 0; nm < nightmareGoldenStacks; nm++) {
+                summonAt(side, 'BG37_Giant_822', insertIdx + nightmareStacks + nm, true);
               }
               if (d.m.customData.dgGolemancy) {
                 summonAt(side, 'BG_ICC_026t', insertIdx, false, {
@@ -814,6 +839,7 @@ export function simulateCombat(
               offset += Math.max(0, getBoard(side).length - beforeLen);
             }
           }
+          removedBefore += 1;
         }
       };
       triggerSideDR('A', deadListA, drMultA);
@@ -837,6 +863,11 @@ export function simulateCombat(
             rebornMinion.baseHealth = d.m.baseHealth;
             rebornMinion.permanentEnchantments = d.m.permanentEnchantments.map((e) => ({ ...e }));
             rebornMinion.combatEnchantments = d.m.combatEnchantments.map((e) => ({ ...e }));
+            rebornMinion.magneticAttachments = d.m.magneticAttachments?.map((a) => ({ ...a, keywords: [...a.keywords] }));
+            rebornMinion.customData = { ...d.m.customData };
+            delete rebornMinion.customData.killedByUid;
+            delete rebornMinion.customData.killedBySide;
+            rebornMinion.divineShieldLayers = d.m.divineShieldLayers && d.m.divineShieldLayers > 0 ? d.m.divineShieldLayers : undefined;
             rebornMinion.baseKeywords = [...d.m.baseKeywords];
             rebornMinion.tempKeywordsUntilNextTurn = [...d.m.tempKeywordsUntilNextTurn];
             rebornMinion.damageTakenInCombat = 0;
@@ -940,7 +971,9 @@ export function simulateCombat(
           boardA.push(restored);
           emit('SUMMON', `飞速复活：重召 ${getMinionName(restored, catalog)}！`, { side: 'A', actorUid: restored.uid });
         }
-        registry.heroes[getEffectiveHeroId(pA)]?.onBoardSpaceOpened?.(makeCtx('A'));
+        if (!heroSpaceFiredA) {
+          registry.heroes[getEffectiveHeroId(pA)]?.onBoardSpaceOpened?.(makeCtx('A'));
+        }
         for (const ally of boardA.slice()) {
           registry.minions[ally.cardId]?.onBoardSpaceOpened?.(makeCtx('A'), ally);
         }
@@ -953,7 +986,9 @@ export function simulateCombat(
           boardB.push(restored);
           emit('SUMMON', `飞速复活：重召 ${getMinionName(restored, catalog)}！`, { side: 'B', actorUid: restored.uid });
         }
-        registry.heroes[getEffectiveHeroId(pB)]?.onBoardSpaceOpened?.(makeCtx('B'));
+        if (!heroSpaceFiredB) {
+          registry.heroes[getEffectiveHeroId(pB)]?.onBoardSpaceOpened?.(makeCtx('B'));
+        }
         for (const ally of boardB.slice()) {
           registry.minions[ally.cardId]?.onBoardSpaceOpened?.(makeCtx('B'), ally);
         }
@@ -985,7 +1020,7 @@ export function simulateCombat(
       addCombatBuff(s, getBoard(s)[0], 0, 0, '随风而行', ['WINDFURY', 'DIVINE_SHIELD', 'TAUNT']);
     }
     // 飞速复活 (塔隆·血魔 BG25_HERO_103 / BG25_HERO_103p): destroy marked minion at SoC, resummon copy when space opens
-    if (pl.heroId === 'BG25_HERO_103' || pl.secondHeroPowerId === 'BG25_HERO_103p') {
+    if (getEffectiveHeroId(pl) === 'BG25_HERO_103' || pl.secondHeroPowerId === 'BG25_HERO_103p') {
       const targetUid = String(pl.secondHeroPowerCustomData?.targetUid ?? pl.heroPowerCustomData?.teronTargetUid ?? '');
       const b = getBoard(s);
       const t = b.find((m) => (targetUid && m.originUid === targetUid) || m.customData.teronMarked);
@@ -1118,6 +1153,7 @@ export function simulateCombat(
     attackedSet.add(attacker.uid);
 
     const maxSwings = hasKeyword(attacker, 'MEGA_WINDFURY') ? 4 : hasKeyword(attacker, 'WINDFURY') ? 2 : 1;
+    let retargetCount = 0;
 
     for (let swing = 0; swing < maxSwings; swing++) {
       if (!getBoard(atkSide).includes(attacker)) break;
@@ -1176,9 +1212,15 @@ export function simulateCombat(
 
       // Resolve any kills caused by onAttack or Secret triggers before damage exchange
       resolveDeaths();
-      if (!getBoard(atkSide).includes(attacker) || !getBoard(defSide).includes(defender)) {
-        currentSide = defSide;
-        continue;
+      if (!getBoard(atkSide).includes(attacker)) {
+        break;
+      }
+      if (!getBoard(defSide).includes(defender)) {
+        if (retargetCount++ < 12) {
+          swing--;
+          continue;
+        }
+        break;
       }
 
       // Recompute stats after onAttack & Secret triggers

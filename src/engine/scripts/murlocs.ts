@@ -65,6 +65,13 @@ export const MURLOC_SCRIPTS: Record<string, MinionScript> = {
           attack: a,
           health: h,
         });
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: pick.uid,
+          isHand: true,
+          addAttack: a,
+          addHealth: h,
+          sourceName: '巨饿冬鳍鱼人',
+        });
         ctx.emit('BUFF', `巨饿冬鳍鱼人强化了手牌 ${getMinionName(pick.minion, ctx.catalog)}（+${a}/+${h}）`, { side: ctx.side });
       }
     },
@@ -236,6 +243,13 @@ export const MURLOC_SCRIPTS: Record<string, MinionScript> = {
             sourceName: '萨满招潮者',
             attack: a,
             health: h,
+          });
+          ctx.addPermanentDelta(ctx.side, {
+            originUid: hc.uid,
+            isHand: true,
+            addAttack: a,
+            addHealth: h,
+            sourceName: '萨满招潮者',
           });
         }
       }

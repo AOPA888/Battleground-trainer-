@@ -14,13 +14,15 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
   BG25_001: { // 复活的骑兵 (2/1) 嘲讽，复生
     id: 'BG25_001',
   },
-  BG28_300: { // 无害的骨颅 (1/1) 亡语：召唤两个1/1的骷髅。
+  BG28_300: { // 无害的骨颅 (1/1) 亡语：召唤两个1/1的骷髅。（金色：四个普通骷髅）
     id: 'BG28_300',
     onDeathrattle: (ctx, self, idx) => {
-      for (let i = 0; i < 2; i++) ctx.summonAt(ctx.side, 'BG_ICC_026t', idx + i, self.isGolden);
+      const count = self.isGolden ? 4 : 2;
+      for (let i = 0; i < count; i++) ctx.summonAt(ctx.side, 'BG_ICC_026t', idx + i, false);
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      for (let i = 0; i < 2; i++) ctx.summonMinionInRecruit(ctx.player, 'BG_ICC_026t', self.isGolden);
+      const count = self.isGolden ? 4 : 2;
+      for (let i = 0; i < count; i++) ctx.summonMinionInRecruit(ctx.player, 'BG_ICC_026t', false);
     },
   },
 
@@ -80,13 +82,15 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
       return ok;
     },
   },
-  BG25_010: { // 断手被遗忘者 (2/1) 亡语：召唤一只2/1并具有复生的手。
+  BG25_010: { // 断手被遗忘者 (2/1) 亡语：召唤一只2/1并具有复生的手。（金色：两只普通手）
     id: 'BG25_010',
     onDeathrattle: (ctx, self, idx) => {
-      ctx.summonAt(ctx.side, 'BG25_010t', idx, self.isGolden);
+      const count = self.isGolden ? 2 : 1;
+      for (let i = 0; i < count; i++) ctx.summonAt(ctx.side, 'BG25_010t', idx + i, false);
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      ctx.summonMinionInRecruit(ctx.player, 'BG25_010t', self.isGolden);
+      const count = self.isGolden ? 2 : 1;
+      for (let i = 0; i < count; i++) ctx.summonMinionInRecruit(ctx.player, 'BG25_010t', false);
     },
   },
   BG28_309: { // 木乃伊工匠 (5/2) 亡语：使一个不同的友方亡灵获得复生。

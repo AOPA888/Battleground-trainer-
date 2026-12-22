@@ -80,13 +80,18 @@ export const DRAGON_SCRIPTS: Record<string, MinionScript> = {
   },
 
   // === TIER 2 ===
-  BG37_009: { // 未来的斗士 (2/2) 在你的回合结束时，使你购买的下一张战吼随从牌的消耗减少（1）枚。
+  BG37_009: { // 未来的斗士 (2/2) 在你的回合结束时，使你购买的下一张战吼随从牌的消耗减少（1）枚。（金色：下两张）
     id: 'BG37_009',
     onEndOfTurn: (ctx, self) => {
-      const dec = scale(1, self.isGolden);
-      ctx.player.persistentData.nextBattlecryMinionCostDiscount =
-        Number(ctx.player.persistentData.nextBattlecryMinionCostDiscount ?? 0) + dec;
-      ctx.log(`未来的斗士：你购买的下一张战吼随从牌消耗减少 ${dec} 枚铸币`);
+      if (self.isGolden) {
+        ctx.player.persistentData.nextBattlecryDiscountCharges =
+          Number(ctx.player.persistentData.nextBattlecryDiscountCharges ?? 0) + 2;
+        ctx.log('未来的斗士（金色）：你购买的下两张战吼随从牌消耗各减少 1 枚铸币');
+      } else {
+        ctx.player.persistentData.nextBattlecryMinionCostDiscount =
+          Number(ctx.player.persistentData.nextBattlecryMinionCostDiscount ?? 0) + 1;
+        ctx.log('未来的斗士：你购买的下一张战吼随从牌消耗减少 1 枚铸币');
+      }
     },
   },
   BG21_015: { // 泰蕾苟萨 (4/4) 本随从可永久保留战斗阶段获得的额外关键词和属性值。（在 combat.ts 实现）

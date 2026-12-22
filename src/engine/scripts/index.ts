@@ -58,7 +58,8 @@ ALL_MINION_SCRIPTS.BGS_078 = {
         const dr = ALL_MINION_SCRIPTS[ally.cardId]?.onDeathrattle;
         const skelDRs = Number(ally.customData.extraSkeletonDeathrattles ?? 0);
         const nightmareStacks = Number(ally.customData.nightmareStacks ?? 0);
-        if (dr || skelDRs > 0 || nightmareStacks > 0) {
+        const nightmareGoldenStacks = Number(ally.customData.nightmareGoldenStacks ?? 0);
+        if (dr || skelDRs > 0 || nightmareStacks > 0 || nightmareGoldenStacks > 0) {
           ctx.emit('DEATHRATTLE', `巨大的金刚鹦鹉触发了亡语`, { side: ctx.side, actorUid: self.uid, targetUid: ally.uid });
           if (dr) dr(ctx, ally, i);
           for (let s = 0; s < skelDRs; s++) {
@@ -66,6 +67,9 @@ ALL_MINION_SCRIPTS.BGS_078 = {
           }
           for (let nm = 0; nm < nightmareStacks; nm++) {
             ctx.summonAt(ctx.side, 'BG37_Giant_822', i + 1 + nm, false);
+          }
+          for (let nm = 0; nm < nightmareGoldenStacks; nm++) {
+            ctx.summonAt(ctx.side, 'BG37_Giant_822', i + 1 + nightmareStacks + nm, true);
           }
           break;
         }

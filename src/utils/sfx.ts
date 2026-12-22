@@ -71,7 +71,7 @@ function getCtx(): AudioContext | null {
       audioCtx = new AC();
     }
     if (audioCtx.state === 'suspended') {
-      void audioCtx.resume();
+      audioCtx.resume().catch(() => {});
     }
     return audioCtx;
   } catch {
@@ -264,10 +264,18 @@ export function setAudioVolumes(next: Partial<AudioVolumes>): void {
 }
 
 export function unlockAudio(): void {
-  if (unlocked) return;
-  unlocked = true;
-  getCtx();
-  preloadCoreSlots();
+  const ctx = getCtx();
+  if (!unlocked) {
+    preloadCoreSlots();
+  }
+  if (ctx?.state === 'running') {
+    unlocked = true;
+  } else if (ctx) {
+    ctx.resume().then(() => {
+      unlocked = true;
+      applyBgmVolumes();
+    }).catch(() => {});
+  }
   applyBgmVolumes();
 }
 

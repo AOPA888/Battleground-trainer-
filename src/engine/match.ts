@@ -470,13 +470,16 @@ function generatePairings(state: GameState): MatchPairing[] {
 
   // If odd living count, assign the most recently eliminated player as Kel'Thuzad Ghost
   if (pool.length % 2 === 1) {
-    const dead = state.players
+    const deadWithBoard = state.players
       .filter((p) => p.eliminatedTurn !== null && p.lastKnownBoard)
+      .sort((a, b) => (b.eliminatedTurn ?? 0) - (a.eliminatedTurn ?? 0));
+    const deadAny = state.players
+      .filter((p) => p.eliminatedTurn !== null)
       .sort((a, b) => (b.eliminatedTurn ?? 0) - (a.eliminatedTurn ?? 0));
     // Pick a player who hasn't recently fought ghost if possible
     const ghostVictimIdx = Math.max(0, pool.findIndex((p) => p.lastOpponentId !== '__GHOST__'));
     const [victim] = pool.splice(ghostVictimIdx >= 0 ? ghostVictimIdx : 0, 1);
-    const ghostPlayer = dead[0] ?? pickRandom(state.rng, state.players.filter((p) => p.id !== victim.id))!;
+    const ghostPlayer = deadWithBoard[0] ?? deadAny[0] ?? pickRandom(state.rng, state.players.filter((p) => p.id !== victim.id))!;
     pairings.push({
       playerAId: victim.id,
       playerBId: ghostPlayer.id,
@@ -671,17 +674,19 @@ export function startRecruitTurn(
       }
     }
 
-    // 5) Refresh shop (preserving frozen offers!)
-    returnShopToPools(state, p, true);
-    p.shopFrozen = false;
-    for (const o of p.shop) o.frozen = false;
-    rollShopOffers(state, p, catalog, registry);
-
-    // 6) Clear one-shot combat spells from previous turn (keep permanentWisdomball intact!)
+    // 5) Clear one-shot turn/combat flags BEFORE refreshing shop (keep permanentWisdomball intact!)
     p.persistentData.nextCombatDoubleLeftmostAtk = false;
     p.persistentData.nextCombatUpperHand = false;
     p.persistentData.helpfulRefreshesLeft = 0;
     p.persistentData.helpfulRefreshesThisTurn = false;
+    p.persistentData.nextBoughtMinionStoneStacks = 0;
+    p.persistentData.nextBoughtMinionStoneGolden = false;
+
+    // 6) Refresh shop (preserving frozen offers!)
+    returnShopToPools(state, p, true);
+    p.shopFrozen = false;
+    for (const o of p.shop) o.frozen = false;
+    rollShopOffers(state, p, catalog, registry);
 
     // 6b) Repeating Timewarped start-of-turn effects
     if (state.turn > 1) {
@@ -856,6 +861,10 @@ function captureBoardSummary(state: GameState, player: PlayerState, catalog: Act
 
 export function applyHeroCombatDamage(player: PlayerState, dmg: number): boolean {
   if (dmg <= 0 || player.infiniteHealth) return false;
+  if (player.persistentData.iceBlockActive && dmg >= player.health + player.armor) {
+    player.persistentData.iceBlockActive = false;
+    return false;
+  }
   // Armor damage also counts as hero damage taken (e.g., 痛苦汇集者 BG37_007)
   player.persistentData.totalHeroDamageTaken = Number(player.persistentData.totalHeroDamageTaken ?? 0) + dmg;
   if (player.armor >= dmg) {
@@ -877,6 +886,35 @@ function applyPermanentDeltas(
 ): void {
   const ctx = buildRecruitContext(state, player, catalog, registry);
   for (const d of deltas) {
+    if (d.isHand) {
+      const hc = player.hand.find((h) => h.uid === d.originUid || h.minion?.uid === d.originUid);
+      if (!hc) continue;
+      if (hc.minion && (d.addAttack !== 0 || d.addHealth !== 0 || d.addKeywords?.length)) {
+        hc.minion.permanentEnchantments.push({
+          id: makeUid(state, 'pdh'),
+          sourceName: d.sourceName,
+          sourceCardId: d.sourceCardId,
+          attack: d.addAttack,
+          health: d.addHealth,
+          keywords: d.addKeywords,
+        });
+      }
+      if (d.customDataDelta) {
+        if (!hc.customData) hc.customData = {};
+        for (const [k, v] of Object.entries(d.customDataDelta)) {
+          if (typeof v === 'number') {
+            hc.customData[k] = Number(hc.customData[k] ?? 0) + v;
+          } else {
+            hc.customData[k] = v;
+          }
+        }
+        if (hc.cardId === 'BG36_520t' && 'turnsLeft' in hc.customData) {
+          hc.customData.turnsLeft = Math.max(0, Number(hc.customData.turnsLeft ?? 5));
+          hc.textOverride = `无法使用。${hc.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+        }
+      }
+      continue;
+    }
     const m = player.board.find((x) => x.uid === d.originUid);
     if (!m) continue;
     if (d.addAttack !== 0 || d.addHealth !== 0 || d.addKeywords?.length) {
@@ -900,11 +938,15 @@ function applyPermanentDeltas(
         } else if (m.cardId === 'BG37_324' && m.missionProgress >= 40) {
           m.missionCompleted = true;
           const copies = m.isGolden ? 2 : 1;
+          const legalT7 = catalog.tier7Minions.filter(
+            (x) => x.races.length === 0 || x.races.includes('NEUTRAL') || x.races.includes('ALL') || x.races.some((r) => state.activeTribes.includes(r)),
+          );
+          const pool = legalT7.length > 0 ? legalT7 : catalog.tier7Minions;
           for (let i = 0; i < copies; i++) {
-            const t6 = pickRandom(state.rng, catalog.minions.filter((x) => x.techLevel === 6));
-            if (t6) ctx.addMinionToHand(player, t6.id, false);
+            const t7 = pickRandom(state.rng, pool);
+            if (t7) ctx.addMinionToHand(player, t7.id, false);
           }
-          ctx.log(`使命完成：罗缇获取了 ${copies} 张高星随从！`);
+          ctx.log(`使命完成：罗缇获取了 ${copies} 张等级 7 随从！`);
         } else if (m.cardId === 'BG37_863' && m.missionProgress >= 15) {
           m.missionCompleted = true;
           const copies = m.isGolden ? 2 : 1;
@@ -964,6 +1006,10 @@ export function endHumanRecruitAndRunCombats(
   }
 
   const livingCountBefore = state.players.filter((p) => p.eliminatedTurn === null).length;
+  const preCombatEffectiveHp = new Map<string, number>();
+  for (const p of state.players) {
+    preCombatEffectiveHp.set(p.id, p.health + p.armor);
+  }
   const eliminatedThisTurn: PlayerState[] = [];
 
   for (const pairing of state.pairings) {
@@ -982,6 +1028,11 @@ export function endHumanRecruitAndRunCombats(
       isGhost && sideB.board.length === 0 && sideB.lastKnownBoard && sideB.lastKnownBoard.minions.length > 0
         ? {
             ...sideB,
+            persistentData: {
+              ...sideB.persistentData,
+              undeadArmyAtk: 0,
+              undeadArmyHp: 0,
+            },
             board: sideB.lastKnownBoard.minions.map((bm, idx) =>
               createMinionInstance(`ghost_${state.turn}_${idx}`, catalog, bm.cardId, bm.isGolden, {
                 baseAttack: bm.attack,
@@ -1057,6 +1108,19 @@ export function endHumanRecruitAndRunCombats(
             nameOverride: '三连奖励',
             textOverride: `发现一个等级 ${Math.min(6, p.tavernTier + 1)} 的随从。`,
           });
+        } else if (c.cardId === 'BG36_520t') {
+          const existing = p.hand.find((h) => h.cardId === 'BG36_520t');
+          if (!existing) {
+            ctx.addCardToHand(p, {
+              uid: ctx.nextUid('chest'),
+              kind: 'CUSTOM_SPELL',
+              cardId: 'BG36_520t',
+              cost: 0,
+              nameOverride: '上锁宝箱',
+              textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
+              customData: { turnsLeft: 5 },
+            });
+          }
         } else if (c.kind === 'SPELL') {
           ctx.addSpellToHand(p, c.cardId);
         } else {
@@ -1110,7 +1174,7 @@ export function endHumanRecruitAndRunCombats(
   // Assign placements for eliminated players (higher remaining HP before death gets better tiebreaker)
   if (eliminatedThisTurn.length > 0) {
     const aliveAfter = state.players.filter((p) => p.eliminatedTurn === null && !eliminatedThisTurn.includes(p)).length;
-    eliminatedThisTurn.sort((a, b) => (b.health + b.armor) - (a.health + a.armor));
+    eliminatedThisTurn.sort((a, b) => (preCombatEffectiveHp.get(b.id) ?? 0) - (preCombatEffectiveHp.get(a.id) ?? 0));
     eliminatedThisTurn.forEach((p, idx) => {
       p.eliminatedTurn = state.turn;
       p.placement = aliveAfter + 1 + idx;

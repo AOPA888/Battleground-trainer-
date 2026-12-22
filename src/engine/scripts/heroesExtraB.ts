@@ -374,7 +374,9 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     heroPowerCost: 2,
     onStartOfTurn: (ctx) => {
       const tribes = ctx.state.activeTribes.length > 0 ? ctx.state.activeTribes : ['BEAST', 'DEMON', 'DRAGON', 'MURLOC', 'PIRATE'];
-      const picked = pickRandom(ctx.rng, tribes) ?? 'BEAST';
+      const prev = String(ctx.player.heroPowerCustomData.ratKingTribe ?? '');
+      const candidates = tribes.length > 1 ? tribes.filter((t) => t !== prev) : tribes;
+      const picked = pickRandom(ctx.rng, candidates) ?? 'BEAST';
       ctx.player.heroPowerCustomData.ratKingTribe = picked;
     },
     onHeroPower: (ctx) => {
@@ -424,7 +426,11 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       if (dead.cardId !== 'BG21_HERO_030t') return;
       const handMinions = ctx.getPlayerHand(ctx.side).filter((h) => h.kind === 'MINION' && h.minion);
       if (handMinions.length === 0) return;
-      handMinions.sort((a, b) => (b.minion?.baseHealth ?? 0) - (a.minion?.baseHealth ?? 0));
+      handMinions.sort(
+        (a, b) =>
+          computeEffectiveStats(b.minion!, ctx.friendlyPlayer, [], true, ctx.catalog).maxHealth -
+          computeEffectiveStats(a.minion!, ctx.friendlyPlayer, [], true, ctx.catalog).maxHealth,
+      );
       const summoned = ctx.summonFromHandInCombat(ctx.side, handMinions[0].uid);
       if (summoned) {
         ctx.addCombatBuff(ctx.side, summoned, 0, 0, '斯尼德的新伐木机', ['DIVINE_SHIELD']);
@@ -917,12 +923,16 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         const target = pickRandom(ctx.rng, aliveEnemies);
         if (target) {
           const attAtk = computeEffectiveStats(att, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog).attack;
+          const defAtk = computeEffectiveStats(target, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog).attack;
           ctx.emit('ATTACK', `伊利丹：${cardNameByIdB(ctx.catalog, att.cardId)} 立即发起攻击！`, {
             side: ctx.side,
             actorUid: att.uid,
             targetUid: target.uid,
           });
           ctx.dealDamageToMinion(ctx.side === 'A' ? 'B' : 'A', target, attAtk, ctx.side, att, true);
+          if (defAtk > 0) {
+            ctx.dealDamageToMinion(ctx.side, att, defAtk, ctx.side === 'A' ? 'B' : 'A', target, false);
+          }
         }
       }
     },
