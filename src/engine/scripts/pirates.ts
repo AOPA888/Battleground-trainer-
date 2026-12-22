@@ -1,6 +1,6 @@
 import { computeEffectiveStats, hasTribe } from '../enchantments';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
-import { addPermBuff, buffAllFriendly, buffRandomFriendly, findMinionByUid, pickRandomBountyId, scale } from './helpers';
+import { addPermBuff, buffAllFriendly, buffRandomFriendly, findAnyMinionByUid, findMinionByUid, pickRandomBountyId, scale } from './helpers';
 import type { MinionScript } from './registry';
 
 /**
@@ -152,9 +152,9 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
   // T4: 苦情民谣歌手 (3/4) 战吼：使一个海盗获得+2生命值。（在本回合中你每花费一枚铸币都会提升！）
   BG26_814: {
     id: 'BG26_814',
-    needsTarget: 'friendly_pirate',
+    needsTarget: 'any_pirate',
     onBattlecry: (ctx, self, targetUid) => {
-      const target = findMinionByUid(ctx.player, targetUid) ?? pickRandom(ctx.rng, ctx.player.board.filter((m) => hasTribe(m, 'PIRATE', ctx.catalog)));
+      const target = findAnyMinionByUid(ctx.player, targetUid) ?? pickRandom(ctx.rng, ctx.player.board.filter((m) => hasTribe(m, 'PIRATE', ctx.catalog)));
       if (!target) return;
       const hp = (2 + ctx.player.turnCounters.goldSpent) * scale(1, self.isGolden);
       addPermBuff(ctx, target, 0, hp, '苦情民谣歌手');

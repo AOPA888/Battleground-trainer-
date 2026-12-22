@@ -245,11 +245,16 @@ function playAllHandCards(state: GameState, player: PlayerState, catalog: Active
           if (sc.needsTarget === 'friendly_demon') return hasTribe(m, 'DEMON', catalog);
           if (sc.needsTarget === 'friendly_elemental') return hasTribe(m, 'ELEMENTAL', catalog);
           if (sc.needsTarget === 'friendly_mech') return hasTribe(m, 'MECHANICAL', catalog);
-          if (sc.needsTarget === 'friendly_pirate') return hasTribe(m, 'PIRATE', catalog);
+          if (sc.needsTarget === 'friendly_pirate' || sc.needsTarget === 'any_pirate') return hasTribe(m, 'PIRATE', catalog);
           if (sc.needsTarget === 'friendly_dragon') return hasTribe(m, 'DRAGON', catalog);
           if (sc.needsTarget === 'friendly_murloc') return hasTribe(m, 'MURLOC', catalog);
           if (sc.needsTarget === 'friendly_quilboar') return hasTribe(m, 'QUILBOAR', catalog);
-          if (sc.needsTarget === 'friendly_undead' || sc.needsTarget === 'other_friendly_undead') return hasTribe(m, 'UNDEAD', catalog);
+          if (
+            sc.needsTarget === 'friendly_undead' ||
+            sc.needsTarget === 'other_friendly_undead' ||
+            sc.needsTarget === 'any_undead' ||
+            sc.needsTarget === 'any_other_undead'
+          ) return hasTribe(m, 'UNDEAD', catalog);
           if (sc.needsTarget === 'friendly_aberration') return hasTribe(m, 'ABERRATION', catalog);
           if (sc.needsTarget === 'friendly_non_golden_minion' || sc.needsTarget === 'any_non_golden_minion') return !m.isGolden;
           if (sc.needsTarget === 'friendly_non_golden_le4') return !m.isGolden && (catalog.minionById[m.cardId]?.techLevel ?? catalog.tier7ById[m.cardId]?.techLevel ?? catalog.timewarpedMinionById[m.cardId]?.techLevel ?? 1) <= 4;
@@ -263,7 +268,11 @@ function playAllHandCards(state: GameState, player: PlayerState, catalog: Active
             ? player.shop.find((o) => o.kind === 'MINION' && o.minion && !o.minion.isGolden)?.minion?.uid
             : sc.needsTarget === 'any_other_non_golden_murloc'
               ? player.shop.find((o) => o.kind === 'MINION' && o.minion && !o.minion.isGolden && hasTribe(o.minion, 'MURLOC', catalog))?.minion?.uid
-            : sc.needsTarget === 'any_minion' || sc.needsTarget === 'shop_minion' || sc.needsTarget === 'shop_or_friendly_minion'
+            : sc.needsTarget === 'any_pirate'
+              ? player.shop.find((o) => o.kind === 'MINION' && o.minion && hasTribe(o.minion, 'PIRATE', catalog))?.minion?.uid
+            : sc.needsTarget === 'any_undead' || sc.needsTarget === 'any_other_undead'
+              ? player.shop.find((o) => o.kind === 'MINION' && o.minion && hasTribe(o.minion, 'UNDEAD', catalog))?.minion?.uid
+            : sc.needsTarget === 'any_minion' || sc.needsTarget === 'any_other_minion' || sc.needsTarget === 'shop_minion' || sc.needsTarget === 'shop_or_friendly_minion'
               ? player.shop.find((o) => o.kind === 'MINION' && o.minion)?.minion?.uid
               : player.board[0]?.uid);
         if (!targetUid) {

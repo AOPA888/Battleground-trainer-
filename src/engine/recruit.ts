@@ -1469,6 +1469,7 @@ export function isValidTarget(
     case 'shop_minion':
       return !!shop;
     case 'any_minion':
+    case 'any_other_minion':
     case 'shop_or_friendly_minion':
       return !!friendly || !!shop;
     case 'friendly_beast':
@@ -1483,6 +1484,8 @@ export function isValidTarget(
       return !!friendly && hasTribe(friendly, 'MECHANICAL', catalog);
     case 'friendly_pirate':
       return !!friendly && hasTribe(friendly, 'PIRATE', catalog);
+    case 'any_pirate':
+      return (!!friendly && hasTribe(friendly, 'PIRATE', catalog)) || (!!shop && hasTribe(shop, 'PIRATE', catalog));
     case 'friendly_dragon':
       return !!friendly && hasTribe(friendly, 'DRAGON', catalog);
     case 'friendly_murloc':
@@ -1492,6 +1495,9 @@ export function isValidTarget(
     case 'friendly_undead':
     case 'other_friendly_undead':
       return !!friendly && hasTribe(friendly, 'UNDEAD', catalog);
+    case 'any_undead':
+    case 'any_other_undead':
+      return (!!friendly && hasTribe(friendly, 'UNDEAD', catalog)) || (!!shop && hasTribe(shop, 'UNDEAD', catalog));
     case 'friendly_aberration':
       return !!friendly && hasTribe(friendly, 'ABERRATION', catalog);
     case 'friendly_battlecry':

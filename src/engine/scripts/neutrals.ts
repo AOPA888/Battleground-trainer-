@@ -2,7 +2,7 @@ import { MAX_BOARD_SIZE } from '../constants';
 import { computeEffectiveStats, getDistinctTribeCount, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom } from '../rng';
-import { addPermBuff, buffAllFriendly, scale } from './helpers';
+import { addPermBuff, buffAllFriendly, findAnyMinionByUid, scale } from './helpers';
 import type { MinionScript } from './registry';
 
 /**
@@ -348,10 +348,10 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
   BG37_312: {
     id: 'BG37_312',
     activateCost: 0,
-    needsTarget: 'other_friendly_minion',
+    needsTarget: 'any_other_minion',
     onActivate: (ctx, self, targetUid) => {
       const target =
-        (targetUid ? ctx.player.board.find((m) => m.uid === targetUid && m.uid !== self.uid) : undefined) ??
+        (targetUid && targetUid !== self.uid ? findAnyMinionByUid(ctx.player, targetUid) : null) ??
         pickRandom(ctx.rng, ctx.player.board.filter((m) => m.uid !== self.uid));
       if (!target || target.uid === self.uid) return false;
       for (let i = 0; i < scale(2, self.isGolden); i++) {

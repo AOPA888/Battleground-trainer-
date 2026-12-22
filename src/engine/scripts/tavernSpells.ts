@@ -132,9 +132,9 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   },
   BG36_883: { // 赢家的面包 (2g)
     id: 'BG36_883',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
       buffWithSpellBonus(ctx, t, 2, 3, '赢家的面包');
       t.customData.winnersBreadPending = Number(t.customData.winnersBreadPending ?? 0) + 1;
@@ -674,33 +674,33 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   // === BLOOD GEMS (Non-Tavern Spells; still trigger onTargetedBySpell per Q4) ===
   BG20_GEM: { // 鲜血宝石
     id: 'BG20_GEM',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (t) ctx.applyBloodGem(ctx.player, t, 1, { sourceName: '鲜血宝石' });
     },
   },
   BG20_GEM_Taunt: { // 鲜血宝石（对野猪人附加嘲讽）
     id: 'BG20_GEM_Taunt',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (t) ctx.applyBloodGem(ctx.player, t, 1, { keyword: 'TAUNT', sourceName: '鲜血宝石（嘲讽）' });
     },
   },
   BG20_GEM_Reborn: { // 鲜血宝石（对野猪人附加复生）
     id: 'BG20_GEM_Reborn',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (t) ctx.applyBloodGem(ctx.player, t, 1, { keyword: 'REBORN', sourceName: '鲜血宝石（复生）' });
     },
   },
   BG20_GEM_DivineShield: { // 鲜血宝石（对野猪人附加圣盾）
     id: 'BG20_GEM_DivineShield',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (t) ctx.applyBloodGem(ctx.player, t, 1, { keyword: 'DIVINE_SHIELD', sourceName: '鲜血宝石（圣盾）' });
     },
   },
@@ -915,11 +915,11 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       }
     },
   },
-  BG37_900: { // 邪恶仪式 (使一个友方亡灵获得“亡语：召唤一个1/1的骷髅”)
+  BG37_900: { // 邪恶仪式 (使一个亡灵获得“亡语：召唤一个1/1的骷髅”)
     id: 'BG37_900',
-    needsTarget: 'friendly_undead',
+    needsTarget: 'any_undead',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
       t.customData.extraSkeletonDeathrattles = Number(t.customData.extraSkeletonDeathrattles ?? 0) + 1;
       ctx.log(`邪恶仪式赋予了 ${getMinionName(t, ctx.catalog)} 亡语：召唤一个1/1的骷髅`);
@@ -927,12 +927,12 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   },
   BG28_698: { // 查抄宝石 (本牌对一个随从使用3张鲜血宝石，并使其偷取相邻随从的所有鲜血宝石——按当前鲜血宝石数值计算，不偷关键词)
     id: 'BG28_698',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid);
+      const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
       const idx = ctx.player.board.indexOf(t);
-      const neighbors = [ctx.player.board[idx - 1], ctx.player.board[idx + 1]].filter(Boolean);
+      const neighbors = idx >= 0 ? [ctx.player.board[idx - 1], ctx.player.board[idx + 1]].filter(Boolean) : [];
       let stolenCount = 0;
       for (const n of neighbors) {
         const isGemEnch = (e: { sourceCardId?: string; sourceName: string }) =>

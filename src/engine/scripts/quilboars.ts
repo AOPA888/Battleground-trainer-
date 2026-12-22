@@ -1,7 +1,7 @@
 import { countDistinctBonusKeywords, getMinionKeywords, hasTribe } from '../enchantments';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
-import { scale } from './helpers';
+import { findAnyMinionByUid, scale } from './helpers';
 import type { MinionScript, RecruitContext } from './registry';
 
 /**
@@ -143,12 +143,12 @@ export const QUILBOAR_SCRIPTS: Record<string, MinionScript> = {
   BG37_035: { // 无畏的冒险者 (5/5) 发动（1）：本随从对另一个随从使用2张鲜血宝石。（每有一个不同额外关键词提升！）
     id: 'BG37_035',
     activateCost: 1,
-    needsTarget: 'other_friendly_minion',
+    needsTarget: 'any_other_minion',
     onActivate: (ctx, self, targetUid) => {
       const target =
-        (targetUid && targetUid !== self.uid ? ctx.player.board.find((m) => m.uid === targetUid) : null) ??
+        (targetUid && targetUid !== self.uid ? findAnyMinionByUid(ctx.player, targetUid) : null) ??
         ctx.player.board.find((m) => m.uid !== self.uid);
-      if (!target) return false;
+      if (!target || target.uid === self.uid) return false;
       const count = (2 + countDistinctBonusKeywords(ctx.player.board)) * scale(1, self.isGolden);
       ctx.applyBloodGem(ctx.player, target, count, { sourceName: '无畏的冒险者' });
       return true;

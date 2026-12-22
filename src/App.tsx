@@ -719,7 +719,14 @@ export default function App() {
 
   const handleEndTurn = useCallback(() => {
     const prev = stateRef.current;
-    if (!prev || prev.phase !== 'RECRUIT' || endingTurnRef.current) return;
+    if (
+      !prev ||
+      prev.phase !== 'RECRUIT' ||
+      endingTurnRef.current ||
+      prev.players.find((p) => p.isHuman)?.pendingChoices.length
+    ) {
+      return;
+    }
     sfx.endTurn();
     setTargeting(null);
     setSelectedBoardUid(null);
@@ -1997,6 +2004,7 @@ export default function App() {
                 return (
                   <div
                     key={`${refreshAnimKey}-${offer.uid}`}
+                    data-shop-uid={offer.minion.uid}
                     className={`hs-shop-offer-wrap ${refreshAnimKey > 0 ? 'hs-shop-deal-in' : ''} ${isSource ? 'is-dragging-source' : ''}`}
                     style={dealStyle}
                   >
@@ -2822,6 +2830,7 @@ export default function App() {
       )}
       {state.phase === 'RECRUIT' && human.pendingChoices.length > 0 && (
         <DiscoverModal
+          key={human.pendingChoices[0].uid}
           choice={human.pendingChoices[0]}
           catalog={catalog}
           player={human}

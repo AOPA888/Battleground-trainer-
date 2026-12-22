@@ -3,7 +3,7 @@ import { returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
-import { addPermBuff, buffAllFriendly, findMinionByUid, scale } from './helpers';
+import { addPermBuff, buffAllFriendly, findAnyMinionByUid, findMinionByUid, scale } from './helpers';
 import type { MinionScript, RecruitContext } from './registry';
 
 /**
@@ -146,10 +146,10 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
   BG37_871: { // 惊悚管理员 (5/4) 发动（1）：对另一个亡灵施放邪恶仪式。
     id: 'BG37_871',
     activateCost: 1,
-    needsTarget: 'other_friendly_undead',
+    needsTarget: 'any_other_undead',
     onActivate: (ctx, self, targetUid) => {
       const target =
-        (targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null) ??
+        (targetUid && targetUid !== self.uid ? findAnyMinionByUid(ctx.player, targetUid) : null) ??
         ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'UNDEAD', ctx.catalog));
       if (!target || target.uid === self.uid || !hasTribe(target, 'UNDEAD', ctx.catalog)) return false;
       for (let i = 0; i < scale(1, self.isGolden); i++) {
