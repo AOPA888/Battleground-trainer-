@@ -801,7 +801,9 @@ export function rollShopOffers(
   registry: CardScriptRegistry,
   opts?: { skipRefreshBuffs?: boolean },
 ): void {
-  const baseMinionSlots = TAVERN_MINION_SLOTS[player.tavernTier] ?? 4;
+  const rawMinionSlots = TAVERN_MINION_SLOTS[player.tavernTier] ?? 4;
+  const baseMinionSlots =
+    getEffectiveHeroId(player) === 'TB_BaconShop_HERO_27' ? Math.max(1, rawMinionSlots - 1) : rawMinionSlots;
   const minionSlots = player.persistentData.shopAlways7 ? 6 : baseMinionSlots;
   const currentMinions = player.shop.filter((o) => o.kind === 'MINION').length;
   const minionsToAdd = Math.max(0, minionSlots - currentMinions);

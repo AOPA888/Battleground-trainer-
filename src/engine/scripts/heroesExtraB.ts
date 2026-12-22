@@ -8,7 +8,7 @@ import {
 } from '../enchantments';
 import { getHumanOpponent } from '../match';
 import { drawMinionFromPool } from '../pool';
-import { applyTavernBuffsToMinion, buildDiscoverMinionOptions } from '../recruit';
+import { applyTavernBuffsToMinion, buildDiscoverMinionOptions, sellMinion } from '../recruit';
 import { nextFloat, nextInt, pickRandom, sampleWithoutReplacement } from '../rng';
 import {
   applyDarkGiftToMinion,
@@ -613,8 +613,8 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       const others = ctx.player.board.filter((m) => m.uid !== t.uid);
       const recipient = pickRandom(ctx.rng, others);
       if (!recipient) return false;
-      ctx.destroyFriendlyMinionInRecruit(ctx.player, t.uid, '吞噬者穆坦努斯');
-      ctx.player.gold += 1;
+      const sold = sellMinion(ctx.state, ctx.player, t.uid, ctx.catalog, ctx.registry);
+      if (!sold.ok) return false;
       addPermBuff(ctx, recipient, stats.attack, stats.health, '吞噬');
       return true;
     },
@@ -1198,6 +1198,10 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         advanceDenathriusQuest(ctx, ctx.player, 'ATTACK', pendingAttacks);
       }
       runDenathriusRewardStartOfTurn(ctx);
+    },
+    onFriendlyAttackInCombat: (ctx) => {
+      ctx.friendlyPlayer.persistentData._denathriusCombatAttacks =
+        Number(ctx.friendlyPlayer.persistentData._denathriusCombatAttacks ?? 0) + 1;
     },
     onFriendlyDiedInCombat: (ctx) => {
       ctx.friendlyPlayer.persistentData._denathriusCombatDeaths =
