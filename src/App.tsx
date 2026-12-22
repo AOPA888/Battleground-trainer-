@@ -1124,7 +1124,7 @@ export default function App() {
   );
 
   const handleHeroPowerClick = (e: React.MouseEvent) => {
-    if (!state || state.phase !== 'RECRUIT') return;
+    if (!state || state.phase !== 'RECRUIT' || !hpUsable) return;
     const human = state.players.find((p) => p.isHuman)!;
     const effHeroId = getEffectiveHeroId(human);
     const sc = M1_SCRIPT_REGISTRY.heroes[effHeroId];
@@ -2116,7 +2116,7 @@ export default function App() {
             {human.board.map((m, idx) => {
               const isSelfExcluded =
                 targeting?.sourceKind === 'MINION_ACTIVATE' &&
-                targeting.req.startsWith('other_') &&
+                (targeting.req.startsWith('other_') || targeting.req.startsWith('any_other_')) &&
                 m.uid === targeting.sourceUid;
               const isValid = !!targeting && !isSelfExcluded && isValidTarget(human, targeting.req, m.uid, catalog);
               const showSlotBefore =
@@ -2190,7 +2190,7 @@ export default function App() {
                             disabled={!!m.customData.activatedThisTurn || human.gold < (mSc.activateCost ?? 0)}
                             onClick={(e) => {
                               if (mSc.needsTarget && mSc.needsTarget !== 'none') {
-                                const excludeSelf = mSc.needsTarget === 'other_friendly_undead' || mSc.needsTarget === 'other_friendly_minion';
+                                const excludeSelf = mSc.needsTarget.startsWith('other_') || mSc.needsTarget.startsWith('any_other_');
                                 const hasTarget = human.board.some(
                                   (cand) => (!excludeSelf || cand.uid !== m.uid) && isValidTarget(human, mSc.needsTarget!, cand.uid, catalog),
                                 ) || human.shop.some(

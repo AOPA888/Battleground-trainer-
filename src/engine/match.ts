@@ -752,6 +752,11 @@ export function startRecruitTurn(
     runTrinketsStartOfTurn(ctx);
     for (const m of p.board.slice()) {
       registry.minions[m.cardId]?.onStartOfTurn?.(ctx, m);
+      if (m.magneticAttachments && m.magneticAttachments.length > 0) {
+        for (const att of m.magneticAttachments) {
+          registry.minions[att.cardId]?.onStartOfTurn?.(ctx, m);
+        }
+      }
     }
     ctx.checkMissions(p, 'START_OF_TURN', 1);
 

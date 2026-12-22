@@ -92,7 +92,7 @@ export interface MinionScript {
   /** Called on active `发动（N）` button click in recruit phase */
   onActivate?: (ctx: RecruitContext, self: MinionInstance, targetUid?: string) => boolean;
   /** Called when played from hand (even without Battlecry) */
-  onSelfPlayed?: (ctx: RecruitContext, self: MinionInstance) => void;
+  onSelfPlayed?: (ctx: RecruitContext, self: MinionInstance, targetUid?: string) => void;
   /** Called when this minion is sold */
   onSell?: (ctx: RecruitContext, self: MinionInstance) => void;
   /** Called when this minion is bought */

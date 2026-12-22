@@ -667,6 +667,21 @@ export function buildRecruitContext(
           const best = Math.max(0, ...collected.map((c) => Number(c.customData[k] ?? 0)));
           if (best > 0) golden.customData[k] = best;
         }
+        // 2b) Preserve Dark Gifts, racesOverride, divineShieldLayers, rebornFullHealth & temp keywords
+        for (const c of collected) {
+          if (c.racesOverride && !golden.racesOverride) golden.racesOverride = [...c.racesOverride];
+          if (c.divineShieldLayers) golden.divineShieldLayers = Math.max(golden.divineShieldLayers ?? 0, c.divineShieldLayers);
+          if (c.rebornFullHealth) golden.rebornFullHealth = true;
+          if (c.tempKeywordsUntilNextTurn && c.tempKeywordsUntilNextTurn.length > 0) {
+            const merged = new Set([...(golden.tempKeywordsUntilNextTurn ?? []), ...c.tempKeywordsUntilNextTurn]);
+            golden.tempKeywordsUntilNextTurn = [...merged];
+          }
+          for (const [ck, cv] of Object.entries(c.customData)) {
+            if ((ck.startsWith('dg') || ck.startsWith('darkGift')) && cv !== undefined) {
+              if (golden.customData[ck] === undefined) golden.customData[ck] = cv;
+            }
+          }
+        }
 
         // 3) Mission progress & completion (incomplete wins so golden can still earn doubled reward!)
         const allDone = collected.every((c) => c.missionCompleted);
@@ -1747,8 +1762,12 @@ export function playHandCard(
     });
   }
 
-  // Self played hook
-  sc?.onSelfPlayed?.(ctx, minion);
+  // Self played hook (also carries targetUid for CHOOSE_ONE minions like BG27_084)
+  const selfValidTarget =
+    sc?.needsTarget && sc.needsTarget !== 'none' && isValidTarget(player, sc.needsTarget, opts?.targetUid, catalog)
+      ? opts?.targetUid
+      : undefined;
+  sc?.onSelfPlayed?.(ctx, minion, selfValidTarget);
 
   // Summon listeners in Recruit phase (playing a minion from hand also counts as summoning it)
   for (const ally of player.board.slice()) {
@@ -2263,30 +2282,19 @@ export function runEndOfTurnEffects(
   runDenathriusRewardEndOfTurn(ctx);
 
   for (const m of player.board.slice()) {
-    const sc = registry.minions[m.cardId];
-    if (sc?.onEndOfTurn) {
-      for (let i = 0; i < mult; i++) {
-        sc.onEndOfTurn(ctx, m);
+    ctx.triggerMinionEndOfTurn(player, m);
+    if (m.magneticAttachments && m.magneticAttachments.length > 0) {
+      for (const att of m.magneticAttachments) {
+        const attSc = registry.minions[att.cardId];
+        if (attSc?.onEndOfTurn) {
+          for (let i = 0; i < mult; i++) {
+            attSc.onEndOfTurn(ctx, m);
+          }
+        }
       }
     }
   }
   ctx.checkMissions(player, 'END_OF_TURN', 1);
-
-  // Trigger extra EoT enchantments (回响咆哮 BG28_814 & 巨龙风暴 BG37_311 attached per Dragon)
-  for (const m of player.board) {
-    const stacks = Number(m.customData.echoingRoarStacks ?? 0);
-    if (stacks > 0) {
-      for (let i = 0; i < mult; i++) {
-        addPermBuff(ctx, m, 3 * stacks, 3 * stacks, '回响咆哮');
-      }
-    }
-    const dsStacks = Number(m.customData.dragonStormStacks ?? 0);
-    if (dsStacks > 0) {
-      for (let i = 0; i < mult; i++) {
-        addPermBuff(ctx, m, 2 * dsStacks, 2 * dsStacks, '巨龙风暴');
-      }
-    }
-  }
 }
 
 export interface EndOfTurnPreviewDelta {

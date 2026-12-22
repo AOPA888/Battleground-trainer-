@@ -68,7 +68,7 @@ export const QUILBOAR_SCRIPTS: Record<string, MinionScript> = {
   },
   BG30_123: { // 无畏的食客 (2/4) 抉择：在本局对战中，你的鲜血宝石使随从额外获得+1/+1；或者获取4张鲜血宝石。
     id: 'BG30_123',
-    onBattlecry: (ctx, self) => {
+    onSelfPlayed: (ctx, self) => {
       const b = scale(1, self.isGolden);
       const n = scale(4, self.isGolden);
       ctx.enqueueChoice(ctx.player, {

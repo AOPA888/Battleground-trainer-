@@ -228,7 +228,7 @@ export function simulateCombat(
             customDataDelta: { bloodGemsApplied: 1 },
           });
         }
-        addCombatBuff(side, target, atk, hp, opts?.sourceName ?? '鲜血宝石');
+        addCombatBuff(side, target, atk, hp, opts?.sourceName ?? '鲜血宝石', undefined, !!opts?.permanent);
         for (const ally of board.slice()) {
           registry.minions[ally.cardId]?.onBloodGemAppliedInCombat?.(makeCtx(side), ally, target);
         }
@@ -350,6 +350,7 @@ export function simulateCombat(
     hp: number,
     sourceName: string,
     keywords?: Keyword[],
+    skipRetain?: boolean,
   ) {
     if (atk === 0 && hp === 0 && (!keywords || keywords.length === 0)) return;
     target.combatEnchantments.push({
@@ -368,7 +369,7 @@ export function simulateCombat(
       }
     }
     // 泰蕾苟萨 (BG21_015) & 执念诗心龙 (BG29_813) & 时空扭曲诗心龙 (BG34_Giant_314) permanent combat buff & keyword retention!
-    if (target.originUid) {
+    if (target.originUid && !skipRetain) {
       const board = getBoard(side);
       const tIdx = board.indexOf(target);
       const isTarecgosa = target.cardId === 'BG21_015';
@@ -724,7 +725,8 @@ export function simulateCombat(
           const tamsinDR = !!d.m.customData._tamsinDr;
           const nightmareStacks = Number(d.m.customData.nightmareStacks ?? 0);
           const hasDgDr = !!(d.m.customData.dgFreshPerspective || d.m.customData.dgMysticEssence || d.m.customData.dgOffensiveSacrifice || d.m.customData.dgDefensiveSacrifice || d.m.customData.dgGolemancy);
-          if (sc?.onDeathrattle || extraDRs.length > 0 || skelDRs > 0 || elemDRs > 0 || coinDR || tamsinDR || nightmareStacks > 0 || hasDgDr) {
+          const magDRs = (d.m.magneticAttachments ?? []).filter((att) => !!registry.minions[att.cardId]?.onDeathrattle);
+          if (sc?.onDeathrattle || magDRs.length > 0 || extraDRs.length > 0 || skelDRs > 0 || elemDRs > 0 || coinDR || tamsinDR || nightmareStacks > 0 || hasDgDr) {
             const insertIdx = Math.min(getBoard(side).length, Math.max(0, d.idx + offset));
             const deadStats = computeEffectiveStats(d.m, getPlayer(side), getBoard(side), true, catalog);
             for (let t = 0; t < mult; t++) {
@@ -733,6 +735,10 @@ export function simulateCombat(
               if (sc?.onDeathrattle) {
                 emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 的亡语`, { side, actorUid: d.m.uid });
                 sc.onDeathrattle(makeCtx(side), d.m, insertIdx);
+              }
+              // 1a-bis) Magnetic attachment Deathrattles (e.g. 自动装配机 BG32_172)
+              for (const att of magDRs) {
+                registry.minions[att.cardId]?.onDeathrattle?.(makeCtx(side), d.m, insertIdx);
               }
               // 1b) Summoning granted Deathrattles BEFORE buffing granted Deathrattles (so summoned tokens receive buffs!)
               if (skelDRs > 0) {
@@ -982,6 +988,7 @@ export function simulateCombat(
       }
     }
   }
+  resolveDeaths();
   // 1B) Start of Combat: Trinkets & Quest Rewards (after Hero Powers, before Minions)
   for (const s of socOrder) {
     runTrinketsStartOfCombat(makeCtx(s));

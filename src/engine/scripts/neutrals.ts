@@ -138,7 +138,7 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
   // T3: 新锐植物学家 (4/5) 抉择：本局酒馆法术额外+2攻；或+2血。
   BG32_237: {
     id: 'BG32_237',
-    onBattlecry: (ctx, self) => {
+    onSelfPlayed: (ctx, self) => {
       const b = scale(2, self.isGolden);
       ctx.enqueueChoice(ctx.player, {
         kind: 'CHOOSE_ONE',

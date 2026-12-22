@@ -73,7 +73,7 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
   BG27_084: {
     id: 'BG27_084',
     needsTarget: 'any_beast',
-    onBattlecry: (ctx, self, targetUid) => {
+    onSelfPlayed: (ctx, self, targetUid) => {
       const target =
         findAnyMinionByUid(ctx.player, targetUid) ??
         ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'BEAST', ctx.catalog)) ??

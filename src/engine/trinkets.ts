@@ -573,7 +573,8 @@ export function applyTrinketOnPurchase(ctx: RecruitContext, trinketId: string, d
   if (!tr) return false;
   const p = ctx.player;
   const cost = Math.max(0, tr.cost - discount);
-  if (p.gold >= cost && cost > 0) {
+  if (p.gold < cost) return false;
+  if (cost > 0) {
     p.gold -= cost;
     p.turnCounters.goldSpent += cost;
     for (const ally of p.board.slice()) {
@@ -666,7 +667,7 @@ export function runTrinketsOnCastSpell(ctx: RecruitContext, isTavernSpell: boole
     if (tr.id === 'BG35_MagicItem_923') {
       buffAllFriendly(ctx, p, 1, 1, tr.name);
     } else if (tr.id === 'BG30_MagicItem_547t' && isTavernSpell) {
-      p.persistentData.undeadAuraAtk = Number(p.persistentData.undeadAuraAtk ?? 0) + 2;
+      p.persistentData.undeadArmyAtk = Number(p.persistentData.undeadArmyAtk ?? 0) + 2;
     } else if (isTavernSpell && tr.text.includes('施放一个酒馆法术') && tr.text.includes('酒馆中的随从')) {
       const m = tr.text.match(/\+(\d+)\/\+(\d+)/);
       if (m) buffTavernPermanent(p, Number(m[1]), Number(m[2]));
