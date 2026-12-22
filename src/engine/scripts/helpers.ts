@@ -161,9 +161,14 @@ export function getSpellStatBonus(player: PlayerState): { attack: number; health
   let attack = Number(player.persistentData.spellBonusAtk ?? 0) + Number(player.persistentData._tempHandSpellAtk ?? 0);
   let health = Number(player.persistentData.spellBonusHp ?? 0) + Number(player.persistentData._tempHandSpellHp ?? 0);
   // 附魔哨卫 (BG35_341): aura +1/+1 per normal (+2/+2 golden)
+  // 时空扭曲旱地元素 (BG34_Giant_066): aura +2/+2 per normal (+4/+4 golden)
   for (const m of player.board) {
     if (m.cardId === 'BG35_341') {
       const b = m.isGolden ? 2 : 1;
+      attack += b;
+      health += b;
+    } else if (m.cardId === 'BG34_Giant_066') {
+      const b = m.isGolden ? 4 : 2;
       attack += b;
       health += b;
     }

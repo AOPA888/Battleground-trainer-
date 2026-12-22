@@ -1043,8 +1043,21 @@ export function endHumanRecruitAndRunCombats(
       if (!cards || cards.length === 0 || p.eliminatedTurn !== null) return;
       const ctx = buildRecruitContext(state, p, catalog, registry);
       for (const c of cards) {
-        if (c.kind === 'SPELL') ctx.addSpellToHand(p, c.cardId);
-        else ctx.addMinionToHand(p, c.cardId, !!c.isGolden);
+        if (c.cardId === 'TRIPLE_REWARD') {
+          ctx.addCardToHand(p, {
+            uid: ctx.nextUid('tr'),
+            kind: 'TRIPLE_REWARD',
+            cardId: 'TRIPLE_REWARD',
+            cost: 0,
+            discoverTier: Math.min(6, p.tavernTier + 1),
+            nameOverride: '三连奖励',
+            textOverride: `发现一个等级 ${Math.min(6, p.tavernTier + 1)} 的随从。`,
+          });
+        } else if (c.kind === 'SPELL') {
+          ctx.addSpellToHand(p, c.cardId);
+        } else {
+          ctx.addMinionToHand(p, c.cardId, !!c.isGolden);
+        }
       }
     };
     deliverCards(sideA, result.generatedCardsA);

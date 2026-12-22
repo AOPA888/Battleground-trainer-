@@ -320,9 +320,9 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onActivate: (ctx, self) => {
       const count = scale(3, self.isGolden);
       const pool = ctx.catalog.minions.filter(
-        (m) => m.races.includes('MECH') && m.mechanics.includes('MAGNETIC') && m.techLevel <= Math.max(4, ctx.player.tavernTier),
+        (m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC') && m.techLevel <= Math.max(4, ctx.player.tavernTier),
       );
-      const fallback = pool.length > 0 ? pool : ctx.catalog.minions.filter((m) => m.races.includes('MECH'));
+      const fallback = pool.length > 0 ? pool : ctx.catalog.minions.filter((m) => m.races.includes('MECHANICAL'));
       for (let i = 0; i < count; i++) {
         const picked = sampleWithoutReplacement(ctx.rng, fallback, 3);
         const options: ChoiceOption[] = picked.map((m) => ({
@@ -622,16 +622,16 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG34_Giant_120: {
     id: 'BG34_Giant_120',
     onAnyMinionPlayed: (ctx, self, played) => {
-      if (!hasTribe(played, 'MECH', ctx.catalog)) return;
+      if (!hasTribe(played, 'MECHANICAL', ctx.catalog)) return;
       const v = scale(6, self.isGolden);
       for (const m of ctx.player.board) {
-        if (hasTribe(m, 'MECH', ctx.catalog)) addPermBuff(ctx, m, v, v, '时空扭曲解译者');
+        if (hasTribe(m, 'MECHANICAL', ctx.catalog)) addPermBuff(ctx, m, v, v, '时空扭曲解译者');
       }
     },
     onMagneticAttached: (ctx, self) => {
       const v = scale(6, self.isGolden);
       for (const m of ctx.player.board) {
-        if (hasTribe(m, 'MECH', ctx.catalog)) addPermBuff(ctx, m, v, v, '时空扭曲解译者');
+        if (hasTribe(m, 'MECHANICAL', ctx.catalog)) addPermBuff(ctx, m, v, v, '时空扭曲解译者');
       }
     },
   },

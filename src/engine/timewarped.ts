@@ -1216,11 +1216,20 @@ export function resolveTimewarpChoice(
   }
 
   if (effectKey === 'TW_DISCOVER_DR_REBORN' && option.cardId) {
-    ctx.addMinionToHand(ctx.player, option.cardId, false, {
-      checkTriple: true,
+    const added = ctx.addMinionToHand(ctx.player, option.cardId, false, {
+      checkTriple: false,
       allowOverflow: true,
-      overrides: { baseKeywords: ['REBORN'] },
     });
+    if (added) {
+      added.permanentEnchantments.push({
+        id: ctx.nextUid('twrb'),
+        sourceName: '时空扭曲预订遗体',
+        attack: 0,
+        health: 0,
+        keywords: ['REBORN'],
+      });
+      ctx.checkAndResolveTriple(ctx.player, option.cardId);
+    }
     return true;
   }
 

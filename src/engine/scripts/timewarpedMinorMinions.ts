@@ -283,13 +283,22 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG37_Giant_305: { // 时空扭曲挑食魔犬: 发动(0): 选择酒馆一个随从吞食并获额外关键词和属性
+  BG37_Giant_305: { // 时空扭曲挑食魔犬: 发动(0): 选择酒馆一个随从吞食并获额外关键词和属性（金色双倍属性）
     id: 'BG37_Giant_305',
     activateCost: 0,
-    onActivate: (ctx, self) => {
-      for (let i = 0; i < scale(1, self.isGolden); i++) {
-        ctx.consumeTavernMinion(ctx.player, self, 'highest_hp', true, '时空扭曲挑食魔犬');
-      }
+    needsTarget: 'shop_minion',
+    onActivate: (ctx, self, targetUid) => {
+      const idx = ctx.player.shop.findIndex((o) => o.kind === 'MINION' && o.minion?.uid === targetUid);
+      if (idx < 0) return false;
+      const offer = ctx.player.shop[idx];
+      if (!offer.minion) return false;
+      const st = computeEffectiveStats(offer.minion, ctx.player, ctx.player.board, false, ctx.catalog);
+      const mult = scale(1, self.isGolden);
+      const bonusKws = offer.minion.baseKeywords.filter((k) =>
+        ['TAUNT', 'DIVINE_SHIELD', 'WINDFURY', 'REBORN', 'VENOMOUS', 'STEALTH', 'RESILIENT'].includes(k),
+      );
+      addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲挑食魔犬', bonusKws);
+      ctx.player.shop.splice(idx, 1);
       return true;
     },
   },
@@ -557,14 +566,14 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       return true;
     },
   },
-  BG34_Giant_207: { // 时空扭曲摩拉克力斯
+  BG34_Giant_207: { // 时空扭曲摩拉克力斯: 圣盾。每当本随从消灭一个随从时，使你手牌中最左边的随从牌获得+6/+6。
     id: 'BG34_Giant_207',
-    onFriendlyMinionDiedInCombat: (ctx, self) => {
-      const b = scale(2, self.isGolden);
-      const hand = ctx.getPlayerHand(ctx.side).filter((h) => h.kind === 'MINION' && h.minion);
-      const pick = pickRandom(ctx.rng, hand);
-      if (pick?.minion) {
-        pick.minion.permanentEnchantments.push({ id: ctx.nextUid('mr'), sourceName: '时空扭曲摩拉克力斯', attack: b, health: b });
+    onAfterDealDamage: (ctx, self, _target, _dmg, killed) => {
+      if (!killed) return;
+      const b = scale(6, self.isGolden);
+      const leftmost = ctx.getPlayerHand(ctx.side).find((h) => h.kind === 'MINION' && h.minion);
+      if (leftmost?.minion) {
+        leftmost.minion.permanentEnchantments.push({ id: ctx.nextUid('mr'), sourceName: '时空扭曲摩拉克力斯', attack: b, health: b });
       }
     },
   },
@@ -787,20 +796,34 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG34_Giant_039: { // 时空扭曲大奖得主: 潜行，存活回合开始获取三连奖励
+  BG34_Giant_039: { // 时空扭曲大奖得主: 潜行，在你的回合开始时，如果本随从在上一场战斗中存活下来，获取一份三连奖励。
     id: 'BG34_Giant_039',
     onStartOfTurn: (ctx, self) => {
-      if (self.missionCompleted || !self.customData.twPrizeArmed) return;
-      self.missionCompleted = true;
-      for (let i = 0; i < scale(1, self.isGolden); i++) {
-        ctx.addCardToHand(ctx.player, {
-          uid: ctx.nextUid('tr'),
-          kind: 'TRIPLE_REWARD',
-          cardId: 'TRIPLE_REWARD',
-          cost: 0,
-          discoverTier: Math.min(6, ctx.player.tavernTier + 1),
-          nameOverride: '三连奖励',
-          textOverride: `发现一个等级 ${Math.min(6, ctx.player.tavernTier + 1)} 的随从。`,
+      if (!self.customData.twPrizeArmed) return;
+      if (Number(self.customData.survivedLastCombat ?? 0) > 0) {
+        self.customData.survivedLastCombat = 0;
+        for (let i = 0; i < scale(1, self.isGolden); i++) {
+          ctx.addCardToHand(ctx.player, {
+            uid: ctx.nextUid('tr'),
+            kind: 'TRIPLE_REWARD',
+            cardId: 'TRIPLE_REWARD',
+            cost: 0,
+            discoverTier: Math.min(6, ctx.player.tavernTier + 1),
+            nameOverride: '三连奖励',
+            textOverride: `发现一个等级 ${Math.min(6, ctx.player.tavernTier + 1)} 的随从。`,
+          });
+        }
+      }
+    },
+    onEndOfCombat: (ctx, self) => {
+      if (!self.originUid) return;
+      if (ctx.friendlyBoard.includes(self)) {
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: self.originUid,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '时空扭曲大奖得主',
+          customDataDelta: { survivedLastCombat: 1 },
         });
       }
     },
@@ -966,16 +989,14 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG34_Giant_208: { // 时空扭曲帕格: 每场战斗一次攻击消灭获取三连奖励
+  BG34_Giant_208: { // 时空扭曲帕格: 每场战斗一次，当本随从攻击并消灭一个随从时，获取一份三连奖励。（金色：2份）
     id: 'BG34_Giant_208',
-    onAttack: (ctx, self, target) => {
-      if (self.customData.paggTriggered) return;
-      const tStats = computeEffectiveStats(target, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog);
-      const sStats = computeEffectiveStats(self, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
-      if (sStats.attack >= tStats.health) {
-        self.customData.paggTriggered = true;
-        ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG28_810' });
-        if (self.originUid) ctx.addPermanentDelta(ctx.side, { originUid: self.originUid, addAttack: 0, addHealth: 0, sourceName: '时空扭曲帕格' });
+    onAfterDealDamage: (ctx, self, _target, _dmg, killed, _overkill, isAttack) => {
+      if (!isAttack || !killed || self.customData.paggTriggered) return;
+      self.customData.paggTriggered = true;
+      const copies = scale(1, self.isGolden);
+      for (let i = 0; i < copies; i++) {
+        ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'TRIPLE_REWARD' });
       }
     },
   },
