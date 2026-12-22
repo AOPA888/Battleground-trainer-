@@ -1204,6 +1204,14 @@ export function simulateCombat(
     currentSide = defSide;
   }
 
+  // 2.5) Fire End of Combat hooks for surviving minions (e.g. 旅游大奖得主 BG30_103)
+  for (const s of ['A', 'B'] as const) {
+    const board = getBoard(s);
+    for (const m of board.slice()) {
+      registry.minions[m.cardId]?.onEndOfCombat?.(makeCtx(s), m);
+    }
+  }
+
   // 3) Compute Outcome & Hero Damage
   let winnerId: string | null = null;
   let rawDamage = 0;

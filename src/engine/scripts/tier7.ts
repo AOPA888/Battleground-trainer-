@@ -1,4 +1,4 @@
-import { computeEffectiveStats, getMinionRaces, getMinionTechLevel, hasTribe } from '../enchantments';
+import { computeEffectiveStats, getMinionKeywords, getMinionRaces, getMinionTechLevel, hasTribe } from '../enchantments';
 import { pickRandom } from '../rng';
 import { addPermBuff, buffTavernCurrent, buffTavernPermanent, findMinionByUid, scale } from './helpers';
 import type { MinionScript } from './registry';
@@ -93,16 +93,25 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
   BG36_333: { // 囚牢恶霸 (13/17 QUILBOAR) 进击：召唤一个具有本随从属性值的魔像，并使其率先攻击目标。
     id: 'BG36_333',
     isRally: true,
-    onAttack: (ctx, self, _target) => {
+    onAttack: (ctx, self, target) => {
       const st = computeEffectiveStats(self, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
       const idx = ctx.friendlyBoard.indexOf(self);
       const mult = scale(1, self.isGolden);
-      ctx.summonAt(ctx.side, 'BG_ICC_026t', Math.max(0, idx), false, {
+      const golem = ctx.summonAt(ctx.side, 'BG_ICC_026t', Math.max(0, idx), false, {
         nameOverride: '牢笼魔像',
         baseAttack: st.attack * mult,
         baseHealth: st.maxHealth * mult,
         racesOverride: ['QUILBOAR'],
       });
+      if (golem && target && ctx.enemyBoard.includes(target)) {
+        const oppSide = ctx.side === 'A' ? 'B' : 'A';
+        const gSt = computeEffectiveStats(golem, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
+        const tSt = computeEffectiveStats(target, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog);
+        ctx.dealDamageToMinion(oppSide, target, gSt.attack, ctx.side, golem, true);
+        if (tSt.attack > 0) {
+          ctx.dealDamageToMinion(ctx.side, golem, tSt.attack, oppSide, target, false);
+        }
+      }
     },
   },
   BG27_017: { // 黑曜石掠夺者 (11/11 DRAGON) 进击：对目标及一个相邻的随从造成等同于本随从攻击力的伤害。
@@ -150,10 +159,15 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
       const left = ctx.friendlyBoard[idx - 1];
       if (!left || left.cardId === 'BG31_999') return;
       const st = computeEffectiveStats(left, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
+      const kws = getMinionKeywords(left);
       self.customData.stitchedCardId = left.cardId;
       self.customData.stitchedGolden = left.isGolden;
       self.customData.stitchedAtk = st.attack;
       self.customData.stitchedHp = st.maxHealth;
+      self.customData.stitchedKws = JSON.stringify(kws);
+      if (left.racesOverride) self.customData.stitchedRaces = JSON.stringify(left.racesOverride);
+      if (left.divineShieldLayers) self.customData.stitchedDsLayers = left.divineShieldLayers;
+      if (left.rebornFullHealth) self.customData.stitchedRebornFull = true;
       left.markedForDeath = true;
       ctx.emit('DEATH', `缝合回收者吞噬了左侧随从并准备亡语重召`, { side: ctx.side, actorUid: self.uid, targetUid: left.uid });
     },
@@ -161,10 +175,22 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
       const cid = String(self.customData.stitchedCardId ?? '');
       if (!cid) return;
       const copies = scale(1, self.isGolden);
+      let kws: import('../types').Keyword[] | undefined;
+      if (typeof self.customData.stitchedKws === 'string') {
+        try { kws = JSON.parse(self.customData.stitchedKws) as import('../types').Keyword[]; } catch { /* ignore */ }
+      }
+      let races: string[] | undefined;
+      if (typeof self.customData.stitchedRaces === 'string') {
+        try { races = JSON.parse(self.customData.stitchedRaces) as string[]; } catch { /* ignore */ }
+      }
       for (let i = 0; i < copies; i++) {
         ctx.summonAt(ctx.side, cid, idx + i, Boolean(self.customData.stitchedGolden), {
           baseAttack: Number(self.customData.stitchedAtk ?? 1),
           baseHealth: Number(self.customData.stitchedHp ?? 1),
+          baseKeywords: kws,
+          racesOverride: races,
+          divineShieldLayers: self.customData.stitchedDsLayers ? Number(self.customData.stitchedDsLayers) : undefined,
+          rebornFullHealth: self.customData.stitchedRebornFull ? true : undefined,
         });
       }
     },

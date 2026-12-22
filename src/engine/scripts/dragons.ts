@@ -120,16 +120,15 @@ export const DRAGON_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG24_500: { // 琥珀卫士 (3/2) 嘲讽。战斗开始时：使另一条友方的龙获得+2/+2和圣盾。
+  BG24_500: { // 琥珀卫士 (3/2) 嘲讽。战斗开始时：使另一条友方的龙获得+2/+2和圣盾。（金色：两条其他友方的龙）
     id: 'BG24_500',
     onStartOfCombat: (ctx, self) => {
       const cands = ctx.friendlyBoard.filter((m) => m.uid !== self.uid && hasTribe(m, 'DRAGON', ctx.catalog));
-      const b = scale(2, self.isGolden);
       const count = scale(1, self.isGolden);
       for (let i = 0; i < count; i++) {
         const pick = pickRandom(ctx.rng, cands);
         if (pick) {
-          ctx.addCombatBuff(ctx.side, pick, b, b, '琥珀卫士', ['DIVINE_SHIELD']);
+          ctx.addCombatBuff(ctx.side, pick, 2, 2, '琥珀卫士', ['DIVINE_SHIELD']);
           cands.splice(cands.indexOf(pick), 1);
         }
       }

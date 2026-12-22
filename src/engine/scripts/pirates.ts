@@ -74,13 +74,22 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
       if (idx < ctx.player.board.length - 1) addPermBuff(ctx, ctx.player.board[idx + 1], atk, 0, '冲浪的希尔梵');
     },
   },
-  // T3: 铐住的哗变者 (6/3) 亡语：获取一张上锁宝箱。（金色2张）
+  // T3: 铐住的哗变者 (6/3) 亡语：获取一张上锁宝箱。如果你已有宝箱，改为使其提前1回合打开。（金色：提前2回合）
   BG36_521: {
     id: 'BG36_521',
     onDeathrattle: (ctx, self) => {
-      for (let i = 0; i < scale(1, self.isGolden); i++) {
-        ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG33_815' }); // Safe reward in combat
+      const hand = ctx.getPlayerHand(ctx.side);
+      const existing = hand.find((h) => h.cardId === 'BG36_520t');
+      if (existing) {
+        if (!existing.customData) existing.customData = { turnsLeft: 5 };
+        existing.customData.turnsLeft = Math.max(0, Number(existing.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
+        existing.textOverride = `无法使用。${existing.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+        return;
       }
+      ctx.queueHandCard(ctx.side, {
+        kind: 'SPELL',
+        cardId: 'BG36_520t',
+      });
     },
   },
   // T3: 佩吉·斯特迪伯 (2/2) 每当一张卡牌被置入你的手牌，使另一个友方海盗获得+2/+2。

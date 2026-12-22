@@ -275,13 +275,9 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
     id: 'BGS_018',
     onDeathrattle: (ctx, self) => {
       const b = scale(6, self.isGolden);
+      // goldrinnAtk/Hp is applied live as an aura in computeEffectiveStats; do not double-buff with addCombatBuff
       ctx.friendlyPlayer.persistentData.goldrinnAtk = Number(ctx.friendlyPlayer.persistentData.goldrinnAtk ?? 0) + b;
       ctx.friendlyPlayer.persistentData.goldrinnHp = Number(ctx.friendlyPlayer.persistentData.goldrinnHp ?? 0) + b;
-      for (const ally of ctx.friendlyBoard) {
-        if (hasTribe(ally, 'BEAST', ctx.catalog)) {
-          ctx.addCombatBuff(ctx.side, ally, b, b, '巨狼戈德林');
-        }
-      }
     },
   },
   // T6: 年迈的枭兽 (12/8) 每当你对本随从施放法术，使你的野兽在本局对战中获得+3/+3（无论它们在哪）。

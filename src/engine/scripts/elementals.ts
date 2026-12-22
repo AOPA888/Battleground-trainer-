@@ -24,18 +24,22 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
   BG31_818: {
     id: 'BG31_818',
     onSell: (ctx, self) => {
-      const cur = Number(ctx.player.persistentData.ballerHp ?? 1);
+      const cur = Number(ctx.player.persistentData.ballerHp ?? ctx.player.persistentData.ballerAtk ?? 1);
       buffAllFriendly(ctx, ctx.player, 0, cur * scale(1, self.isGolden), '冰雪投球手');
-      ctx.player.persistentData.ballerHp = cur + scale(1, self.isGolden);
+      const next = cur + scale(1, self.isGolden);
+      ctx.player.persistentData.ballerAtk = next;
+      ctx.player.persistentData.ballerHp = next;
     },
   },
   // T2: 火焰投球手 (4/3) 出售时：使你的随从获得+1攻击力。提升你此后投球手的效果。
   BG31_816: {
     id: 'BG31_816',
     onSell: (ctx, self) => {
-      const cur = Number(ctx.player.persistentData.ballerAtk ?? 1);
+      const cur = Number(ctx.player.persistentData.ballerAtk ?? ctx.player.persistentData.ballerHp ?? 1);
       buffAllFriendly(ctx, ctx.player, cur * scale(1, self.isGolden), 0, '火焰投球手');
-      ctx.player.persistentData.ballerAtk = cur + scale(1, self.isGolden);
+      const next = cur + scale(1, self.isGolden);
+      ctx.player.persistentData.ballerAtk = next;
+      ctx.player.persistentData.ballerHp = next;
     },
   },
   // T2: 商贩元素 (3/3) 当你出售本随从时，获取一张3/3的元素牌。（金色：两张）
@@ -118,11 +122,12 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
   BG36_181: {
     id: 'BG36_181',
     onSell: (ctx, self) => {
-      const atk = Number(ctx.player.persistentData.ballerAtk ?? 1) + 1;
-      const hp = Number(ctx.player.persistentData.ballerHp ?? 1) + 1;
-      buffAllFriendly(ctx, ctx.player, atk * scale(1, self.isGolden), hp * scale(1, self.isGolden), '空气投球手');
-      ctx.player.persistentData.ballerAtk = atk + scale(1, self.isGolden);
-      ctx.player.persistentData.ballerHp = hp + scale(1, self.isGolden);
+      const base = Number(ctx.player.persistentData.ballerAtk ?? ctx.player.persistentData.ballerHp ?? 1);
+      const val = base + 1;
+      buffAllFriendly(ctx, ctx.player, val * scale(1, self.isGolden), val * scale(1, self.isGolden), '空气投球手');
+      const next = base + scale(1, self.isGolden);
+      ctx.player.persistentData.ballerAtk = next;
+      ctx.player.persistentData.ballerHp = next;
     },
   },
   // T4: 魔网浮灵 (4/6) 战吼，亡语：获取一张奥术吸收。
@@ -157,8 +162,11 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
       self.missionProgress += 1;
       if (self.missionProgress >= 8) {
         self.missionCompleted = true;
-        ctx.addMinionToHand(ctx.player, 'BG26_175', self.isGolden, { checkTriple: false });
-        ctx.log('使命完成：整蛊灶火获取了一张惊喜元素！');
+        const count = scale(1, self.isGolden);
+        for (let i = 0; i < count; i++) {
+          ctx.addMinionToHand(ctx.player, 'BG26_175', false);
+        }
+        ctx.log(`使命完成：整蛊灶火获取了${count}张惊喜元素！`);
       }
     },
   },

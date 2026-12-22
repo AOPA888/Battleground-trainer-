@@ -461,8 +461,8 @@ describe('Comprehensive Timewarped + Normal Minion Collisions, Activations & Off
     const wildCard = human.hand[human.hand.length - 1];
     const wildRes = playHandCard(state, human, wildCard.uid, catalog, M1_SCRIPT_REGISTRY, { targetUid: targetAlly.uid });
     expect(wildRes.ok).toBe(true);
-    // Balinda doubles BG37_901 (2 executions -> 4 random spells) AND doubles each friendly-targeted random spell (4*2 = 8) + 2 for BG37_901 itself = 10 spellsCast
-    expect(human.turnCounters.spellsCast).toBe(10);
+    // Balinda doubles BG37_901 (2 executions -> 4 random sub-spells); sub-casts pass isSubCast=true so they don't quadratically re-trigger Balinda (2 + 4 = 6)
+    expect(human.turnCounters.spellsCast).toBe(6);
     expect(Number(human.persistentData.randomCastSpellNonce ?? 0)).toBe(prevNonce + 1);
     const castList = JSON.parse(String(human.persistentData.lastRandomCastSpells ?? '[]')) as Array<{ cardId: string; repeat: number }>;
     expect(Array.isArray(castList)).toBe(true);

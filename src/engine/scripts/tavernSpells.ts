@@ -1,5 +1,5 @@
 import { MAX_HAND_SIZE, TAVERN_MINION_SLOTS } from '../constants';
-import { computeEffectiveStats, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
+import { computeEffectiveStats, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, getMinionTechLevel, hasKeyword, hasTribe } from '../enchantments';
 import { returnMinionToPool, returnShopToPools } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
@@ -204,8 +204,8 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
     onCast: (ctx, _id, targetUid) => {
       const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
-      const curDef = ctx.catalog.minionById[t.cardId];
-      const nextTier = Math.min(6, (curDef?.techLevel ?? 1) + 1);
+      const curTier = getMinionTechLevel(t, ctx.catalog);
+      const nextTier = Math.min(6, curTier + 1);
       const nextDef = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === nextTier));
       if (!nextDef) return;
       const st = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
@@ -642,7 +642,10 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       if (!t) return;
       t.baseAttack = 20;
       t.baseHealth = 20;
-      t.permanentEnchantments = [];
+      // Preserve permanent keywords and magnetic enchantments; only reset stat modifiers
+      t.permanentEnchantments = t.permanentEnchantments
+        .filter((e) => (e.keywords && e.keywords.length > 0) || e.sourceName.includes('磁力'))
+        .map((e) => ({ ...e, attack: 0, health: 0 }));
     },
   },
   BG28_169: { // 艾泽里特强化 (4g)
@@ -1011,7 +1014,7 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
           }
         }
         ctx.log(`剧烈生长随机施放：${sp.name}${subRepeat > 1 ? `（×${subRepeat}）` : ''} → ${targetName}`);
-        ctx.castSpellEffect(ctx.player, sp.id, t.uid, false);
+        ctx.castSpellEffect(ctx.player, sp.id, t.uid, true);
       }
     },
   },

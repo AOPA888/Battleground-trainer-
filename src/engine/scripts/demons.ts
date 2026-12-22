@@ -102,10 +102,13 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
       }
       if (done) {
         self.missionCompleted = true;
+        const count = scale(1, self.isGolden);
         const demons = ctx.catalog.minions.filter((m) => m.races.includes('DEMON') && m.techLevel <= ctx.friendlyPlayer.tavernTier);
-        const pick = pickRandom(ctx.rng, demons);
-        if (pick) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: pick.id, isGolden: true });
-        ctx.emit('MISSION', '小鬼大帝完成使命：获取一张金色恶魔牌！', { side: ctx.side, actorUid: self.uid });
+        for (let i = 0; i < count; i++) {
+          const pick = pickRandom(ctx.rng, demons);
+          if (pick) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: pick.id, isGolden: true });
+        }
+        ctx.emit('MISSION', `小鬼大帝完成使命：获取${count}张金色恶魔牌！`, { side: ctx.side, actorUid: self.uid });
       }
     },
   },

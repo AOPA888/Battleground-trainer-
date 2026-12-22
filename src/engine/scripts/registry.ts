@@ -162,6 +162,8 @@ export interface MinionScript {
   onSummonOverflow?: (ctx: CombatContext, self: MinionInstance, attemptedCardId: string) => void;
   /** Called when combat ends and space opens (e.g. 原型构筑机) */
   onBoardSpaceOpened?: (ctx: CombatContext, self: MinionInstance) => void;
+  /** Called at the very end of combat for surviving minions (e.g. 旅游大奖得主 BG30_103) */
+  onEndOfCombat?: (ctx: CombatContext, self: MinionInstance) => void;
   /** Also fired during combat when a card is added to player's hand */
   onCardAddedToHandInCombat?: (ctx: CombatContext, self: MinionInstance) => void;
   /** Optional custom handler for `onDeathrattle` triggered outside combat (e.g. 噬渊施法者) */

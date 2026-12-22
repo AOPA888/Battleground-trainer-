@@ -36,8 +36,9 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG30_103',
     onStartOfTurn: (ctx, self) => {
       if (self.missionCompleted || !self.customData.survivedCheckArmed) return;
-      if (ctx.player.turnCounters.wonLastCombat !== null || ctx.state.turn > 1) {
+      if (Number(self.customData.survivedLastCombat ?? 0) > 0) {
         self.missionCompleted = true;
+        self.customData.survivedLastCombat = 0;
         for (let i = 0; i < scale(1, self.isGolden); i++) {
           ctx.addCardToHand(ctx.player, {
             uid: ctx.nextUid('tr'),
@@ -49,6 +50,18 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
             textOverride: `发现一个等级 ${Math.min(6, ctx.player.tavernTier + 1)} 的随从。`,
           });
         }
+      }
+    },
+    onEndOfCombat: (ctx, self) => {
+      if (self.missionCompleted || !self.originUid) return;
+      if (ctx.friendlyBoard.includes(self)) {
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: self.originUid,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '旅游大奖得主',
+          customDataDelta: { survivedLastCombat: 1 },
+        });
       }
     },
     onSelfPlayed: (_ctx, self) => {
