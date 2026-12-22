@@ -360,6 +360,19 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
       return true;
     },
   },
+  // T4 Darkmoon Prize Minion: 全视长者 (1/1) 战斗开始时：获得你最左边随从的攻击力和你最右边随从的生命值。
+  BG33_300: {
+    id: 'BG33_300',
+    onStartOfCombat: (ctx, self) => {
+      if (ctx.friendlyBoard.length === 0) return;
+      const leftmost = ctx.friendlyBoard[0];
+      const rightmost = ctx.friendlyBoard[ctx.friendlyBoard.length - 1];
+      const leftStats = computeEffectiveStats(leftmost, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
+      const rightStats = computeEffectiveStats(rightmost, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
+      const mult = scale(1, self.isGolden);
+      ctx.addCombatBuff(ctx.side, self, leftStats.attack * mult, rightStats.maxHealth * mult, '全视长者');
+    },
+  },
   // T5: 提图斯·瑞文戴尔 (1/7) 你的亡语额外触发一次。
   BG25_354: {
     id: 'BG25_354',

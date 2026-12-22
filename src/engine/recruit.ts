@@ -530,6 +530,12 @@ export function buildRecruitContext(
           addPermBuff(ctx, target, 2 * dsStacks, 2 * dsStacks, '巨龙风暴');
         }
       }
+      const gruulStacks = Number(target.customData.gruulMightStacks ?? 0);
+      if (gruulStacks > 0) {
+        for (let i = 0; i < mult; i++) {
+          addPermBuff(ctx, target, 4 * gruulStacks, 4 * gruulStacks, '格鲁尔的威力');
+        }
+      }
       // Dark Gift EoT triggers (稳健成长 / 同类亲和 / 不断复制 / 磁性极化 / 吼声回荡)
       const dgEotA = Number(target.customData.dgEotAtk ?? 0);
       const dgEotH = Number(target.customData.dgEotHp ?? 0);
@@ -646,6 +652,7 @@ export function buildRecruitContext(
           'prophetExtra',
           'echoingRoarStacks',
           'dragonStormStacks',
+          'gruulMightStacks',
           'extraSkeletonDeathrattles',
           'bloodGemsApplied',
           'darylHats',
@@ -802,9 +809,12 @@ export function rollShopOffers(
   opts?: { skipRefreshBuffs?: boolean },
 ): void {
   const rawMinionSlots = TAVERN_MINION_SLOTS[player.tavernTier] ?? 4;
-  const baseMinionSlots =
-    getEffectiveHeroId(player) === 'TB_BaconShop_HERO_27' ? Math.max(1, rawMinionSlots - 1) : rawMinionSlots;
-  const minionSlots = player.persistentData.shopAlways7 ? 6 : baseMinionSlots;
+  const extraShopSlots = Number(player.persistentData.extraShopSlots ?? 0);
+  const baseMinionSlots = Math.min(
+    7,
+    Math.max(1, rawMinionSlots - (getEffectiveHeroId(player) === 'TB_BaconShop_HERO_27' ? 1 : 0)) + extraShopSlots,
+  );
+  const minionSlots = player.persistentData.shopAlways7 ? Math.max(6, baseMinionSlots) : baseMinionSlots;
   const currentMinions = player.shop.filter((o) => o.kind === 'MINION').length;
   const minionsToAdd = Math.max(0, minionSlots - currentMinions);
   const hasLostCityRaider = player.board.some((m) => m.cardId === 'BG37_Giant_233');
@@ -1140,7 +1150,10 @@ export function getOfferEffectiveCost(
 ): number {
   const heroSc = registry.heroes[getEffectiveHeroId(player)];
   let cost = offer.cost;
-  if (offer.kind === 'MINION' && player.persistentData.denathriusRewardId === 'BG27_Reward_811') {
+  if (
+    offer.kind === 'MINION' &&
+    (player.persistentData.denathriusRewardId === 'BG27_Reward_811' || player.persistentData.friendsFamilyDiscount)
+  ) {
     cost = Math.min(cost, 2);
   }
   if (heroSc?.onModifyBuyCost) {
@@ -2300,6 +2313,16 @@ export function runEndOfTurnEffects(
           }
         }
       }
+    }
+  }
+  const infCoins = Number(player.persistentData.infiniteCoinReturns ?? 0);
+  if (infCoins > 0) {
+    player.persistentData.infiniteCoinReturns = 0;
+    for (let i = 0; i < infCoins; i++) {
+      ctx.addSpellToHand(player, 'BGS_Treasures_014', {
+        nameOverride: '无穷铸币',
+        textOverride: '获得1枚铸币。在回合结束时，将本牌移回你的手牌。',
+      });
     }
   }
   ctx.checkMissions(player, 'END_OF_TURN', 1);

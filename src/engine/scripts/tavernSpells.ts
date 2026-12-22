@@ -1,8 +1,9 @@
 import { MAX_HAND_SIZE, TAVERN_MINION_SLOTS } from '../constants';
 import { computeEffectiveStats, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, getMinionTechLevel, hasKeyword, hasTribe } from '../enchantments';
 import { returnMinionToPool, returnShopToPools } from '../pool';
-import { buildDiscoverMinionOptions } from '../recruit';
+import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
+import { enqueueDarkmoonPrizeChoice } from '../timewarped';
 import type { ChoiceOption, Keyword } from '../types';
 import {
   addPermBuff,
@@ -892,6 +893,312 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       ctx.player.turnCounters.spellCostDiscountThisTurn =
         (ctx.player.turnCounters.spellCostDiscountThisTurn ?? 0) + 1;
       ctx.log('底价销售：本回合酒馆法术消耗的铸币减少（1）枚');
+    },
+  },
+
+  // === TIER 1 DARKMOON PRIZES ===
+  BGS_Treasures_001: { // 压袋零钱: 获取2张酒馆币
+    id: 'BGS_Treasures_001',
+    onCast: (ctx) => {
+      ctx.addSpellToHand(ctx.player, 'BG28_810');
+      ctx.addSpellToHand(ctx.player, 'BG28_810');
+    },
+  },
+  BGS_Treasures_004: { // 抽卡赠礼: 发现一个等级1的随从
+    id: 'BGS_Treasures_004',
+    onCast: (ctx) => {
+      const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, 1, 3, undefined, 1);
+      if (opts.length > 0) {
+        ctx.enqueueChoice(ctx.player, {
+          kind: 'DISCOVER_MINION',
+          title: '抽卡赠礼：发现一个等级 1 的随从',
+          sourceCardId: 'BGS_Treasures_004',
+          options: opts,
+          effectKey: 'DISCOVER_MINION_KEEP',
+        });
+      }
+    },
+  },
+  BGS_Treasures_013: { // 珍藏好酒: 使酒馆中的随从在本局对战中获得+1/+1
+    id: 'BGS_Treasures_013',
+    onCast: (ctx) => {
+      buffTavernPermanent(ctx.player, 1, 1);
+      buffTavernCurrent(ctx, ctx.player, 1, 1, '珍藏好酒');
+    },
+  },
+  BGS_Treasures_029: { // 摇起来吧: 在本局对战的剩余时间内，在每个回合开始时获得1次免费的刷新
+    id: 'BGS_Treasures_029',
+    onCast: (ctx) => {
+      ctx.player.persistentData.perTurnFreeRefreshes = Number(ctx.player.persistentData.perTurnFreeRefreshes ?? 0) + 1;
+      ctx.log('摇起来吧：此后每回合开始获得 1 次免费刷新');
+    },
+  },
+  BGS_Treasures_033: { // 物色新人: 在本局对战中，酒馆额外提供一个具有+2/+2的随从
+    id: 'BGS_Treasures_033',
+    onCast: (ctx) => {
+      ctx.player.persistentData.extraShopSlots = Number(ctx.player.persistentData.extraShopSlots ?? 0) + 1;
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel <= ctx.player.tavernTier);
+      const def = pickRandom(ctx.rng, pool);
+      if (def) {
+        const m = ctx.createMinion(def.id, false);
+        addPermBuff(ctx, m, 2, 2, '物色新人');
+        ctx.player.shop.push({
+          uid: ctx.nextUid('om'),
+          kind: 'MINION',
+          cardId: def.id,
+          cost: 3,
+          frozen: false,
+          minion: m,
+        });
+      }
+      ctx.log('物色新人：本局酒馆随从格 +1，并立即补充一个 +2/+2 的随从');
+    },
+  },
+  BGS_Treasures_040: { // 一串香蕉: 获取2张香蕉果盘
+    id: 'BGS_Treasures_040',
+    onCast: (ctx) => {
+      ctx.addSpellToHand(ctx.player, 'BG28_897');
+      ctx.addSpellToHand(ctx.player, 'BG28_897');
+    },
+  },
+  BGS_Treasures_100: { // 摊开的秘典: 随机获取一张消耗为（2）或以上的酒馆法术牌
+    id: 'BGS_Treasures_100',
+    onCast: (ctx) => {
+      const cands = ctx.catalog.tavernSpells.filter((s) => s.cost >= 2 && s.techLevel <= ctx.player.tavernTier);
+      const pick = pickRandom(ctx.rng, cands.length > 0 ? cands : ctx.catalog.tavernSpells.filter((s) => s.cost >= 2));
+      if (pick) ctx.addSpellToHand(ctx.player, pick.id);
+    },
+  },
+  BGS_Treasures_110: { // 化作结晶: 在本局对战中，你的酒馆法术使随从额外获得+1/+1
+    id: 'BGS_Treasures_110',
+    onCast: (ctx) => {
+      ctx.player.persistentData.spellBonusAtk = Number(ctx.player.persistentData.spellBonusAtk ?? 0) + 1;
+      ctx.player.persistentData.spellBonusHp = Number(ctx.player.persistentData.spellBonusHp ?? 0) + 1;
+    },
+  },
+
+  // === TIER 2 DARKMOON PRIZES ===
+  BGS_Treasures_006: { // 酒馆异变: 将酒馆中的所有牌替换为高一级的牌
+    id: 'BGS_Treasures_006',
+    onCast: (ctx) => {
+      const nextOffers: typeof ctx.player.shop = [];
+      for (const offer of ctx.player.shop) {
+        if (offer.kind === 'MINION' && offer.minion) {
+          const curTier = getMinionTechLevel(offer.minion, ctx.catalog);
+          const targetTier = Math.min(6, curTier + 1);
+          const pool = ctx.catalog.minions.filter((m) => m.techLevel === targetTier);
+          const def = pickRandom(ctx.rng, pool);
+          if (def) {
+            returnMinionToPool(ctx.state, offer.cardId, 1);
+            nextOffers.push({
+              uid: ctx.nextUid('om'),
+              kind: 'MINION',
+              cardId: def.id,
+              cost: 3,
+              frozen: offer.frozen,
+              minion: ctx.createMinion(def.id, false),
+            });
+            continue;
+          }
+        } else if (offer.kind === 'SPELL') {
+          const curSp = ctx.catalog.spellById[offer.cardId];
+          const targetTier = Math.min(6, (curSp?.techLevel ?? 1) + 1);
+          const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel === targetTier);
+          const sp = pickRandom(ctx.rng, pool);
+          if (sp) {
+            nextOffers.push({
+              uid: ctx.nextUid('os'),
+              kind: 'SPELL',
+              cardId: sp.id,
+              cost: sp.cost,
+              frozen: offer.frozen,
+            });
+            continue;
+          }
+        }
+        nextOffers.push(offer);
+      }
+      ctx.player.shop = nextOffers;
+      ctx.log('酒馆异变：已将酒馆中的所有牌替换为高一级的牌');
+    },
+  },
+  BGS_Treasures_009: { // 格鲁尔的威力: 使一个友方随从获得“在你的回合结束时，获得+4/+4。”
+    id: 'BGS_Treasures_009',
+    needsTarget: 'friendly_minion',
+    onCast: (ctx, _id, targetUid) => {
+      const t = findMinionByUid(ctx.player, targetUid);
+      if (t) t.customData.gruulMightStacks = Number(t.customData.gruulMightStacks ?? 0) + 1;
+    },
+  },
+  BGS_Treasures_010: { // 时光飞贼: 从你上一个对手的战队中发现一个随从
+    id: 'BGS_Treasures_010',
+    onCast: (ctx) => {
+      const lastId = ctx.player.lastOpponentId;
+      const opp = lastId && lastId !== '__GHOST__' ? ctx.state.players.find((p) => p.id === lastId) : undefined;
+      const oppPool = opp && opp.board.length > 0 ? opp.board : [];
+      const picks = sampleWithoutReplacement(ctx.rng, oppPool, Math.min(3, oppPool.length));
+      if (picks.length > 0) {
+        ctx.enqueueChoice(ctx.player, {
+          kind: 'DISCOVER_MINION',
+          title: '时光飞贼：从上一个对手的战队中发现一个随从',
+          sourceCardId: 'BGS_Treasures_010',
+          options: picks.map((m, idx) => ({
+            id: `tt_${idx}_${m.cardId}`,
+            kind: 'MINION' as const,
+            cardId: m.cardId,
+            label: getMinionName(m, ctx.catalog),
+            description: ctx.catalog.minionById[m.cardId]?.text ?? '',
+          })),
+          effectKey: 'DISCOVER_MINION_KEEP',
+        });
+      } else {
+        const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, ctx.player.tavernTier, 3);
+        if (opts.length > 0) {
+          ctx.enqueueChoice(ctx.player, {
+            kind: 'DISCOVER_MINION',
+            title: '时光飞贼：发现一个随从',
+            sourceCardId: 'BGS_Treasures_010',
+            options: opts,
+            effectKey: 'DISCOVER_MINION_KEEP',
+          });
+        }
+      }
+    },
+  },
+  BGS_Treasures_012: { // 免费酬宾: 发现一张你当前等级的随从牌
+    id: 'BGS_Treasures_012',
+    onCast: (ctx) => {
+      const tier = ctx.player.tavernTier;
+      const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, tier, 3, undefined, tier);
+      if (opts.length > 0) {
+        ctx.enqueueChoice(ctx.player, {
+          kind: 'DISCOVER_MINION',
+          title: `免费酬宾：发现一个等级 ${tier} 的随从`,
+          sourceCardId: 'BGS_Treasures_012',
+          options: opts,
+          effectKey: 'DISCOVER_MINION_KEEP',
+        });
+      }
+    },
+  },
+  BGS_Treasures_014: { // 无穷铸币: 获得1枚铸币。在回合结束时，将本牌移回你的手牌
+    id: 'BGS_Treasures_014',
+    onCast: (ctx) => {
+      ctx.player.gold += 1;
+      ctx.player.persistentData.infiniteCoinReturns = Number(ctx.player.persistentData.infiniteCoinReturns ?? 0) + 1;
+    },
+  },
+  BGS_Treasures_018: { // 笼中之鼠: 使一个随从获得+2攻击力，然后使其攻击力翻倍
+    id: 'BGS_Treasures_018',
+    needsTarget: 'any_minion',
+    onCast: (ctx, _id, targetUid) => {
+      const t = findAnyMinionByUid(ctx.player, targetUid);
+      if (!t) return;
+      addPermBuff(ctx, t, 2, 0, '笼中之鼠');
+      const cur = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
+      if (cur.attack > 0) addPermBuff(ctx, t, cur.attack, 0, '笼中之鼠（翻倍）');
+    },
+  },
+  BGS_Treasures_026: { // 护馆保镖: 使一个友方随从获得嘲讽，然后使其生命值翻倍
+    id: 'BGS_Treasures_026',
+    needsTarget: 'friendly_minion',
+    onCast: (ctx, _id, targetUid) => {
+      const t = findMinionByUid(ctx.player, targetUid);
+      if (!t) return;
+      const cur = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
+      addPermBuff(ctx, t, 0, Math.max(0, cur.maxHealth), '护馆保镖', ['TAUNT']);
+    },
+  },
+  BGS_Treasures_101: { // 魔皇草花枝: 发现一张你当前等级的酒馆法术牌
+    id: 'BGS_Treasures_101',
+    onCast: (ctx) => {
+      const tier = ctx.player.tavernTier;
+      const opts = buildDiscoverSpellOptions(ctx.state, ctx.catalog, tier, 3, undefined, tier);
+      const fallback = opts.length > 0 ? opts : buildDiscoverSpellOptions(ctx.state, ctx.catalog, tier, 3);
+      if (fallback.length > 0) {
+        ctx.enqueueChoice(ctx.player, {
+          kind: 'DISCOVER_SPELL',
+          title: `魔皇草花枝：发现一张等级 ${tier} 的酒馆法术牌`,
+          sourceCardId: 'BGS_Treasures_101',
+          options: fallback,
+          effectKey: 'DISCOVER_SPELL_KEEP',
+        });
+      }
+    },
+  },
+
+  // === TIER 4 DARKMOON PRIZES ===
+  BGS_Treasures_016: { // 提高身价: 使一个友方随从变为金色，并将其移回你的手牌
+    id: 'BGS_Treasures_016',
+    needsTarget: 'friendly_minion',
+    onCast: (ctx, _id, targetUid) => {
+      const idx = ctx.player.board.findIndex((m) => m.uid === targetUid);
+      if (idx < 0) return;
+      const [m] = ctx.player.board.splice(idx, 1);
+      if (!m.isGolden) {
+        const def = ctx.catalog.minionById[m.cardId] ?? ctx.catalog.timewarpedMinionById[m.cardId] ?? ctx.catalog.tier7ById[m.cardId];
+        m.isGolden = true;
+        m.baseAttack = def ? (def.goldenAttack ?? (def.attack ?? m.baseAttack) * 2) : m.baseAttack * 2;
+        m.baseHealth = def ? (def.goldenHealth ?? (def.health ?? m.baseHealth) * 2) : m.baseHealth * 2;
+      }
+      ctx.player.hand.push({
+        uid: ctx.nextUid('hm'),
+        kind: 'MINION',
+        cardId: m.cardId,
+        cost: 0,
+        minion: m,
+      });
+      ctx.log(`提高身价：${getMinionName(m, ctx.catalog)} 变为金色并移回手牌`);
+    },
+  },
+  BGS_Treasures_022: { // 亲友折扣: 在本局对战中，酒馆中随从的铸币消耗为（2）枚
+    id: 'BGS_Treasures_022',
+    onCast: (ctx) => {
+      ctx.player.persistentData.friendsFamilyDiscount = true;
+      ctx.log('亲友折扣：本局对战中酒馆随从消耗变为 2 枚铸币');
+    },
+  },
+  BGS_Treasures_023: { // 酒水免单: 获得5次免费的刷新。在每个回合开始时，再获得5次
+    id: 'BGS_Treasures_023',
+    onCast: (ctx) => {
+      ctx.player.turnCounters.nextRefreshFreeCount += 5;
+      ctx.player.persistentData.perTurnFreeRefreshes = Number(ctx.player.persistentData.perTurnFreeRefreshes ?? 0) + 5;
+      ctx.log('酒水免单：获得 5 次免费刷新，且此后每回合开始再获得 5 次');
+    },
+  },
+  BGS_Treasures_025: { // 再来一轮: 获得12枚铸币
+    id: 'BGS_Treasures_025',
+    onCast: (ctx) => {
+      ctx.player.gold += 12;
+    },
+  },
+  BGS_Treasures_028: { // 爱宠福利: 使一个友方随从获得圣盾，风怒以及+15/+15
+    id: 'BGS_Treasures_028',
+    needsTarget: 'friendly_minion',
+    onCast: (ctx, _id, targetUid) => {
+      const t = findMinionByUid(ctx.player, targetUid);
+      if (t) addPermBuff(ctx, t, 15, 15, '爱宠福利', ['DIVINE_SHIELD', 'WINDFURY']);
+    },
+  },
+  BGS_Treasures_032: { // 超级赢家: 从之前每个等级的奖励选项中发现一个暗月奖品
+    id: 'BGS_Treasures_032',
+    onCast: (ctx) => {
+      enqueueDarkmoonPrizeChoice(ctx, 1);
+      enqueueDarkmoonPrizeChoice(ctx, 2);
+      enqueueDarkmoonPrizeChoice(ctx, 3);
+    },
+  },
+  BGS_Treasures_106: { // 精美金杯: 用随机的酒馆法术填满你的手牌
+    id: 'BGS_Treasures_106',
+    onCast: (ctx) => {
+      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      let added = 0;
+      while (ctx.player.hand.length < MAX_HAND_SIZE) {
+        const sp = pickRandom(ctx.rng, pool);
+        if (!sp || !ctx.addSpellToHand(ctx.player, sp.id)) break;
+        added += 1;
+      }
+      ctx.log(`精美金杯：获取了 ${added} 张随机酒馆法术`);
     },
   },
   TB_BaconShop_HERO_90_TicketReward: { // 希拉斯·暗月：集齐3张暗月奖券后置入手牌的0费奖励法术

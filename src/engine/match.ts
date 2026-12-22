@@ -581,11 +581,15 @@ export function startRecruitTurn(
       }
     }
 
-    // Apply carried-over free refreshes from combat (e.g., Dark Gift 刷新眼界)
+    // Apply carried-over free refreshes from combat (e.g., Dark Gift 刷新眼界) & permanent per-turn free refreshes (摇起来吧 / 酒水免单)
     const carriedFreeRefreshes = Number(p.persistentData.nextTurnFreeRefreshes ?? 0);
     if (carriedFreeRefreshes > 0) {
       p.turnCounters.nextRefreshFreeCount += carriedFreeRefreshes;
       p.persistentData.nextTurnFreeRefreshes = 0;
+    }
+    const perTurnFreeRefreshes = Number(p.persistentData.perTurnFreeRefreshes ?? 0);
+    if (perTurnFreeRefreshes > 0) {
+      p.turnCounters.nextRefreshFreeCount += perTurnFreeRefreshes;
     }
 
     // Unlock locked hand cards (搜寻时光 BG34_330)

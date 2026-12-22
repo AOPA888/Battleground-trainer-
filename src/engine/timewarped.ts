@@ -76,7 +76,37 @@ export const DARK_GIFT_OPTIONS: DarkGiftDef[] = [
   { id: 'dg_invulnerability', label: '无懈可击', description: '攻击时免疫。', minTurn: 12, rare: true, requireAnyTribe: true, banKeyword: 'TAUNT' },
 ];
 
-export const DARKMOON_PRIZE_T3_OPTIONS: Array<{ id: string; label: string; description: string }> = [
+export interface DarkmoonPrizeOption {
+  id: string;
+  label: string;
+  description: string;
+  kind?: 'SPELL' | 'MINION';
+}
+
+export const DARKMOON_PRIZE_T1_OPTIONS: DarkmoonPrizeOption[] = [
+  { id: 'BGS_Treasures_001', label: '压袋零钱', description: '获取2张酒馆币。' },
+  { id: 'BGS_Treasures_004', label: '抽卡赠礼', description: '发现一个等级1的随从。' },
+  { id: 'BGS_Treasures_013', label: '珍藏好酒', description: '使酒馆中的随从在本局对战中获得+1/+1。' },
+  { id: 'BGS_Treasures_029', label: '摇起来吧', description: '在本局对战的剩余时间内，在每个回合开始时获得1次免费的刷新。' },
+  { id: 'BGS_Treasures_033', label: '物色新人', description: '在本局对战中，酒馆额外提供一个具有+2/+2的随从。' },
+  { id: 'BGS_Treasures_040', label: '一串香蕉', description: '获取2张香蕉果盘。' },
+  { id: 'BGS_Treasures_100', label: '摊开的秘典', description: '随机获取一张消耗为（2）或以上的酒馆法术牌。' },
+  { id: 'BGS_Treasures_110', label: '化作结晶', description: '在本局对战中，你的酒馆法术使随从额外获得+1/+1。' },
+];
+
+export const DARKMOON_PRIZE_T2_OPTIONS: DarkmoonPrizeOption[] = [
+  { id: 'BGS_Treasures_006', label: '酒馆异变', description: '将酒馆中的所有牌替换为高一级的牌。' },
+  { id: 'BGS_Treasures_009', label: '格鲁尔的威力', description: '使一个友方随从获得“在你的回合结束时，获得+4/+4。”' },
+  { id: 'BGS_Treasures_010', label: '时光飞贼', description: '从你上一个对手的战队中发现一个随从。' },
+  { id: 'BGS_Treasures_012', label: '免费酬宾', description: '发现一张你当前等级的随从牌。' },
+  { id: 'BGS_Treasures_014', label: '无穷铸币', description: '获得1枚铸币。在回合结束时，将本牌移回你的手牌。' },
+  { id: 'BGS_Treasures_018', label: '笼中之鼠', description: '使一个随从获得+2攻击力，然后使其攻击力翻倍。' },
+  { id: 'BGS_Treasures_026', label: '护馆保镖', description: '使一个友方随从获得嘲讽，然后使其生命值翻倍。' },
+  { id: 'BGS_Treasures_030', label: '布莱恩的好戏', description: '在本回合中，你的战吼额外触发一次。' },
+  { id: 'BGS_Treasures_101', label: '魔皇草花枝', description: '发现一张你当前等级的酒馆法术牌。' },
+];
+
+export const DARKMOON_PRIZE_T3_OPTIONS: DarkmoonPrizeOption[] = [
   { id: 'BGS_Treasures_011', label: '重新训练', description: '发现一个新的英雄技能。' },
   { id: 'BGS_Treasures_015', label: '圣光在售', description: '使一个友方随从获得+10攻击力和圣盾。' },
   { id: 'BGS_Treasures_019', label: '香蕉满手', description: '用香蕉果盘填满你的手牌。' },
@@ -85,6 +115,17 @@ export const DARKMOON_PRIZE_T3_OPTIONS: Array<{ id: string; label: string; descr
   { id: 'BGS_Treasures_037', label: '金光闪闪', description: '随机使酒馆中的一个随从变为金色。' },
   { id: 'BGS_Treasures_039', label: '夺心护目镜', description: '偷取酒馆中的所有卡牌，然后刷新酒馆。' },
   { id: 'BGS_Treasures_104', label: '底价销售', description: '在本回合中，酒馆法术消耗的铸币减少（1）枚。' },
+];
+
+export const DARKMOON_PRIZE_T4_OPTIONS: DarkmoonPrizeOption[] = [
+  { id: 'BGS_Treasures_016', label: '提高身价', description: '使一个友方随从变为金色，并将其移回你的手牌。' },
+  { id: 'BGS_Treasures_022', label: '亲友折扣', description: '在本局对战中，酒馆中随从的铸币消耗为（2）枚。' },
+  { id: 'BGS_Treasures_023', label: '酒水免单', description: '获得5次免费的刷新。在每个回合开始时，再获得5次。' },
+  { id: 'BGS_Treasures_025', label: '再来一轮', description: '获得12枚铸币。' },
+  { id: 'BGS_Treasures_028', label: '爱宠福利', description: '使一个友方随从获得圣盾，风怒以及+15/+15。' },
+  { id: 'BGS_Treasures_032', label: '超级赢家', description: '从之前每个等级的奖励选项中发现一个暗月奖品。' },
+  { id: 'BGS_Treasures_106', label: '精美金杯', description: '用随机的酒馆法术填满你的手牌。' },
+  { id: 'BG33_300', label: '全视长者', description: '战斗开始时：获得你最左边随从的攻击力和你最右边随从的生命值。', kind: 'MINION' },
 ];
 
 // Official Solo Trinket pools live in ./trinkets.ts (extracted from official Hearthstone DBF).
@@ -875,21 +916,33 @@ export function enqueueMajorTrinketChoice(ctx: RecruitContext): void {
   enqueueTrinketChoice(ctx, 'GREATER', '藏品增生：选择一项大型饰品并购买', 'BG32_HERO_002p', 0);
 }
 
-export function enqueueDarkmoonPrizeT3Choice(ctx: RecruitContext): void {
-  const picks = sampleWithoutReplacement(ctx.rng, DARKMOON_PRIZE_T3_OPTIONS, 3);
+export function enqueueDarkmoonPrizeChoice(ctx: RecruitContext, tier: 1 | 2 | 3 | 4): void {
+  const pool =
+    tier === 1
+      ? DARKMOON_PRIZE_T1_OPTIONS
+      : tier === 2
+        ? DARKMOON_PRIZE_T2_OPTIONS
+        : tier === 4
+          ? DARKMOON_PRIZE_T4_OPTIONS
+          : DARKMOON_PRIZE_T3_OPTIONS;
+  const picks = sampleWithoutReplacement(ctx.rng, pool, 3);
   ctx.enqueueChoice(ctx.player, {
     kind: 'DARKMOON_PRIZE',
-    title: '发现一个等级 3 的暗月奖品',
+    title: `发现一个等级 ${tier} 的暗月奖品`,
     options: picks.map((p) => ({
       id: p.id,
-      kind: 'SPELL' as const,
+      kind: (p.kind ?? 'SPELL') as 'SPELL' | 'MINION',
       cardId: p.id,
       cost: 0,
       label: p.label,
       description: p.description,
     })),
-    effectKey: 'DARKMOON_PRIZE_T3',
+    effectKey: `DARKMOON_PRIZE_T${tier}`,
   });
+}
+
+export function enqueueDarkmoonPrizeT3Choice(ctx: RecruitContext): void {
+  enqueueDarkmoonPrizeChoice(ctx, 3);
 }
 
 export function enqueueDarkGiftChoice(ctx: RecruitContext, targetUid: string, title = '选择一项黑暗之赐'): void {
@@ -1125,18 +1178,28 @@ export function resolveTimewarpChoice(
     return true;
   }
 
-  if (effectKey === 'DARKMOON_PRIZE_T3') {
+  if (
+    effectKey === 'DARKMOON_PRIZE_T1' ||
+    effectKey === 'DARKMOON_PRIZE_T2' ||
+    effectKey === 'DARKMOON_PRIZE_T3' ||
+    effectKey === 'DARKMOON_PRIZE_T4'
+  ) {
+    const tierNum = effectKey.slice(-1);
     const prizeId = option.cardId ?? option.id;
-    ctx.addSpellToHand(
-      ctx.player,
-      prizeId,
-      {
-        nameOverride: option.label,
-        textOverride: option.description,
-      },
-      { allowOverflow: true },
-    );
-    ctx.log(`🎪 获得等级 3 暗月奖品：【${option.label}】`);
+    if (option.kind === 'MINION') {
+      ctx.addMinionToHand(ctx.player, prizeId, false, { allowOverflow: true, checkTriple: true });
+    } else {
+      ctx.addSpellToHand(
+        ctx.player,
+        prizeId,
+        {
+          nameOverride: option.label,
+          textOverride: option.description,
+        },
+        { allowOverflow: true },
+      );
+    }
+    ctx.log(`🎪 获得等级 ${tierNum} 暗月奖品：【${option.label}】`);
     return true;
   }
 

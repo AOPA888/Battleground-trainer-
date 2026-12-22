@@ -13,7 +13,7 @@ import { nextFloat, nextInt, pickRandom, sampleWithoutReplacement } from '../rng
 import {
   applyDarkGiftToMinion,
   attachDarkGiftsToOptions,
-  enqueueDarkmoonPrizeT3Choice,
+  enqueueDarkmoonPrizeChoice,
   openTimewarpSession,
 } from '../timewarped';
 import {
@@ -576,13 +576,14 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     },
   },
 
-  // 64. 提克特斯 - 被动：每4个回合发现一个暗月奖品
+  // 64. 提克特斯 - 被动：每4个回合发现一个暗月奖品（第4/8/12/16+回合分别对应T1/T2/T3/T4）
   TB_BaconShop_HERO_94: {
     id: 'TB_BaconShop_HERO_94',
     isPassive: true,
     onStartOfTurn: (ctx) => {
       if (ctx.state.turn % 4 === 0) {
-        enqueueDarkmoonPrizeT3Choice(ctx);
+        const tier = Math.min(4, Math.max(1, Math.floor(ctx.state.turn / 4))) as 1 | 2 | 3 | 4;
+        enqueueDarkmoonPrizeChoice(ctx, tier);
       }
     },
   },
