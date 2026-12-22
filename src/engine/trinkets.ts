@@ -4,7 +4,7 @@ import { drawMinionFromPool, drawSpellFromPool } from './pool';
 import { buildDiscoverMinionOptions } from './recruit';
 import { pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffAllFriendly, buffTavernPermanent } from './scripts/helpers';
-import type { CombatContext, RecruitContext } from './scripts/registry';
+import type { CardScriptRegistry, CombatContext, RecruitContext } from './scripts/registry';
 import type { ActiveCatalog, ChoiceOption, GameState, MinionInstance, PlayerState } from './types';
 
 export interface TrinketDef {
@@ -460,9 +460,9 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
   }
 
   if (tr.id === 'BG30_MagicItem_988t' && !isRepeat) {
-    // 巨猪标签: 获取5张鲜血宝石，鲜血宝石额外+1/+1
-    p.persistentData.bloodGemBonusAtk = Number(p.persistentData.bloodGemBonusAtk ?? 0) + 1;
-    p.persistentData.bloodGemBonusHp = Number(p.persistentData.bloodGemBonusHp ?? 0) + 1;
+    // 野猪之神标签: 获取5张鲜血宝石，鲜血宝石额外+3/+3
+    p.persistentData.bloodGemBonusAtk = Number(p.persistentData.bloodGemBonusAtk ?? 0) + 3;
+    p.persistentData.bloodGemBonusHp = Number(p.persistentData.bloodGemBonusHp ?? 0) + 3;
     for (let i = 0; i < 5; i++) ctx.addSpellToHand(p, 'BG20_GEM', undefined, { allowOverflow: true });
     return;
   }
@@ -679,7 +679,9 @@ export function runTrinketsOnBuy(ctx: RecruitContext, bought: MinionInstance): v
   const p = ctx.player;
   for (const tr of getOwnedTrinkets(p)) {
     if (tr.id === 'BG36_MagicItem_840' && hasTribe(bought, 'MECHANICAL', ctx.catalog)) {
-      const sp = drawSpellFromPool(ctx.state.spellPool, ctx.catalog, ctx.rng, p.tavernTier);
+      // 秘密图纸: 在你购买一个机械后，随机获取一张消耗为（2）或以上的酒馆法术牌（不消耗酒馆法术池）
+      const candidates = ctx.catalog.tavernSpells.filter((s) => s.cost >= 2 && s.techLevel <= p.tavernTier);
+      const sp = pickRandom(ctx.rng, candidates.length > 0 ? candidates : ctx.catalog.tavernSpells.filter((s) => s.cost >= 2));
       if (sp) ctx.addSpellToHand(p, sp.id, undefined, { allowOverflow: true });
     } else if (tr.id === 'BG35_MagicItem_713' && hasTribe(bought, 'PIRATE', ctx.catalog) && p.board[0]) {
       addPermBuff(ctx, p.board[0], 20, 20, tr.name);
@@ -694,7 +696,8 @@ export function runTrinketsOnPlayMinion(ctx: RecruitContext, played: MinionInsta
       const other = pickRandom(ctx.rng, p.board.filter((m) => m.uid !== played.uid && hasTribe(m, 'DEMON', ctx.catalog)));
       if (other) ctx.consumeTavernMinion(p, other, 'random', false, tr.name);
     } else if (tr.id === 'BG30_MagicItem_544t' && hasTribe(played, 'ELEMENTAL', ctx.catalog)) {
-      buffTavernPermanent(p, 2, 2);
+      // 诺米标签: 在你使用一张元素牌后，使酒馆中的元素在本局对战中获得+5/+5
+      buffTavernPermanent(p, 5, 5, 'ELEMENTAL');
     } else if (tr.id === 'BG30_MagicItem_914t') {
       const leftHand = p.hand.find((h) => h.kind === 'MINION' && h.minion);
       if (leftHand?.minion) addPermBuff(ctx, leftHand.minion, 10, 10, tr.name);
@@ -707,15 +710,16 @@ export function runTrinketsOnGoldSpent(ctx: RecruitContext, amount: number): voi
   const p = ctx.player;
   for (const tr of getOwnedTrinkets(p)) {
     if (tr.id === 'BG30_MagicItem_924t') {
+      // 藏宝海湾美酒: 每当你花费铸币，使两个友方海盗获得+8/+8
       const pirates = p.board.filter((m) => hasTribe(m, 'PIRATE', ctx.catalog));
       for (const pi of sampleWithoutReplacement(ctx.rng, pirates, Math.min(2, pirates.length))) {
-        addPermBuff(ctx, pi, 1, 1, tr.name);
+        addPermBuff(ctx, pi, 8, 8, tr.name);
       }
     }
   }
 }
 
-export function runTrinketsStartOfCombat(ctx: CombatContext): void {
+export function runTrinketsStartOfCombat(ctx: CombatContext, registry?: CardScriptRegistry): void {
   const p = ctx.friendlyPlayer;
   for (const tr of getOwnedTrinkets(p)) {
     if (tr.id === 'BG30_MagicItem_989t') {
@@ -728,7 +732,13 @@ export function runTrinketsStartOfCombat(ctx: CombatContext): void {
     } else if (tr.id === 'BG36_MagicItem_213') {
       // 光羽标签: 战斗开始时使你的进击随从获得圣盾
       for (const m of ctx.friendlyBoard) {
-        if (!hasKeyword(m, 'DIVINE_SHIELD')) {
+        const isRally = Boolean(
+          registry?.minions[m.cardId]?.isRally ||
+            m.customData.dgConsanguinity ||
+            m.customData.dgCharisma ||
+            ctx.catalog.minionById[m.cardId]?.mechanics?.includes('BACON_RALLY'),
+        );
+        if (isRally && !hasKeyword(m, 'DIVINE_SHIELD')) {
           ctx.addCombatBuff(ctx.side, m, 0, 0, tr.name, ['DIVINE_SHIELD']);
         }
       }

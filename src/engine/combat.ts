@@ -503,6 +503,9 @@ export function simulateCombat(
             side: targetSide,
             targetUid: target.uid,
           });
+          if (isAttack && source) {
+            registry.minions[target.cardId]?.onAttacked?.(makeCtx(targetSide), target, source);
+          }
           return;
         }
         target.divineShieldBroken = true;
@@ -515,6 +518,9 @@ export function simulateCombat(
         for (const ally of targetBoard.slice()) {
           const sc = registry.minions[ally.cardId];
           sc?.onFriendlyDivineShieldLostInCombat?.(makeCtx(targetSide), ally, target);
+        }
+        if (isAttack && source) {
+          registry.minions[target.cardId]?.onAttacked?.(makeCtx(targetSide), target, source);
         }
         return;
       }
@@ -697,6 +703,8 @@ export function simulateCombat(
 
       removeSide('A', deadListA);
       removeSide('B', deadListB);
+      const survivorsBeforeSummonsA = new Set(boardA.map((m) => m.uid));
+      const survivorsBeforeSummonsB = new Set(boardB.map((m) => m.uid));
       pA.persistentData._deadMechsJson = JSON.stringify(deadMechsA);
       pB.persistentData._deadMechsJson = JSON.stringify(deadMechsB);
       pA.persistentData._deadAberrationsJson = JSON.stringify(deadAberrationsA.slice(0, 2));
@@ -851,10 +859,11 @@ export function simulateCombat(
       triggerSideReborn('A', deadListA);
       triggerSideReborn('B', deadListB);
 
-      // 3) Fire AVENGE counters for surviving allies
-      const triggerSideAvenge = (side: 'A' | 'B', deadCount: number) => {
+      // 3) Fire AVENGE counters for surviving allies (exclude tokens summoned by this batch's DR/Reborn)
+      const triggerSideAvenge = (side: 'A' | 'B', deadCount: number, survivors: Set<string>) => {
         if (deadCount <= 0) return;
         for (const ally of getBoard(side).slice()) {
+          if (!survivors.has(ally.uid)) continue;
           const sc = registry.minions[ally.cardId];
           if (!sc?.avengeThreshold || !sc.onAvenge) continue;
           ally.avengeCounter += deadCount;
@@ -865,8 +874,8 @@ export function simulateCombat(
           }
         }
       };
-      triggerSideAvenge('A', deadListA.length);
-      triggerSideAvenge('B', deadListB.length);
+      triggerSideAvenge('A', deadListA.length, survivorsBeforeSummonsA);
+      triggerSideAvenge('B', deadListB.length, survivorsBeforeSummonsB);
 
       // 4) Fire board-space-opened hooks (e.g., 原型构筑机, 范达尔·雷矛, 凶饿的觅食者) & Old God wake-up!
       const tryWakeOldGod = (side: 'A' | 'B') => {
@@ -991,7 +1000,7 @@ export function simulateCombat(
   resolveDeaths();
   // 1B) Start of Combat: Trinkets & Quest Rewards (after Hero Powers, before Minions)
   for (const s of socOrder) {
-    runTrinketsStartOfCombat(makeCtx(s));
+    runTrinketsStartOfCombat(makeCtx(s), registry);
     runDenathriusRewardStartOfCombat(makeCtx(s));
   }
   for (const s of socOrder) {
@@ -1165,6 +1174,13 @@ export function simulateCombat(
       // Trigger Defender's Akazamzarak Secrets (自动防御矩阵 / 眼镜蛇陷阱 / 毒蛇陷阱 / 集群战术) before damage
       triggerAkazSecretOnAttacked(makeCtx(defSide), defender);
 
+      // Resolve any kills caused by onAttack or Secret triggers before damage exchange
+      resolveDeaths();
+      if (!getBoard(atkSide).includes(attacker) || !getBoard(defSide).includes(defender)) {
+        currentSide = defSide;
+        continue;
+      }
+
       // Recompute stats after onAttack & Secret triggers
       const atkStatsNow = computeEffectiveStats(attacker, atkPlayer, getBoard(atkSide), true, catalog);
       const defStatsNow = computeEffectiveStats(defender, getPlayer(defSide), getBoard(defSide), true, catalog);
@@ -1178,7 +1194,7 @@ export function simulateCombat(
         dealDamageToMinion(atkSide, attacker, defStatsNow.attack, defSide, defender, false);
       }
 
-      // Cleave (顺劈: 刀剑收藏家 BG26_817)
+      // Cleave (顺劈: 刀剑收藏家 BG26_817) — splash hits are NOT direct attacks (isAttack = false)
       if (hasKeyword(attacker, 'CLEAVE')) {
         if (leftNeighbor && getBoard(defSide).includes(leftNeighbor)) {
           emit('CLEAVE', `顺劈波及 ${getMinionName(leftNeighbor, catalog)}`, {
@@ -1186,7 +1202,7 @@ export function simulateCombat(
             actorUid: attacker.uid,
             targetUid: leftNeighbor.uid,
           });
-          dealDamageToMinion(defSide, leftNeighbor, atkStatsNow.attack, atkSide, attacker, true);
+          dealDamageToMinion(defSide, leftNeighbor, atkStatsNow.attack, atkSide, attacker, false);
         }
         if (rightNeighbor && getBoard(defSide).includes(rightNeighbor)) {
           emit('CLEAVE', `顺劈波及 ${getMinionName(rightNeighbor, catalog)}`, {
@@ -1194,7 +1210,7 @@ export function simulateCombat(
             actorUid: attacker.uid,
             targetUid: rightNeighbor.uid,
           });
-          dealDamageToMinion(defSide, rightNeighbor, atkStatsNow.attack, atkSide, attacker, true);
+          dealDamageToMinion(defSide, rightNeighbor, atkStatsNow.attack, atkSide, attacker, false);
         }
       }
 
