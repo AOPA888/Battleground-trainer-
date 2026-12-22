@@ -1303,8 +1303,11 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       if (!t) return;
       const isFriendly = ctx.player.board.some((m) => m.uid === t.uid);
       const targetName = getMinionName(t, ctx.catalog);
+      // Patch 37.2: 剧烈生长不随机施放自身、祈请吞噬者(EBG_Spell_032)、完美形象(BG28_838)，且仅限本局卡池内法术
+      const excluded = new Set(['BG37_901', 'EBG_Spell_032', 'BG28_838']);
       const pool = ctx.catalog.tavernSpells.filter((s) => {
-        if (s.id === 'BG37_901' || s.techLevel > ctx.player.tavernTier) return false;
+        if (excluded.has(s.id) || s.techLevel > ctx.player.tavernTier) return false;
+        if ((ctx.state.spellPoolMax[s.id] ?? 0) <= 0) return false;
         const sc = ctx.registry.spells[s.id];
         if (!sc?.needsTarget || sc.needsTarget === 'none') return false;
         if (isFriendly) {

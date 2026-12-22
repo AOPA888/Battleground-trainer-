@@ -178,7 +178,9 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
     unlockTurn: 3,
     onStartOfTurn: (ctx) => {
       if (ctx.state.turn < 3) return;
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier && s.id !== 'BG37_901');
+      const pool = ctx.catalog.tavernSpells.filter(
+        (s) => s.techLevel <= ctx.player.tavernTier && s.id !== 'BG37_901' && (ctx.state.spellPoolMax[s.id] ?? 0) > 0,
+      );
       const pick = pickRandom(ctx.rng, pool);
       if (!pick) return;
       const target = pickRandom(ctx.rng, ctx.player.board);

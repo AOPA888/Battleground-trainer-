@@ -1231,15 +1231,52 @@ export default function App() {
     }
   };
 
-  const computeBoardInsertIndex = useCallback((clientX: number): number => {
+  const computeBoardInsertIndex = useCallback((clientX: number, clientY?: number): number => {
     const zone = boardZoneRef.current;
     if (!zone) return 0;
     const cards = Array.from(zone.querySelectorAll('[data-board-idx]'));
-    for (let i = 0; i < cards.length; i++) {
-      const rect = cards[i].getBoundingClientRect();
-      if (clientX < rect.left + rect.width / 2) return i;
+    if (cards.length === 0) return 0;
+    const items = cards.map((el, i) => {
+      const rect = el.getBoundingClientRect();
+      return {
+        idx: i,
+        rect,
+        cx: rect.left + rect.width / 2,
+        cy: rect.top + rect.height / 2,
+      };
+    });
+    // Group into visual rows (mobile wraps 6th/7th minions onto a second row)
+    const rows: Array<{ cy: number; items: typeof items }> = [];
+    for (const it of items) {
+      const tol = Math.max(24, it.rect.height * 0.45);
+      const row = rows.find((r) => Math.abs(r.cy - it.cy) <= tol);
+      if (row) {
+        row.items.push(it);
+        row.cy = row.items.reduce((s, x) => s + x.cy, 0) / row.items.length;
+      } else {
+        rows.push({ cy: it.cy, items: [it] });
+      }
     }
-    return cards.length;
+    if (rows.length <= 1 || clientY === undefined) {
+      for (const it of items) {
+        if (clientX < it.cx) return it.idx;
+      }
+      return items.length;
+    }
+    // Multi-row layout: pick the visual row closest to clientY, then compare clientX within that row
+    let bestRow = rows[0];
+    let bestDist = Math.abs(clientY - bestRow.cy);
+    for (let r = 1; r < rows.length; r++) {
+      const d = Math.abs(clientY - rows[r].cy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestRow = rows[r];
+      }
+    }
+    for (const it of bestRow.items) {
+      if (clientX < it.cx) return it.idx;
+    }
+    return bestRow.items[bestRow.items.length - 1].idx + 1;
   }, []);
 
   // Pure mouse pointer events drag & drop (NO keyboard shortcuts!)
@@ -1292,7 +1329,7 @@ export default function App() {
         setHoverBuyZone(false);
         setHoverSellZone(!!sr && e.clientY >= sr.top - 40 && e.clientY <= sr.bottom && e.clientX >= sr.left && e.clientX <= sr.right);
         setDragOverBoard(true);
-        setHoverInsertIdx(computeBoardInsertIndex(e.clientX));
+        setHoverInsertIdx(computeBoardInsertIndex(e.clientX, e.clientY));
         setMagneticHostUid(null);
         setMagneticAnchor(null);
       } else if (drag.kind === 'HAND_CARD') {
@@ -1302,7 +1339,7 @@ export default function App() {
           const overBoard = !!br && e.clientY >= br.top - 52 && e.clientY <= br.bottom + 42;
           setDragOverBoard(overBoard);
           if (overBoard) {
-            const insertIdx = computeBoardInsertIndex(e.clientX);
+            const insertIdx = computeBoardInsertIndex(e.clientX, e.clientY);
             setHoverInsertIdx(insertIdx);
             const rightNeighbor = insertIdx < human.board.length ? human.board[insertIdx] : null;
             const isMag =
@@ -1423,7 +1460,7 @@ export default function App() {
           doSellMinion(d.minion.uid);
           return;
         }
-        const rawIdx = computeBoardInsertIndex(e.clientX);
+        const rawIdx = computeBoardInsertIndex(e.clientX, e.clientY);
         const targetIdx = rawIdx > d.fromIndex ? rawIdx - 1 : rawIdx;
         if (targetIdx !== d.fromIndex) {
           mutateWithUndo((next) => reorderBoard(next.players.find((p) => p.isHuman)!, d.fromIndex, targetIdx));
@@ -1431,7 +1468,7 @@ export default function App() {
       } else if (d.kind === 'HAND_CARD') {
         const br = boardZoneRef.current?.getBoundingClientRect();
         if (d.card.kind === 'MINION' && d.card.minion) {
-          const insertIdx = computeBoardInsertIndex(e.clientX);
+          const insertIdx = computeBoardInsertIndex(e.clientX, e.clientY);
           const sc = M1_SCRIPT_REGISTRY.minions[d.card.cardId];
           const rightNeighbor = insertIdx < human.board.length ? human.board[insertIdx] : null;
           const isMagneticDrop =
