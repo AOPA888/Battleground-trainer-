@@ -197,6 +197,15 @@ function getDynamicMinionCoreText(
       const rem = Math.max(0, 30 - (minion.missionProgress ?? 0));
       return `使命：本随从造成30点伤害，获取点金之触。（还剩 ${rem} 点！）`;
     }
+    case 'BG37_324': { // 罗缇，魔暴龙形态 (10/10)
+      if (minion.missionCompleted) return '使命已完成：已获取等级6随从牌！';
+      const rem = Math.max(0, 40 - (minion.missionProgress ?? 0));
+      return `使命：本随从造成40点伤害，随机获取${sc(1, g)}张等级6随从牌。（还剩 ${rem} 点！）`;
+    }
+    case 'BG35_602': { // 深潜巨兽 (3/9)
+      const atk = Number(pd.deepBeastBonus ?? 3) * sc(1, g);
+      return `每当你召唤野兽时，使其获得+${atk}攻击力并永久提升此效果。`;
+    }
     case 'BG37_330': { // 强大的尤尔查 (4/4)
       const cast = Number(pd.totalTavernSpellsCast ?? 0);
       const s = (2 + cast) * sc(1, g);
@@ -265,9 +274,10 @@ function getDynamicMinionCoreText(
       const rem = Math.max(1, 3 - (Number(pd.twPigDeaths ?? 0) % 3));
       return `每有3只时空扭曲野猪死亡，随机获取${sc(1, g)}张金色野兽牌。（还剩 ${rem} 只！）`;
     }
-    case 'BG37_516': { // 时空扭曲畸变体
-      const disc = Number(pd.totalCardsDiscarded ?? 0);
-      return `你弃掉的牌越多，成长越高。（已弃 ${disc} 张）`;
+    case 'BG37_516': { // 时空扭曲刀客: 使命将15张牌置入手牌，本局酒馆法术额外+5/+5
+      if (minion.missionCompleted) return `使命已完成：本局酒馆法术已永久 +${sc(5, g)}/+${sc(5, g)}！`;
+      const rem = Math.max(0, 15 - (minion.missionProgress ?? 0));
+      return `使命：将15张牌置入手牌，使你的酒馆法术在本局对战中额外获得+${sc(5, g)}/+${sc(5, g)}。（还剩 ${rem} 张！）`;
     }
     case 'BG34_Giant_676': { // 时空扭曲小号手
       const rem = Math.max(1, 5 - (Number(cd.elementalsSold ?? 0) % 5));
