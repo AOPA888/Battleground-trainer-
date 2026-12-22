@@ -223,7 +223,11 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
     onCast: (ctx, _id, targetUid) => {
       const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
-      const races = getMinionRaces(t, ctx.catalog).filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
+      const rawRaces = getMinionRaces(t, ctx.catalog);
+      const isAll = rawRaces.includes('ALL');
+      const races = isAll
+        ? ctx.state.config.activeTribes
+        : rawRaces.filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
       if (races.length === 0) return;
       for (const tier of [4, 5, 6]) {
         const pool = ctx.catalog.minions.filter((m) => m.techLevel === tier && m.races.some((r) => races.includes(r)));

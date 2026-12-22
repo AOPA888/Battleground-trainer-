@@ -285,7 +285,7 @@ export function buildRecruitContext(
           } else {
             runTrinketsOnCastSpell(ctx, false);
           }
-          if (targetUid) {
+          if (targetUid && !spellCardId.startsWith('BG20_GEM')) {
             const targetMinion = p.board.find((m) => m.uid === targetUid);
             if (targetMinion) {
               registry.minions[targetMinion.cardId]?.onTargetedBySpell?.(ctx, targetMinion, spellCardId);

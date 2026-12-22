@@ -146,9 +146,15 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
     onCast: (ctx, _id, targetUid) => {
       const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
-      const races = getMinionRaces(t, ctx.catalog).filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
+      const rawRaces = getMinionRaces(t, ctx.catalog);
+      const isAll = rawRaces.includes('ALL');
+      const races = isAll
+        ? ctx.state.config.activeTribes
+        : rawRaces.filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
       if (races.length === 0) return;
-      const pool = ctx.catalog.minions.filter((m) => m.id !== t.cardId && m.techLevel <= ctx.player.tavernTier && m.races.some((r) => races.includes(r)));
+      const pool = ctx.catalog.minions.filter(
+        (m) => m.id !== t.cardId && m.techLevel <= ctx.player.tavernTier && m.races.some((r) => races.includes(r)),
+      );
       const pick = pickRandom(ctx.rng, pool);
       if (pick) ctx.addMinionToHand(ctx.player, pick.id, false);
     },
@@ -270,7 +276,9 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
         for (const e of m.permanentEnchantments) if (e.keywords) for (const k of e.keywords) if (bonus.has(k)) seen.add(k);
       }
       const repeat = 1 + seen.size;
-      buffWithSpellBonus(ctx, t, repeat, repeat, '海鲜乱炖');
+      for (let i = 0; i < repeat; i++) {
+        buffWithSpellBonus(ctx, t, 1, 1, '海鲜乱炖');
+      }
     },
   },
   BG28_814: { // 回响咆哮 (2g)
@@ -383,8 +391,9 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BG34_444: { // 乘借东风 (1g)
     id: 'BG34_444',
     onCast: (ctx) => {
-      ctx.player.persistentData.refreshRandomBuffAtk = Number(ctx.player.persistentData.refreshRandomBuffAtk ?? 0) + 10;
-      ctx.player.persistentData.refreshRandomBuffHp = Number(ctx.player.persistentData.refreshRandomBuffHp ?? 0) + 10;
+      const b = getSpellStatBonus(ctx.player);
+      ctx.player.persistentData.refreshRandomBuffAtk = Number(ctx.player.persistentData.refreshRandomBuffAtk ?? 0) + 10 + b.attack;
+      ctx.player.persistentData.refreshRandomBuffHp = Number(ctx.player.persistentData.refreshRandomBuffHp ?? 0) + 10 + b.health;
     },
   },
   BG37_320: { // 戈德林的祝福 (1g)
@@ -419,7 +428,10 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
     onCast: (ctx, _id, targetUid) => {
       const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
-      const races = getMinionRaces(t, ctx.catalog).filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
+      const rawRaces = getMinionRaces(t, ctx.catalog);
+      const races = rawRaces.includes('ALL')
+        ? ctx.state.config.activeTribes
+        : rawRaces.filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
       const b = getSpellStatBonus(ctx.player);
       for (const r of races) {
         buffTavernPermanent(ctx.player, 3 + b.attack, 3 + b.health, r);
@@ -656,17 +668,17 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       buffAllFriendly(ctx, ctx.player, 2 + b.attack, 2 + b.health, '艾泽里特强化');
     },
   },
-  EBG_Spell_017: { // 大地母亲之眼 (5g) - 点金4本及以下友方随从（含时空扭曲随从），发动牌可再次发动
+  EBG_Spell_017: { // 大地母亲之眼 (5g) - 点金4本及以下友方随从（含时空扭曲随从及衍生物），发动牌可再次发动
     id: 'EBG_Spell_017',
     needsTarget: 'friendly_non_golden_le4',
     onCast: (ctx, _id, targetUid) => {
       const t = findMinionByUid(ctx.player, targetUid);
       if (!t || t.isGolden) return;
+      if (getMinionTechLevel(t, ctx.catalog) > 4) return;
       const def = ctx.catalog.minionById[t.cardId] ?? ctx.catalog.timewarpedMinionById[t.cardId];
-      if (!def || def.techLevel > 4) return;
       t.isGolden = true;
-      t.baseAttack = def.goldenAttack ?? (def.attack ?? t.baseAttack) * 2;
-      t.baseHealth = def.goldenHealth ?? (def.health ?? t.baseHealth) * 2;
+      t.baseAttack = def ? (def.goldenAttack ?? (def.attack ?? t.baseAttack) * 2) : t.baseAttack * 2;
+      t.baseHealth = def ? (def.goldenHealth ?? (def.health ?? t.baseHealth) * 2) : t.baseHealth * 2;
       t.customData.activatedThisTurn = false;
     },
   },
@@ -1069,9 +1081,12 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
     onCast: (ctx, _id, targetUid) => {
       const t = findAnyMinionByUid(ctx.player, targetUid);
       if (!t) return;
-      const races = getMinionRaces(t, ctx.catalog).filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
-      if (races.length === 0) return;
-      const targetRace = races[0];
+      const rawRaces = getMinionRaces(t, ctx.catalog);
+      const races = rawRaces.includes('ALL')
+        ? ctx.state.config.activeTribes
+        : rawRaces.filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
+      const targetRace = rawRaces.includes('ALL') ? pickRandom(ctx.rng, races) : races[0];
+      if (!targetRace) return;
       returnShopToPools(ctx.state, ctx.player, false);
       ctx.player.shopFrozen = false;
       ctx.player.shop = [];
