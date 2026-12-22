@@ -1458,6 +1458,8 @@ export function isValidTarget(
       return !!friendly || !!shop;
     case 'friendly_beast':
       return !!friendly && hasTribe(friendly, 'BEAST', catalog);
+    case 'any_beast':
+      return (!!friendly && hasTribe(friendly, 'BEAST', catalog)) || (!!shop && hasTribe(shop, 'BEAST', catalog));
     case 'friendly_demon':
       return !!friendly && hasTribe(friendly, 'DEMON', catalog);
     case 'friendly_elemental':

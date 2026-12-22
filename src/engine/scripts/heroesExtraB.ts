@@ -236,7 +236,8 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         'BG20_HERO_102',        // 萨鲁法尔大王
         'TB_BaconShop_HERO_68', // 天空上尉库拉格
         'BG21_HERO_020',        // 厨师曲奇
-        'BG22_HERO_007',        // 艾萨拉女王
+        'BG22_HERO_007',        // 艾萨拉女王（已移除）
+        'BG23_HERO_304',        // 瓦丝琪女士（已移除）
         'BG23_HERO_201',        // 厄祖玛特
         'TB_BaconShop_HERO_37', // 加拉克苏斯大王
         'TB_BaconShop_HERO_94', // 提克特斯
@@ -641,16 +642,7 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     },
   },
 
-  // 68. 瓦丝琪女士 - 被动：每回合开始随机获取一张法术牌
-  BG23_HERO_304: {
-    id: 'BG23_HERO_304',
-    isPassive: true,
-    onStartOfTurn: (ctx) => {
-      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= Math.max(1, ctx.player.tavernTier));
-      const pick = pickRandom(ctx.rng, spells);
-      if (pick) ctx.addSpellToHand(ctx.player, pick.id);
-    },
-  },
+  // (已移除 瓦丝琪女士 BG23_HERO_304：当前赛季无纳迦)
 
   // 69. 瓦托格尔女王 - 被动：战斗开始时每个类型各一个友方随从+1/+1（每花10铸币提升）
   TB_BaconShop_HERO_14: {

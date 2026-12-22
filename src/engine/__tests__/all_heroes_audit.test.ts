@@ -130,35 +130,11 @@ describe('All 113 Heroes Full-Game Audit & Regression', () => {
       expect(playRes.ok).toBe(false);
     }
 
-    // 2. Azshara (BG22_HERO_007): Naga Conquest discovers Naga
-    const azState = createMatch(
-      {
-        seed: 77102,
-        heroSelectMode: 'any',
-        aiDifficulty: 'standard',
-        trainingMode: true,
-        turnTimerSeconds: null,
-        activeTribes: ['NAGA', 'BEAST', 'DEMON', 'DRAGON', 'PIRATE'],
-        keepSeedOnUndo: true,
-      },
-      catalog,
-      M1_SCRIPT_REGISTRY,
-    );
-    selectHumanHero(azState, 'BG22_HERO_007', catalog, M1_SCRIPT_REGISTRY);
-    const azHuman = azState.players[0];
-    azHuman.gold = 10;
-    azHuman.tavernTier = 4;
-    const big = createMinionInstance(makeUid(azState, 'b'), catalog, catalog.minions[0].id, false);
-    big.baseAttack = 35;
-    azHuman.board.push(big);
-    const hpRes = useHeroPower(azState, azHuman, catalog, M1_SCRIPT_REGISTRY);
-    expect(hpRes.ok).toBe(true);
-    const choice = azHuman.pendingChoices[0];
-    expect(choice?.options.length).toBeGreaterThan(0);
-    for (const opt of choice.options) {
-      const def = catalog.minionById[opt.cardId!];
-      expect(def?.races).toContain('NAGA');
-    }
+    // 2. Naga heroes (Azshara BG22_HERO_007 & Lady Vashj BG23_HERO_304) are removed from catalog & Master Nguyen
+    expect(catalog.heroById['BG22_HERO_007']).toBeUndefined();
+    expect(catalog.heroById['BG23_HERO_304']).toBeUndefined();
+    expect(M1_SCRIPT_REGISTRY.heroes['BG22_HERO_007']).toBeUndefined();
+    expect(M1_SCRIPT_REGISTRY.heroes['BG23_HERO_304']).toBeUndefined();
   });
 
   it('plays all 113 heroes from Turn 1 to GAME_OVER without crashes or invariant bugs', () => {

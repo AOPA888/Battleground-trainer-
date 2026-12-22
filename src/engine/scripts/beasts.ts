@@ -3,7 +3,7 @@ import { returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
-import { addPermBuff, buffAllFriendly, findMinionByUid, scale } from './helpers';
+import { addPermBuff, buffAllFriendly, findAnyMinionByUid, findMinionByUid, scale } from './helpers';
 import type { MinionScript, RecruitContext } from './registry';
 
 let _beastAllScriptsRef: Record<string, MinionScript> = {};
@@ -72,9 +72,12 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
   // T3: 机变甲虫 (3/1) 抉择：使一只野兽获得+1/+1和复生；或者+4攻击力和风怒。
   BG27_084: {
     id: 'BG27_084',
-    needsTarget: 'friendly_beast',
+    needsTarget: 'any_beast',
     onBattlecry: (ctx, self, targetUid) => {
-      const target = findMinionByUid(ctx.player, targetUid) ?? ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'BEAST', ctx.catalog));
+      const target =
+        findAnyMinionByUid(ctx.player, targetUid) ??
+        ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'BEAST', ctx.catalog)) ??
+        ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion && hasTribe(o.minion, 'BEAST', ctx.catalog))?.minion;
       if (!target) return;
       ctx.enqueueChoice(ctx.player, {
         kind: 'CHOOSE_ONE',
@@ -302,7 +305,7 @@ export function resolveBeastChoice(
   allOptions?: ChoiceOption[],
 ): boolean {
   if (effectKey === 'BG27_084_CHOOSE') {
-    const target = findMinionByUid(ctx.player, String(effectData?.targetUid ?? ''));
+    const target = findAnyMinionByUid(ctx.player, String(effectData?.targetUid ?? ''));
     if (!target) return true;
     const isGolden = Boolean(effectData?.isGolden);
     if (option.id === 'beetle_reborn') {

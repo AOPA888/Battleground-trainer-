@@ -20,13 +20,13 @@ import {
   openTimewarpSession,
 } from '../timewarped';
 
-function makeTwMatch(opts?: { seed?: number; activeTribes?: string[]; maxCapMode?: boolean }) {
+function makeTwMatch(opts?: { seed?: number; activeTribes?: string[]; maxCapMode?: boolean; heroId?: string }) {
   const activeTribes = opts?.activeTribes ?? ['BEAST', 'DEMON', 'ELEMENTAL', 'MECHANICAL', 'PIRATE'];
   const catalog = getActiveCatalog();
   const state = createMatch(
     {
       seed: opts?.seed ?? 77777,
-      heroSelectMode: 'pick4',
+      heroSelectMode: opts?.heroId ? 'any' : 'pick4',
       aiDifficulty: 'standard',
       trainingMode: true,
       turnTimerSeconds: null,
@@ -37,7 +37,7 @@ function makeTwMatch(opts?: { seed?: number; activeTribes?: string[]; maxCapMode
     catalog,
     M1_SCRIPT_REGISTRY,
   );
-  selectHumanHero(state, state.heroSelectOptions[0], catalog, M1_SCRIPT_REGISTRY);
+  selectHumanHero(state, opts?.heroId ?? state.heroSelectOptions[0], catalog, M1_SCRIPT_REGISTRY);
   return { state, catalog, human: state.players.find((p) => p.isHuman)! };
 }
 
@@ -335,6 +335,7 @@ describe('Season 15 Timewarped Tavern & Tier 7', () => {
   it('queues two separate Discover choices for Golden Percussive (BG26_525)', () => {
     const { state, catalog, human } = makeTwMatch({
       seed: 707,
+      heroId: 'TB_BaconShop_HERO_34',
       activeTribes: ['BEAST', 'DEMON', 'ELEMENTAL', 'MECHANICAL', 'PIRATE'],
     });
     human.tavernTier = 4;

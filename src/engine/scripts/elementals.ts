@@ -38,11 +38,14 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
       ctx.player.persistentData.ballerAtk = cur + scale(1, self.isGolden);
     },
   },
-  // T2: 商贩元素 (3/3) 当你出售本随从时，获取一张3/3的元素牌。
+  // T2: 商贩元素 (3/3) 当你出售本随从时，获取一张3/3的元素牌。（金色：两张）
   BGS_115: {
     id: 'BGS_115',
     onSell: (ctx, self) => {
-      ctx.addMinionToHand(ctx.player, 'BGS_115t', self.isGolden, { checkTriple: false });
+      const count = scale(1, self.isGolden);
+      for (let i = 0; i < count; i++) {
+        ctx.addMinionToHand(ctx.player, 'BGS_115t', false);
+      }
     },
   },
   // T3: 海啸冲浪者 (3/3) 在你的回合结束时，随机获取一张元素祈咒。

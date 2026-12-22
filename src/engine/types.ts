@@ -589,6 +589,7 @@ export type TargetRequirement =
   | 'any_minion'
   | 'shop_minion'
   | 'friendly_beast'
+  | 'any_beast'
   | 'friendly_demon'
   | 'friendly_elemental'
   | 'friendly_mech'

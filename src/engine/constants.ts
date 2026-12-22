@@ -48,12 +48,19 @@ export const HERO_REQUIRED_TRIBE: Record<string, ActiveTribe | 'NAGA'> = {
   TB_BaconShop_HERO_702: 'UNDEAD', // 典狱长
   BG25_HERO_100: 'UNDEAD', // 普崔塞德教授
   BG36_HERO_000: 'ABERRATION', // 德雷阿佳丝
-  BG22_HERO_007: 'NAGA', // 艾萨拉女王（当前赛季无纳迦，自动不出现）
+  BG22_HERO_007: 'NAGA', // 艾萨拉女王（当前赛季无纳迦，已移除）
+  BG23_HERO_304: 'NAGA', // 瓦丝琪女士（当前赛季无纳迦，已移除）
   // Patch 33.6: Cenarius, Ozumat, N'Zoth only appear in Beast lobbies
   BG32_HERO_001: 'BEAST', // 森林之王塞纳留斯
   BG23_HERO_201: 'BEAST', // 厄祖玛特
   TB_BaconShop_HERO_93: 'BEAST', // 恩佐斯
 };
+
+/** Naga heroes completely removed from the active hero pool & Master Nguyen */
+export const REMOVED_HERO_IDS = new Set<string>([
+  'BG22_HERO_007', // 艾萨拉女王
+  'BG23_HERO_304', // 瓦丝琪女士
+]);
 
 /** Heroes that require AT LEAST ONE of the listed tribes to be active (Patch 33.6) */
 export const HERO_REQUIRED_ANY_TRIBES: Record<string, readonly ActiveTribe[]> = {

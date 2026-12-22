@@ -1,6 +1,6 @@
 import rawCatalog from './synced-bg-catalog.json';
 import rawTimewarped from './timewarped-catalog.json';
-import { ALL_LIVE_TRIBES_10 } from '../engine/constants';
+import { ALL_LIVE_TRIBES_10, REMOVED_HERO_IDS } from '../engine/constants';
 import { M1_SCRIPT_REGISTRY } from '../engine/scripts';
 import type {
   ActiveCatalog,
@@ -39,7 +39,7 @@ export function buildActiveCatalog(): ActiveCatalog {
     (s) => !s.id.startsWith('BGDUO') && !!M1_SCRIPT_REGISTRY.spells[s.id],
   );
   const heroes = synced.heroes.filter(
-    (h) => !h.id.startsWith('BGDUO') && !!M1_SCRIPT_REGISTRY.heroes[h.id] && !!h.heroPowerId,
+    (h) => !h.id.startsWith('BGDUO') && !REMOVED_HERO_IDS.has(h.id) && !!M1_SCRIPT_REGISTRY.heroes[h.id] && !!h.heroPowerId,
   );
   const tokens = synced.tokens;
 

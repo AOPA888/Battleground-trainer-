@@ -135,60 +135,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     },
   },
 
-  // 4. 艾萨拉女王 - 战队总攻击力达到30时开启纳迦远征（此后1费发现随从）
-  BG22_HERO_007: {
-    id: 'BG22_HERO_007',
-    getHeroPowerCost: (player) => (player.heroPowerCustomData.azsharaUnlocked ? 1 : 0),
-    onStartOfTurn: (ctx) => {
-      if (ctx.player.heroPowerCustomData.azsharaUnlocked) return;
-      const totalAtk = ctx.player.board.reduce(
-        (s, m) => s + computeEffectiveStats(m, ctx.player, ctx.player.board, false, ctx.catalog).attack,
-        0,
-      );
-      if (totalAtk >= 30) {
-        ctx.player.heroPowerCustomData.azsharaUnlocked = true;
-        ctx.log('艾萨拉女王：战队总攻击力达到30，开启纳迦远征！');
-      }
-    },
-    onAnyMinionPlayed: (ctx) => {
-      if (ctx.player.heroPowerCustomData.azsharaUnlocked) return;
-      const totalAtk = ctx.player.board.reduce(
-        (s, m) => s + computeEffectiveStats(m, ctx.player, ctx.player.board, false, ctx.catalog).attack,
-        0,
-      );
-      if (totalAtk >= 30) {
-        ctx.player.heroPowerCustomData.azsharaUnlocked = true;
-        ctx.log('艾萨拉女王：战队总攻击力达到30，开启纳迦远征！');
-      }
-    },
-    onHeroPower: (ctx) => {
-      if (!ctx.player.heroPowerCustomData.azsharaUnlocked) {
-        const totalAtk = ctx.player.board.reduce(
-          (s, m) => s + computeEffectiveStats(m, ctx.player, ctx.player.board, false, ctx.catalog).attack,
-          0,
-        );
-        if (totalAtk < 30) return false;
-        ctx.player.heroPowerCustomData.azsharaUnlocked = true;
-      }
-      const nagaOpts = buildDiscoverMinionOptions(
-        ctx.state,
-        ctx.catalog,
-        ctx.player.tavernTier,
-        3,
-        (d) => d.races.includes('NAGA'),
-      );
-      const opts = nagaOpts.length > 0 ? nagaOpts : buildDiscoverMinionOptions(ctx.state, ctx.catalog, ctx.player.tavernTier, 3);
-      if (opts.length === 0) return false;
-      ctx.enqueueChoice(ctx.player, {
-        kind: 'DISCOVER_MINION',
-        title: '纳迦远征：发现一个纳迦',
-        sourceCardId: 'BG22_HERO_007',
-        options: opts,
-        effectKey: 'extra_hero_discover_to_hand',
-      });
-      return true;
-    },
-  },
+  // (已移除 艾萨拉女王 BG22_HERO_007：当前赛季无纳迦)
 
   // 5. 奥妮克希亚 - 复仇(4)：召唤雏龙并立即攻击，成长+1/+1
   BG22_HERO_305: {
