@@ -1,3 +1,22 @@
+# Hearthstone: Battlegrounds Solo Trainer (BG Trainer)
+
+An offline solo trainer for *Hearthstone Battlegrounds* built with **React 18 + TypeScript + Vite**, supporting both desktop and mobile (portrait & landscape) play.
+
+## Key Features
+
+- **Multi-Mode Training**
+  - **Standard 8-Player Match**: Full gameplay loop covering Tavern upgrades, refreshes, freezes, Triple Discoveries, and combat resolution.
+  - **APM Trial Mode**: High-APM practice for high-ceiling builds with custom boards and temporal spells; unlocks an Infinite Health (∞) option after defeating the 60-HP boss for continuous practice.
+  - **Custom High-Roll Mode**: Choose lobby minion types before selecting a matching Hero, with customizable Greater/Lesser temporal minions and custom shop setups.
+
+- **Combat & Visual Experience**
+  - **Sequential End-of-Turn Triggers**: Recreates authentic lightning triggers, Blood Gem / Dragon / Musician buff popups, and Young Murk-Eye Battlecry chain effects.
+  - **Background Win-Rate Simulator**: Built-in Web Worker Monte Carlo combat simulation displaying real-time Win / Tie / Loss odds as well as Lethal / Death probabilities.
+  - **In-Combat Hover Inspection**: Hover over any minion mid-combat to inspect real-time stat buffs and enchantments for both boards.
+
+- **Cross-Device Responsive Layout**
+  - Optimized for desktop as well as mobile portrait (auto dual-row minion layout without clipping) and landscape views.
+    
 # 炉石传说：酒馆战棋个人训练器 (BG Trainer)
 
 一款基于 React 18 + TypeScript + Vite 构建的《炉石传说》酒馆战棋单人离线训练器，支持桌面端与手机横竖屏游玩。
