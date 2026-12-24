@@ -1,6 +1,6 @@
 import trinketsRaw from '../data/trinkets-catalog.json';
 import { getMinionRaces, hasKeyword, hasTribe } from './enchantments';
-import { drawMinionFromPool, drawSpellFromPool } from './pool';
+import { drawMinionFromPool, drawSpellFromPool, isMinionLegalForLobby, isSpellLegalForLobby } from './pool';
 import { buildDiscoverMinionOptions } from './recruit';
 import { pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffAllFriendly, buffTavernPermanent } from './scripts/helpers';
@@ -432,7 +432,9 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
     if (brann) brann.racesOverride = ['MURLOC', 'DRAGON'];
     for (const m of p.board) if (m.cardId === 'BG_LOE_077') m.racesOverride = ['MURLOC', 'DRAGON'];
     for (const hc of p.hand) if (hc.kind === 'MINION' && hc.minion?.cardId === 'BG_LOE_077') hc.minion.racesOverride = ['MURLOC', 'DRAGON'];
-    const bcPool = ctx.catalog.minions.filter((m) => m.mechanics.includes('BATTLECRY') && m.techLevel <= p.tavernTier);
+    const bcPool = ctx.catalog.minions.filter(
+      (m) => m.mechanics.includes('BATTLECRY') && m.techLevel <= p.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes),
+    );
     const bcPick = pickRandom(ctx.rng, bcPool);
     if (bcPick) {
       ctx.addMinionToHand(p, bcPick.id, false, { checkTriple: true, allowOverflow: true });
@@ -721,8 +723,9 @@ export function runTrinketsOnBuy(ctx: RecruitContext, bought: MinionInstance): v
   for (const tr of getOwnedTrinkets(p)) {
     if (tr.id === 'BG36_MagicItem_840' && hasTribe(bought, 'MECHANICAL', ctx.catalog)) {
       // 秘密图纸: 在你购买一个机械后，随机获取一张消耗为（2）或以上的酒馆法术牌（不消耗酒馆法术池）
-      const candidates = ctx.catalog.tavernSpells.filter((s) => s.cost >= 2 && s.techLevel <= p.tavernTier);
-      const sp = pickRandom(ctx.rng, candidates.length > 0 ? candidates : ctx.catalog.tavernSpells.filter((s) => s.cost >= 2));
+      const allCost2Spells = ctx.catalog.tavernSpells.filter((s) => s.cost >= 2 && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
+      const candidates = allCost2Spells.filter((s) => s.techLevel <= p.tavernTier);
+      const sp = pickRandom(ctx.rng, candidates.length > 0 ? candidates : allCost2Spells);
       if (sp) ctx.addSpellToHand(p, sp.id, undefined, { allowOverflow: true });
     } else if (tr.id === 'BG35_MagicItem_713' && hasTribe(bought, 'PIRATE', ctx.catalog) && p.board[0]) {
       addPermBuff(ctx, p.board[0], 20, 20, tr.name);

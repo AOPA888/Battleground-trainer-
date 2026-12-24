@@ -556,7 +556,11 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       if (!opp) return false;
       const actual = pickRandom(ctx.rng, opp.board);
       if (!actual) return false;
-      const decoys = sampleWithoutReplacement(ctx.rng, ctx.catalog.minions.filter((m) => m.id !== actual.cardId), 2);
+      const decoys = sampleWithoutReplacement(
+        ctx.rng,
+        ctx.catalog.minions.filter((m) => m.id !== actual.cardId && isMinionLegalForLobby(m, ctx.state.activeTribes)),
+        2,
+      );
       const opts = [actual.cardId, ...decoys.map((d) => d.id)].map((id, i) => {
         const d = ctx.catalog.minionById[id] ?? ctx.catalog.timewarpedMinionById[id];
         return {
@@ -701,7 +705,9 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG34_Giant_602: { // 时空扭曲的雷: 回合开始给一张高价值辅助牌（伙伴替代）
     id: 'BG34_Giant_602',
     onStartOfTurn: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel <= Math.min(6, ctx.player.tavernTier));
+      const pool = ctx.catalog.minions.filter(
+        (m) => m.techLevel <= Math.min(6, ctx.player.tavernTier) && isMinionLegalForLobby(m, ctx.state.activeTribes),
+      );
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.addMinionToHand(ctx.player, p.id, false);

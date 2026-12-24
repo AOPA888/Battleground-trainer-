@@ -335,7 +335,9 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
         }
       }
       const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel <= ctx.player.tavernTier && (!top || m.races.includes(top)));
+      const pool = ctx.catalog.minions.filter(
+        (m) => m.techLevel <= ctx.player.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes) && (!top || m.races.includes(top)),
+      );
       const pick = pickRandom(ctx.rng, pool);
       if (pick) ctx.addMinionToHand(ctx.player, pick.id, false);
     },
@@ -518,7 +520,9 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       ctx.player.shopFrozen = false;
       ctx.player.shop = [];
       const spellSlots = Math.min(7, (TAVERN_MINION_SLOTS[ctx.player.tavernTier] ?? 4) + 1);
-      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const spells = ctx.catalog.tavernSpells.filter(
+        (s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes),
+      );
       for (let i = 0; i < spellSlots; i++) {
         const sp = pickRandom(ctx.rng, spells);
         if (sp) {
@@ -1003,7 +1007,9 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
         } else if (offer.kind === 'SPELL') {
           const curSp = ctx.catalog.spellById[offer.cardId];
           const targetTier = Math.min(6, (curSp?.techLevel ?? 1) + 1);
-          const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel === targetTier);
+          const pool = ctx.catalog.tavernSpells.filter(
+            (s) => s.techLevel === targetTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes),
+          );
           const sp = pickRandom(ctx.rng, pool);
           if (sp) {
             nextOffers.push({
@@ -1191,7 +1197,9 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BGS_Treasures_106: { // 精美金杯: 用随机的酒馆法术填满你的手牌
     id: 'BGS_Treasures_106',
     onCast: (ctx) => {
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.tavernSpells.filter(
+        (s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes),
+      );
       let added = 0;
       while (ctx.player.hand.length < MAX_HAND_SIZE) {
         const sp = pickRandom(ctx.rng, pool);

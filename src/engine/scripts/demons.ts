@@ -1,5 +1,5 @@
 import { hasTribe } from '../enchantments';
-import { returnMinionToPool } from '../pool';
+import { isSpellLegalForLobby, returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
@@ -198,7 +198,9 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
   BG37_006: {
     id: 'BG37_006',
     onAttacked: (ctx, self) => {
-      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.friendlyPlayer.tavernTier);
+      const spells = ctx.catalog.tavernSpells.filter(
+        (s) => s.techLevel <= ctx.friendlyPlayer.tavernTier && isSpellLegalForLobby(s.id, ctx.activeTribes),
+      );
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) {
         const p = pickRandom(ctx.rng, spells);

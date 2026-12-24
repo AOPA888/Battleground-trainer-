@@ -7,7 +7,7 @@ import {
   hasTribe,
 } from '../enchantments';
 import { getHumanOpponent } from '../match';
-import { drawMinionFromPool } from '../pool';
+import { drawMinionFromPool, isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
 import { applyTavernBuffsToMinion, buildDiscoverMinionOptions, sellMinion } from '../recruit';
 import { nextFloat, nextInt, pickRandom, sampleWithoutReplacement } from '../rng';
 import {
@@ -38,14 +38,15 @@ function pickPoolMinionB(
 ): string | null {
   const pool = ctx.catalog.minions.filter((m) => {
     if (exactTier !== undefined ? m.techLevel !== exactTier : m.techLevel > maxTier) return false;
+    if (!isMinionLegalForLobby(m, ctx.state.activeTribes)) return false;
     if (tribe && !m.races.includes(tribe) && !m.races.includes('ALL')) return false;
     return true;
   });
   const chosen = pickRandom(ctx.rng, pool);
   if (chosen) return chosen.id;
   if (tribe) {
-    const fallback = ctx.catalog.minions.filter((m) =>
-      exactTier !== undefined ? m.techLevel === exactTier : m.techLevel <= maxTier,
+    const fallback = ctx.catalog.minions.filter(
+      (m) => isMinionLegalForLobby(m, ctx.state.activeTribes) && (exactTier !== undefined ? m.techLevel === exactTier : m.techLevel <= maxTier),
     );
     return pickRandom(ctx.rng, fallback)?.id ?? null;
   }
@@ -139,7 +140,7 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       const realCardId = pickRandom(ctx.rng, oppBoard)?.cardId;
       const oppCardIds = new Set(oppBoard.map((m) => m.cardId));
       const decoyPool = ctx.catalog.minions.filter(
-        (m) => m.techLevel <= Math.max(1, ctx.player.tavernTier) && !oppCardIds.has(m.id),
+        (m) => m.techLevel <= Math.max(1, ctx.player.tavernTier) && !oppCardIds.has(m.id) && isMinionLegalForLobby(m, ctx.state.activeTribes),
       );
       const decoyCardId = pickRandom(ctx.rng, decoyPool)?.id ?? pickPoolMinionB(ctx, ctx.player.tavernTier);
       if (!realCardId || !decoyCardId) return false;
@@ -347,7 +348,9 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     id: 'BG34_HERO_001',
     heroPowerCost: 0,
     onHeroPower: (ctx) => {
-      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const spells = ctx.catalog.tavernSpells.filter(
+        (s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes),
+      );
       if (spells.length === 0) return false;
       const count = Math.max(4, ctx.player.shop.length || 5);
       ctx.player.shopFrozen = false;
@@ -861,7 +864,7 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       if (!ctx.friendlyPlayer.heroPowerCustomData.yshaarjReady) return;
       ctx.friendlyPlayer.heroPowerCustomData.yshaarjReady = false;
       const tier = ctx.friendlyPlayer.tavernTier;
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel === tier);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel === tier && isMinionLegalForLobby(m, ctx.activeTribes));
       const pick = pickRandom(ctx.rng, pool);
       if (!pick) return;
       ctx.summonAt(ctx.side, pick.id, ctx.friendlyBoard.length, false);
@@ -978,7 +981,9 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         );
         const pick = pickRandom(
           ctx.rng,
-          mechs.length > 0 ? mechs : ctx.catalog.minions.filter((m) => m.techLevel <= ctx.friendlyPlayer.tavernTier),
+          mechs.length > 0
+            ? mechs
+            : ctx.catalog.minions.filter((m) => m.techLevel <= ctx.friendlyPlayer.tavernTier && isMinionLegalForLobby(m, ctx.activeTribes)),
         );
         if (pick) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: pick.id });
       } else {

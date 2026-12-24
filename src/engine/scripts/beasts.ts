@@ -1,5 +1,5 @@
 import { computeEffectiveStats, getMinionName, hasTribe } from '../enchantments';
-import { returnMinionToPool } from '../pool';
+import { isMinionLegalForLobby, returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
@@ -263,7 +263,9 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
   BGS_008: {
     id: 'BGS_008',
     onDeathrattle: (ctx, self, idx) => {
-      const pool = ctx.catalog.minions.filter((m) => m.mechanics.includes('DEATHRATTLE') && m.id !== 'BGS_008');
+      const pool = ctx.catalog.minions.filter(
+        (m) => m.mechanics.includes('DEATHRATTLE') && m.id !== 'BGS_008' && isMinionLegalForLobby(m, ctx.activeTribes),
+      );
       const count = scale(2, self.isGolden);
       for (let i = 0; i < count; i++) {
         const pick = pickRandom(ctx.rng, pool);

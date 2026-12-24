@@ -404,6 +404,7 @@ export default function App() {
       simulations: 500,
       seed: (curState.rng.seed ^ (curState.turn * 997)) >>> 0,
       isGhost,
+      activeTribes: curState.activeTribes,
     };
     w.postMessage(payload);
   }, []);

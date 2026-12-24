@@ -1,6 +1,6 @@
 import { BONUS_KEYWORD_POOL } from '../constants';
 import { getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
-import { getLegalTier7Minions } from '../pool';
+import { getLegalTier7Minions, isMinionLegalForLobby } from '../pool';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import {
@@ -105,7 +105,10 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
         if (offer.kind === 'MINION' && offer.minion) {
           const curTier = ctx.catalog.minionById[offer.cardId]?.techLevel ?? 1;
           const nextTier = Math.min(6, curTier + 1);
-          const pick = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === nextTier));
+          const pick = pickRandom(
+            ctx.rng,
+            ctx.catalog.minions.filter((m) => m.techLevel === nextTier && isMinionLegalForLobby(m, ctx.state.activeTribes)),
+          );
           if (pick) {
             offer.cardId = pick.id;
             offer.frozen = false;
@@ -197,7 +200,10 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
     id: 'BG34_Treasure_607',
     onCast: (ctx) => {
       for (const tier of [1, 2, 3]) {
-        const pick = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === tier));
+        const pick = pickRandom(
+          ctx.rng,
+          ctx.catalog.minions.filter((m) => m.techLevel === tier && isMinionLegalForLobby(m, ctx.state.activeTribes)),
+        );
         if (pick) ctx.addMinionToHand(ctx.player, pick.id, false, { allowOverflow: true });
       }
     },
@@ -461,7 +467,12 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
           for (const m of p.lastKnownBoard.minions) prevIds.push(m.cardId);
         }
       }
-      const poolIds = prevIds.length > 0 ? [...new Set(prevIds)] : ctx.catalog.minions.filter((m) => m.techLevel <= 6).map((m) => m.id);
+      const poolIds =
+        prevIds.length > 0
+          ? [...new Set(prevIds)]
+          : ctx.catalog.minions
+              .filter((m) => m.techLevel <= 6 && isMinionLegalForLobby(m, ctx.state.activeTribes))
+              .map((m) => m.id);
       const picks = sampleWithoutReplacement(ctx.rng, poolIds, 3);
       if (picks.length) {
         ctx.enqueueChoice(ctx.player, {

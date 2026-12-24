@@ -493,7 +493,11 @@ export function buildRecruitContext(
         extraDrIds.push(dead.customData.copiedDeathrattleCardId);
       }
       const skelStacks = Number(dead.customData.extraSkeletonDeathrattles ?? 0);
+      const hasAnyOutDr = !!(sc?.onOutOfCombatDeathrattle || extraDrIds.length > 0 || skelStacks > 0 || dead.customData.dgFreshPerspective || dead.customData.dgMysticEssence);
       for (let rep = 0; rep < drMult; rep++) {
+        if (hasAnyOutDr) {
+          p.persistentData.totalDeathrattlesTriggered = Number(p.persistentData.totalDeathrattlesTriggered ?? 0) + 1;
+        }
         if (sc?.onOutOfCombatDeathrattle) {
           sc.onOutOfCombatDeathrattle(ctx, dead);
         }

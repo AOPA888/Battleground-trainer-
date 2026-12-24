@@ -1,5 +1,5 @@
 import { computeEffectiveStats, countDistinctBonusKeywords, getBattlecryMultiplier, getMinionName, hasTribe } from '../enchantments';
-import { returnMinionToPool } from '../pool';
+import { isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
@@ -296,7 +296,7 @@ export const MURLOC_SCRIPTS: Record<string, MinionScript> = {
       const cnt = Number(self.customData.playedCnt ?? 0) + 1;
       if (cnt >= 3) {
         self.customData.playedCnt = 0;
-        const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel === 3);
+        const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel === 3 && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
         for (let i = 0; i < scale(1, self.isGolden); i++) {
           const sp = pickRandom(ctx.rng, pool);
           if (sp) ctx.addSpellToHand(ctx.player, sp.id);

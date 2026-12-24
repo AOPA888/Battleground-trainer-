@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import sfxManifestRaw from '../../data/sfx-manifest.json';
 import timewarpedRaw from '../../data/timewarped-catalog.json';
 import { getActiveCatalog } from '../../data/catalogLoader';
 import { runAiRecruitTurn } from '../ai';
+import { simulateCombat } from '../combat';
 import { createMinionInstance } from '../enchantments';
 import {
   createMatch,
@@ -10,7 +12,9 @@ import {
   selectHumanHero,
   startRecruitTurn,
 } from '../match';
+import { isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
 import { buildRecruitContext, makeUid, playHandCard, useHeroPower } from '../recruit';
+import { createRngState } from '../rng';
 import { M1_SCRIPT_REGISTRY } from '../scripts';
 import {
   buyTimewarpOffer,
@@ -347,5 +351,93 @@ describe('Season 15 Timewarped Tavern & Tier 7', () => {
     expect(human.pendingChoices.length).toBe(2);
     expect(human.pendingChoices[0].effectKey).toBe('BG26_525_DISCOVER');
     expect(human.pendingChoices[1].effectKey).toBe('BG26_525_DISCOVER');
+  });
+
+  it('never generates off-tribe spells or minions from Gardener, Top Shelf, Timewarp spells, Sandman, Pyrotechnician, Ghoul, or Mind Muck', () => {
+    const nonUndeadTribes = ['MURLOC', 'BEAST', 'DRAGON', 'ELEMENTAL', 'PIRATE'];
+    const { state, catalog, human } = makeTwMatch({
+      seed: 808,
+      activeTribes: nonUndeadTribes,
+    });
+    human.tavernTier = 5;
+    const ctx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+
+    // 1) 鳄鱼人园丁 (BG37_022): must NEVER grant 邪恶仪式 (BG37_900) or any illegal spell in a non-Undead lobby
+    const gardener = createMinionInstance(makeUid(state, 'g'), catalog, 'BG37_022', false);
+    const dummyMinion = createMinionInstance(makeUid(state, 'd'), catalog, catalog.minions.find((m) => m.techLevel === 1)!.id, false);
+    for (let i = 0; i < 100; i++) {
+      human.hand = [];
+      for (let p = 0; p < 3; p++) {
+        M1_SCRIPT_REGISTRY.minions.BG37_022.onAnyMinionPlayed!(ctx, gardener, dummyMinion);
+      }
+      for (const hc of human.hand) {
+        expect(hc.cardId).not.toBe('BG37_900');
+        expect(isSpellLegalForLobby(hc.cardId, nonUndeadTribes)).toBe(true);
+      }
+    }
+
+    // 2) 顶尖好酒 (BG28_849), 游荡摧心怪 (BG36_100), 生火专家 (BG28_595), 时空扭曲招募新人 (BG34_Treasure_607), 时空扭曲酒馆异变 (BG34_Treasure_900)
+    const pyro = createMinionInstance(makeUid(state, 'py'), catalog, 'BG28_595', false);
+    const muck = createMinionInstance(makeUid(state, 'mk'), catalog, 'BG36_100', false);
+    for (let i = 0; i < 30; i++) {
+      human.hand = [];
+      ctx.castSpellEffect(human, 'BG28_849');
+      for (const o of human.shop) {
+        if (o.kind === 'SPELL') expect(isSpellLegalForLobby(o.cardId, nonUndeadTribes)).toBe(true);
+        if (o.kind === 'MINION') expect(isMinionLegalForLobby(catalog.minionById[o.cardId], nonUndeadTribes)).toBe(true);
+      }
+      ctx.castSpellEffect(human, 'BG34_Treasure_900');
+      for (const o of human.shop) {
+        if (o.kind === 'MINION') expect(isMinionLegalForLobby(catalog.minionById[o.cardId], nonUndeadTribes)).toBe(true);
+      }
+      ctx.castSpellEffect(human, 'BG34_Treasure_607');
+      M1_SCRIPT_REGISTRY.minions.BG28_595.onEndOfTurn!(ctx, pyro);
+      M1_SCRIPT_REGISTRY.minions.BG36_100.onSell!(ctx, muck);
+      for (const hc of human.hand) {
+        if (hc.kind === 'SPELL') expect(isSpellLegalForLobby(hc.cardId, nonUndeadTribes)).toBe(true);
+        if (hc.kind === 'MINION') expect(isMinionLegalForLobby(catalog.minionById[hc.cardId], nonUndeadTribes)).toBe(true);
+      }
+    }
+
+    // 3) Combat generators: 阴森巨蟒 (BGS_008) & 散漫的睡魔 (BG37_006)
+    const opp = state.players[1];
+    const coiler = createMinionInstance(makeUid(state, 'c'), catalog, 'BGS_008', false);
+    const sandman = createMinionInstance(makeUid(state, 's'), catalog, 'BG37_006', false);
+    const enemyBig = createMinionInstance(makeUid(state, 'e'), catalog, 'BG_LOE_077', false);
+    enemyBig.baseAttack = 20;
+    enemyBig.baseHealth = 50;
+    human.board = [sandman, coiler];
+    opp.board = [enemyBig];
+    for (let i = 0; i < 20; i++) {
+      const res = simulateCombat(human, opp, catalog, M1_SCRIPT_REGISTRY, createRngState(9000 + i), 8, 8, {
+        recordEvents: true,
+        activeTribes: nonUndeadTribes,
+      });
+      for (const gc of res.generatedCardsA ?? []) {
+        if (gc.kind === 'SPELL') expect(isSpellLegalForLobby(gc.cardId, nonUndeadTribes)).toBe(true);
+        if (gc.kind === 'MINION') {
+          const def = catalog.minionById[gc.cardId];
+          if (def) expect(isMinionLegalForLobby(def, nonUndeadTribes)).toBe(true);
+        }
+      }
+      expect(Number(res.persistentDataPatchA?.totalDeathrattlesTriggered ?? 0)).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('references only .mp3 files in sfx-manifest.json', () => {
+    const manifest = sfxManifestRaw as {
+      slots: Record<string, string>;
+      voices: Record<string, string[]>;
+      pools?: Record<string, string[]>;
+    };
+    const urls: string[] = [
+      ...Object.values(manifest.slots),
+      ...Object.values(manifest.voices).flat(),
+      ...Object.values(manifest.pools ?? {}).flat(),
+    ];
+    expect(urls.length).toBeGreaterThan(50);
+    for (const url of urls) {
+      expect(url.endsWith('.mp3')).toBe(true);
+    }
   });
 });

@@ -79,40 +79,48 @@ function getCtx(): AudioContext | null {
   }
 }
 
-function getBgmElements(): { recruit: HTMLAudioElement | null; combat: HTMLAudioElement | null } {
-  if (typeof window === 'undefined') return { recruit: null, combat: null };
-  if (!bgmRecruitEl && manifest.slots.bgmRecruit) {
-    bgmRecruitEl = new Audio(manifest.slots.bgmRecruit);
-    bgmRecruitEl.loop = true;
-    bgmRecruitEl.preload = 'auto';
+function ensureBgmElement(kind: 'recruit' | 'combat'): HTMLAudioElement | null {
+  if (typeof window === 'undefined') return null;
+  if (kind === 'recruit') {
+    if (!bgmRecruitEl && manifest.slots.bgmRecruit) {
+      bgmRecruitEl = new Audio(manifest.slots.bgmRecruit);
+      bgmRecruitEl.loop = true;
+      bgmRecruitEl.preload = 'none';
+    }
+    return bgmRecruitEl;
   }
   if (!bgmCombatEl && manifest.slots.bgmCombat) {
     bgmCombatEl = new Audio(manifest.slots.bgmCombat);
     bgmCombatEl.loop = true;
-    bgmCombatEl.preload = 'auto';
+    bgmCombatEl.preload = 'none';
   }
-  return { recruit: bgmRecruitEl, combat: bgmCombatEl };
+  return bgmCombatEl;
 }
 
 function applyBgmVolumes(): void {
-  const { recruit, combat } = getBgmElements();
   const targetVol = volumes.muted ? 0 : curveVol(volumes.bgmVolume, MASTER_BGM_BUS);
-  if (recruit) {
-    if (bgmMode === 'recruit' && unlocked && targetVol > 0) {
+  if (bgmMode === 'recruit' && unlocked && targetVol > 0) {
+    const recruit = ensureBgmElement('recruit');
+    if (recruit) {
       recruit.volume = targetVol;
       if (recruit.paused) void recruit.play().catch(() => {});
-    } else {
-      recruit.volume = 0;
-      if (!recruit.paused && (bgmMode !== 'recruit' || volumes.muted || targetVol === 0)) recruit.pause();
+    }
+  } else if (bgmRecruitEl) {
+    bgmRecruitEl.volume = 0;
+    if (!bgmRecruitEl.paused && (bgmMode !== 'recruit' || volumes.muted || targetVol === 0)) {
+      bgmRecruitEl.pause();
     }
   }
-  if (combat) {
-    if (bgmMode === 'combat' && unlocked && targetVol > 0) {
+  if (bgmMode === 'combat' && unlocked && targetVol > 0) {
+    const combat = ensureBgmElement('combat');
+    if (combat) {
       combat.volume = targetVol;
       if (combat.paused) void combat.play().catch(() => {});
-    } else {
-      combat.volume = 0;
-      if (!combat.paused && (bgmMode !== 'combat' || volumes.muted || targetVol === 0)) combat.pause();
+    }
+  } else if (bgmCombatEl) {
+    bgmCombatEl.volume = 0;
+    if (!bgmCombatEl.paused && (bgmMode !== 'combat' || volumes.muted || targetVol === 0)) {
+      bgmCombatEl.pause();
     }
   }
   if (ropeEl) {
@@ -144,58 +152,6 @@ async function loadBuffer(url: string): Promise<AudioBuffer | null> {
 
   loadingUrls.set(url, task);
   return task;
-}
-
-function preloadCoreSlots(): void {
-  const keys = [
-    'buy',
-    'buyCardAdd',
-    'sell',
-    'refresh',
-    'refreshFlip',
-    'upgrade',
-    'levelUp',
-    'freeze',
-    'unfreeze',
-    'playMinion',
-    'playSpell',
-    'magnetic',
-    'magneticLink',
-    'cardHover',
-    'heroPower',
-    'heroPowerFlip',
-    'discover',
-    'endTurn',
-    'endTurnDown',
-    'buttonClick',
-    'buttonHover',
-    'error',
-    'triple',
-    'crowdCheer',
-    'attackLight',
-    'attackMedium',
-    'attackHeavy',
-    'shieldBreak',
-    'venom',
-    'deathrattle',
-    'reborn',
-    'death',
-    'buff',
-    'heroHit',
-  ];
-  for (const k of keys) {
-    const url = manifest.slots[k];
-    if (url) void loadBuffer(url);
-  }
-  const poolKeys = ['boardTap', 'woodTap', 'brazierTap', 'minionDrop', 'drawDeal', 'cardPickup'];
-  for (const pk of poolKeys) {
-    const pool = manifest.pools?.[pk];
-    if (pool) {
-      for (const url of pool) {
-        void loadBuffer(url);
-      }
-    }
-  }
 }
 
 function playUrl(url: string, gainScale = 1.0, playbackRate = 1.0): void {

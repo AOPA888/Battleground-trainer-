@@ -1,4 +1,5 @@
 import { computeEffectiveStats, hasTribe } from '../enchantments';
+import { isSpellLegalForLobby } from '../pool';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
 import { addPermBuff, buffAllFriendly, scale } from './helpers';
@@ -106,7 +107,7 @@ export const ABERRATION_SCRIPTS: Record<string, MinionScript> = {
   BG36_100: { // 游荡摧心怪 (1/3) 出售时：随机获取2张酒馆法术牌。施放其中一张时弃掉另一张。（金色两对：获取4张，用2弃2）
     id: 'BG36_100',
     onSell: (ctx, self) => {
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
       const pairs = scale(1, self.isGolden);
       for (let pairIdx = 0; pairIdx < pairs; pairIdx++) {
         const grp = ctx.nextUid('ld');
@@ -362,7 +363,7 @@ export function resolveAberrationChoice(
   if (effectKey === 'BG36_311_DISCARD') {
     const n = ctx.discardHandCard(ctx.player, option.handUid, false);
     if (n > 0) {
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
       for (let i = 0; i < Number(effectData?.count ?? 1); i++) {
         const sp = pickRandom(ctx.rng, pool);
         if (sp) ctx.addSpellToHand(ctx.player, sp.id);

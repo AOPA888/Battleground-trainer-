@@ -13,6 +13,7 @@ export interface OddsWorkerRequest {
   simulations: number;
   seed: number;
   isGhost?: boolean;
+  activeTribes?: string[];
 }
 
 export interface OddsWorkerResponse {
@@ -23,7 +24,7 @@ export interface OddsWorkerResponse {
 const catalog = getActiveCatalog();
 
 self.onmessage = (evt: MessageEvent<OddsWorkerRequest>) => {
-  const { requestId, playerA, playerB, turn, livingPlayerCount, simulations, seed, isGhost } = evt.data;
+  const { requestId, playerA, playerB, turn, livingPlayerCount, simulations, seed, isGhost, activeTribes } = evt.data;
   const start = performance.now();
   const n = Math.max(50, Math.min(2000, simulations || 500));
 
@@ -43,6 +44,7 @@ self.onmessage = (evt: MessageEvent<OddsWorkerRequest>) => {
     const res = simulateCombat(playerA, playerB, catalog, M1_SCRIPT_REGISTRY, rng, turn, livingPlayerCount, {
       recordEvents: false,
       isGhost,
+      activeTribes,
     });
     if (res.winnerId === null) {
       ties++;

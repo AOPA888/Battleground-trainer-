@@ -1,4 +1,5 @@
 import { computeEffectiveStats, hasTribe } from '../enchantments';
+import { isSpellLegalForLobby } from '../pool';
 import { pickRandom } from '../rng';
 import { addPermBuff, buffAllFriendly, findMinionByUid, scale } from './helpers';
 import type { MinionScript } from './registry';
@@ -13,7 +14,9 @@ export const DRAGON_SCRIPTS: Record<string, MinionScript> = {
   BG34_634t: { // 蓝色多彩幼龙 (4/4): 战吼：随机获取一张消耗2枚铸币的酒馆法术牌。
     id: 'BG34_634t',
     onBattlecry: (ctx, self) => {
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.cost === 2 && s.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.tavernSpells.filter(
+        (s) => s.cost === 2 && s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes),
+      );
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.addSpellToHand(ctx.player, p.id);
@@ -208,7 +211,9 @@ export const DRAGON_SCRIPTS: Record<string, MinionScript> = {
   BG28_595: { // 生火专家 (8/8) 在你的回合结束时，随机获取2张酒馆法术牌。
     id: 'BG28_595',
     onEndOfTurn: (ctx, self) => {
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.tavernSpells.filter(
+        (s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes),
+      );
       for (let i = 0; i < scale(2, self.isGolden); i++) {
         const sp = pickRandom(ctx.rng, pool);
         if (sp) ctx.addSpellToHand(ctx.player, sp.id);

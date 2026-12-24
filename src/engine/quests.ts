@@ -1,3 +1,4 @@
+import { isSpellLegalForLobby } from './pool';
 import { pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffTavernCurrent } from './scripts/helpers';
 import type { CombatContext, RecruitContext } from './scripts/registry';
@@ -265,9 +266,10 @@ export function runDenathriusRewardStartOfTurn(ctx: RecruitContext): void {
       }
     }
   } else if (rid === 'BG28_Reward_515') {
-    const legalSpells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= p.tavernTier);
+    const allLegalSpells = ctx.catalog.tavernSpells.filter((s) => isSpellLegalForLobby(s.id, ctx.state.activeTribes));
+    const legalSpells = allLegalSpells.filter((s) => s.techLevel <= p.tavernTier);
     for (let i = 0; i < 3; i++) {
-      const sp = pickRandom(ctx.rng, legalSpells.length ? legalSpells : ctx.catalog.tavernSpells);
+      const sp = pickRandom(ctx.rng, legalSpells.length ? legalSpells : allLegalSpells);
       if (sp) ctx.addSpellToHand(p, sp.id);
     }
     ctx.log('铭文珍藏：随机获取了 3 张酒馆法术牌！');

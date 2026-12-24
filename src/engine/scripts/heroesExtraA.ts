@@ -6,7 +6,7 @@ import {
   getMinionRaces,
   hasTribe,
 } from '../enchantments';
-import { getLegalTier7Minions, returnMinionToPool } from '../pool';
+import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { applyDarkGiftToMinion, attachDarkGiftsToOptions } from '../timewarped';
@@ -27,14 +27,15 @@ function pickPoolMinion(
 ): string | null {
   const pool = ctx.catalog.minions.filter((m) => {
     if (exactTier !== undefined ? m.techLevel !== exactTier : m.techLevel > maxTier) return false;
+    if (!isMinionLegalForLobby(m, ctx.state.activeTribes)) return false;
     if (tribe && !m.races.includes(tribe) && !m.races.includes('ALL')) return false;
     return true;
   });
   const chosen = pickRandom(ctx.rng, pool);
   if (chosen) return chosen.id;
   if (tribe) {
-    const fallback = ctx.catalog.minions.filter((m) =>
-      exactTier !== undefined ? m.techLevel === exactTier : m.techLevel <= maxTier,
+    const fallback = ctx.catalog.minions.filter(
+      (m) => isMinionLegalForLobby(m, ctx.state.activeTribes) && (exactTier !== undefined ? m.techLevel === exactTier : m.techLevel <= maxTier),
     );
     return pickRandom(ctx.rng, fallback)?.id ?? null;
   }
@@ -741,7 +742,9 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     id: 'BG28_HERO_801',
     heroPowerCost: 1,
     onHeroPower: (ctx) => {
-      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const spells = ctx.catalog.tavernSpells.filter(
+        (s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes),
+      );
       const pick = pickRandom(ctx.rng, spells);
       if (!pick) return false;
       ctx.addSpellToHand(ctx.player, pick.id);
@@ -1013,8 +1016,9 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
           ctx.player.heroPowerCustomData.galeTurns = 0;
           ctx.player.heroPowerCustomData.galeRoute = '';
           if (route === 'westfall') {
-            const oneCostSpells = ctx.catalog.tavernSpells.filter((s) => s.cost === 1 && s.techLevel <= ctx.player.tavernTier);
-            const fallbackOneCost = oneCostSpells.length > 0 ? oneCostSpells : ctx.catalog.tavernSpells.filter((s) => s.cost === 1);
+            const allOneCost = ctx.catalog.tavernSpells.filter((s) => s.cost === 1 && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
+            const oneCostSpells = allOneCost.filter((s) => s.techLevel <= ctx.player.tavernTier);
+            const fallbackOneCost = oneCostSpells.length > 0 ? oneCostSpells : allOneCost;
             const sp = pickRandom(ctx.rng, fallbackOneCost);
             if (sp) {
               ctx.addSpellToHand(ctx.player, sp.id);

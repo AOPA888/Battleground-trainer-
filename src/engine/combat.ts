@@ -765,6 +765,9 @@ export function simulateCombat(
             const deadStats = computeEffectiveStats(d.m, getPlayer(side), getBoard(side), true, catalog);
             for (let t = 0; t < mult; t++) {
               const beforeLen = getBoard(side).length;
+              const sidePlayer = getPlayer(side);
+              sidePlayer.persistentData.totalDeathrattlesTriggered =
+                Number(sidePlayer.persistentData.totalDeathrattlesTriggered ?? 0) + 1;
               // 1a) Innate card Deathrattle FIRST (e.g. summon skeletons/tokens)
               if (sc?.onDeathrattle) {
                 emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 的亡语`, { side, actorUid: d.m.uid });
