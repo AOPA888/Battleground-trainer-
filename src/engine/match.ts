@@ -1,7 +1,7 @@
 import { APM_BANNED_HERO_IDS, BASE_HERO_HEALTH, START_GOLD, TAVERN_UPGRADE_BASE_COST, getBaseMaxGoldForTurn, isHeroLegalForLobby } from './constants';
 import { computeEffectiveStats, createMinionInstance, getEffectiveHeroId, getMinionName, getMinionRaces, getMinionTechLevel } from './enchantments';
 import { NOOP_SEASONAL_PLUGIN, type SeasonalMechanicPlugin } from './plugins/seasonalPlugin';
-import { initPools, returnEliminatedPlayerToPools, returnShopToPools } from './pool';
+import { initPools, isMinionLegalForLobby, returnEliminatedPlayerToPools, returnShopToPools } from './pool';
 import { buildRecruitContext, createDefaultTurnCounters, makeUid, rollShopOffers, runEndOfTurnEffects } from './recruit';
 import { createRngState, pickRandom, sampleWithoutReplacement, shuffleInPlace } from './rng';
 import { simulateCombat } from './combat';
@@ -661,7 +661,7 @@ export function startRecruitTurn(
         const left = Number(hc.customData.turnsLeft ?? 5) - 1;
         if (left <= 0) {
           p.hand.splice(i, 1);
-          const tribalMinions = catalog.minions.filter((d) => d.races.length > 0 && d.techLevel <= p.tavernTier);
+          const tribalMinions = catalog.minions.filter((d) => d.races.length > 0 && d.techLevel <= p.tavernTier && isMinionLegalForLobby(d, state.activeTribes));
           const picked = pickRandom(state.rng, tribalMinions);
           if (picked) {
             ctx.addMinionToHand(p, picked.id, true, { checkTriple: false });
@@ -698,7 +698,7 @@ export function startRecruitTurn(
         if (offer.kind === 'MINION' && offer.minion) {
           const curTier = catalog.minionById[offer.cardId]?.techLevel ?? 1;
           const nextTier = Math.min(6, curTier + evolveStacks);
-          const pick = pickRandom(state.rng, catalog.minions.filter((m) => m.techLevel === nextTier));
+          const pick = pickRandom(state.rng, catalog.minions.filter((m) => m.techLevel === nextTier && isMinionLegalForLobby(m, state.activeTribes)));
           if (pick) {
             offer.cardId = pick.id;
             offer.frozen = false;
@@ -1049,6 +1049,7 @@ export function endHumanRecruitAndRunCombats(
     const result = simulateCombat(sideA, combatSideB, catalog, registry, state.rng, state.turn, livingCountBefore, {
       recordEvents: isHumanMatch,
       isGhost,
+      activeTribes: state.activeTribes,
     });
 
     if (isHumanMatch) {

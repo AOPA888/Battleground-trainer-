@@ -1,6 +1,6 @@
 import { MAX_HAND_SIZE, TAVERN_MINION_SLOTS } from '../constants';
 import { computeEffectiveStats, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, getMinionTechLevel, hasKeyword, hasTribe } from '../enchantments';
-import { returnMinionToPool, returnShopToPools } from '../pool';
+import { isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool, returnShopToPools } from '../pool';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { enqueueDarkmoonPrizeChoice } from '../timewarped';
@@ -94,7 +94,7 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BG28_504: { // 招募新人 (2g)
     id: 'BG28_504',
     onCast: (ctx) => {
-      const p = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === 1));
+      const p = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === 1 && isMinionLegalForLobby(m, ctx.state.activeTribes)));
       if (p) ctx.addMinionToHand(ctx.player, p.id, false);
     },
   },
@@ -213,7 +213,7 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       if (!t) return;
       const curTier = getMinionTechLevel(t, ctx.catalog);
       const nextTier = Math.min(6, curTier + 1);
-      const nextDef = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === nextTier));
+      const nextDef = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === nextTier && isMinionLegalForLobby(m, ctx.state.activeTribes)));
       if (!nextDef) return;
       const st = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
       const KNOWN_KWS = new Set<Keyword>([
@@ -937,7 +937,7 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
     id: 'BGS_Treasures_033',
     onCast: (ctx) => {
       ctx.player.persistentData.extraShopSlots = Number(ctx.player.persistentData.extraShopSlots ?? 0) + 1;
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel <= ctx.player.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes));
       const def = pickRandom(ctx.rng, pool);
       if (def) {
         const m = ctx.createMinion(def.id, false);
@@ -964,8 +964,8 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BGS_Treasures_100: { // 摊开的秘典: 随机获取一张消耗为（2）或以上的酒馆法术牌
     id: 'BGS_Treasures_100',
     onCast: (ctx) => {
-      const cands = ctx.catalog.tavernSpells.filter((s) => s.cost >= 2 && s.techLevel <= ctx.player.tavernTier);
-      const pick = pickRandom(ctx.rng, cands.length > 0 ? cands : ctx.catalog.tavernSpells.filter((s) => s.cost >= 2));
+      const cands = ctx.catalog.tavernSpells.filter((s) => s.cost >= 2 && s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
+      const pick = pickRandom(ctx.rng, cands.length > 0 ? cands : ctx.catalog.tavernSpells.filter((s) => s.cost >= 2 && isSpellLegalForLobby(s.id, ctx.state.activeTribes)));
       if (pick) ctx.addSpellToHand(ctx.player, pick.id);
     },
   },
@@ -986,7 +986,7 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
         if (offer.kind === 'MINION' && offer.minion) {
           const curTier = getMinionTechLevel(offer.minion, ctx.catalog);
           const targetTier = Math.min(6, curTier + 1);
-          const pool = ctx.catalog.minions.filter((m) => m.techLevel === targetTier);
+          const pool = ctx.catalog.minions.filter((m) => m.techLevel === targetTier && isMinionLegalForLobby(m, ctx.state.activeTribes));
           const def = pickRandom(ctx.rng, pool);
           if (def) {
             returnMinionToPool(ctx.state, offer.cardId, 1);

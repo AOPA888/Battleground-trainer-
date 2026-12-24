@@ -1,4 +1,5 @@
 import { BONUS_KEYWORD_POOL, MAX_BOARD_SIZE, getDamageCap } from './constants';
+import { isMinionLegalForLobby, isSpellLegalForLobby } from './pool';
 import {
   cloneMinionInstance,
   computeEffectiveStats,
@@ -67,6 +68,7 @@ function cloneForCombat(m: MinionInstance, uid: string): MinionInstance {
 export interface CombatSimulationOptions {
   recordEvents?: boolean;
   isGhost?: boolean;
+  activeTribes?: string[];
 }
 
 export function simulateCombat(
@@ -81,6 +83,7 @@ export function simulateCombat(
 ): CombatResult {
   const recordEvents = opts?.recordEvents ?? true;
   const isGhost = opts?.isGhost ?? false;
+  const activeTribes = opts?.activeTribes && opts.activeTribes.length > 0 ? opts.activeTribes : catalog.activeTribes;
 
   let uidSeq = 1;
   const nextUid = (prefix = 'c') => `${prefix}_${uidSeq++}`;
@@ -179,6 +182,7 @@ export function simulateCombat(
 
   const makeCtx = (side: 'A' | 'B'): CombatContext => ({
     catalog,
+    activeTribes,
     rng,
     turn,
     side,
@@ -825,7 +829,7 @@ export function simulateCombat(
                 pl.persistentData.nextTurnFreeRefreshes = Number(pl.persistentData.nextTurnFreeRefreshes ?? 0) + 2;
               }
               if (d.m.customData.dgMysticEssence) {
-                const sp = pickRandom(rng, catalog.tavernSpells.filter((s) => s.techLevel <= getPlayer(side).tavernTier));
+                const sp = pickRandom(rng, catalog.tavernSpells.filter((s) => s.techLevel <= getPlayer(side).tavernTier && isSpellLegalForLobby(s.id, activeTribes)));
                 if (sp) makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: sp.id });
               }
               if (d.m.customData.dgOffensiveSacrifice) {
@@ -1197,7 +1201,7 @@ export function simulateCombat(
         makeCtx(atkSide).queueHandCard(atkSide, { kind: 'SPELL', cardId: 'BG20_GEM' });
       }
       if (attacker.customData.dgCharisma) {
-        const pick = pickRandom(rng, catalog.minions.filter((c) => c.techLevel <= atkPlayer.tavernTier));
+        const pick = pickRandom(rng, catalog.minions.filter((c) => c.techLevel <= atkPlayer.tavernTier && isMinionLegalForLobby(c, activeTribes)));
         if (pick) makeCtx(atkSide).queueHandCard(atkSide, { kind: 'MINION', cardId: pick.id });
       }
       const isRallyAtk = Boolean(atkScript?.isRally || attacker.customData.dgConsanguinity || attacker.customData.dgCharisma || catalog.minionById[attacker.cardId]?.mechanics.includes('BACON_RALLY'));

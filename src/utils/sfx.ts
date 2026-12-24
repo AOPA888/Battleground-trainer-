@@ -265,9 +265,6 @@ export function setAudioVolumes(next: Partial<AudioVolumes>): void {
 
 export function unlockAudio(): void {
   const ctx = getCtx();
-  if (!unlocked) {
-    preloadCoreSlots();
-  }
   if (ctx?.state === 'running') {
     unlocked = true;
   } else if (ctx) {

@@ -6,6 +6,7 @@ import {
   hasKeyword,
   hasTribe,
 } from '../enchantments';
+import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { attachDarkGiftsToOptions, isTimewarpedCardLegalForLobby } from '../timewarped';
@@ -87,7 +88,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_522',
     activateCost: 1,
     onActivate: (ctx, self) => {
-      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
       const groups = self.isGolden ? 2 : 1;
       for (let g = 0; g < groups; g++) {
         const grp = ctx.nextUid('ld');
@@ -595,7 +596,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_805',
     activateCost: 2,
     onActivate: (ctx, self) => {
-      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier);
+      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
       const sp = pickRandom(ctx.rng, spells);
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const m = ctx.createMinion('BG22_403', false, { baseAttack: 1, baseHealth: 1 });
@@ -622,7 +623,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onAnyMinionSold: (ctx, self, sold) => {
       const tier = ctx.catalog.minionById[sold.cardId]?.techLevel ?? 1;
       if (tier !== 2) return;
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 1);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 1 && isMinionLegalForLobby(m, ctx.state.activeTribes));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.addMinionToHand(ctx.player, p.id, false);
@@ -634,7 +635,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG34_Giant_594: { // 时空扭曲绿植: 回合结束获取当前等级随机随从
     id: 'BG34_Giant_594',
     onEndOfTurn: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel === ctx.player.tavernTier);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel === ctx.player.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.addMinionToHand(ctx.player, p.id, false);
@@ -759,10 +760,11 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onSell: (ctx, self) => {
       const maxTier = ctx.player.tavernTier >= 7 ? 7 : 6;
       const tier = Math.min(maxTier, Number(self.customData.scoutTier ?? 2));
+      const legalT7 = getLegalTier7Minions(ctx.catalog, ctx.state.activeTribes);
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const rawOpts =
-          tier >= 7 && ctx.catalog.tier7Minions.length > 0
-            ? sampleWithoutReplacement(ctx.rng, ctx.catalog.tier7Minions, Math.min(3, ctx.catalog.tier7Minions.length)).map((m) => ({
+          tier >= 7 && legalT7.length > 0
+            ? sampleWithoutReplacement(ctx.rng, legalT7, Math.min(3, legalT7.length)).map((m) => ({
                 id: m.id,
                 kind: 'MINION' as const,
                 cardId: m.id,
@@ -804,7 +806,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     avengeThreshold: 3,
     onAvenge: (ctx, self) => {
       const pool = ctx.catalog.timewarpedMinor.filter(
-        (c) => c.cost === 1 && c.kind !== 'HERO_POWER_SPELL' && isTimewarpedCardLegalForLobby(c, ctx.catalog.activeTribes, true),
+        (c) => c.cost === 1 && c.kind !== 'HERO_POWER_SPELL' && isTimewarpedCardLegalForLobby(c, ctx.activeTribes, true),
       );
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);

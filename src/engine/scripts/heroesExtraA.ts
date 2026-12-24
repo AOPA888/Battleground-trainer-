@@ -6,7 +6,7 @@ import {
   getMinionRaces,
   hasTribe,
 } from '../enchantments';
-import { returnMinionToPool } from '../pool';
+import { getLegalTier7Minions, returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { applyDarkGiftToMinion, attachDarkGiftsToOptions } from '../timewarped';
@@ -601,7 +601,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
       if (ctx.state.turn === 1 && !ctx.player.heroPowerCustomData.thorimDone) {
         ctx.player.heroPowerCustomData.thorimDone = true;
         ctx.player.heroPowerCustomData.thorimSpent = 0;
-        const t7 = ctx.catalog.tier7Minions;
+        const t7 = getLegalTier7Minions(ctx.catalog, ctx.state.activeTribes);
         const picks = sampleWithoutReplacement(ctx.rng, t7, Math.min(3, t7.length));
         if (picks.length > 0) {
           ctx.enqueueChoice(ctx.player, {

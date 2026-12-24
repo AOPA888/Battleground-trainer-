@@ -1,6 +1,6 @@
 import { computeEffectiveStats, createMinionInstance, getBattlecryMultiplier, getMinionName, hasTribe } from '../enchantments';
 import { getHumanOpponent } from '../match';
-import { returnMinionToPool, returnShopToPools } from '../pool';
+import { isMinionLegalForLobby, returnMinionToPool, returnShopToPools } from '../pool';
 import { applyTavernBuffsToMinion, buildDiscoverMinionOptions, isValidTarget, makeUid } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import type { ChoiceOption } from '../types';
@@ -232,7 +232,7 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
       if (fIdx >= 0) {
         const cur = ctx.player.board[fIdx];
         const tier = ctx.catalog.minionById[cur.cardId]?.techLevel ?? 1;
-        const pick = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === tier && m.id !== cur.cardId));
+        const pick = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === tier && m.id !== cur.cardId && isMinionLegalForLobby(m, ctx.state.activeTribes)));
         if (!pick) return false;
         ctx.player.board[fIdx] = createMinionInstance(makeUid(ctx.state, 'ml'), ctx.catalog, pick.id, cur.isGolden);
         return true;
@@ -241,7 +241,7 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
       if (sIdx >= 0) {
         const cur = ctx.player.shop[sIdx];
         const tier = ctx.catalog.minionById[cur.cardId]?.techLevel ?? 1;
-        const pick = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === tier && m.id !== cur.cardId));
+        const pick = pickRandom(ctx.rng, ctx.catalog.minions.filter((m) => m.techLevel === tier && m.id !== cur.cardId && isMinionLegalForLobby(m, ctx.state.activeTribes)));
         if (!pick) return false;
         ctx.player.shop[sIdx] = {
           uid: ctx.nextUid('ml'),

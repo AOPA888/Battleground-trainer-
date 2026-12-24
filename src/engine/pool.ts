@@ -48,6 +48,36 @@ export const SPELL_TRIBE_REQUIREMENT: Record<string, string> = {
   BG34_888: 'UNDEAD', // 惊扰墓穴
 };
 
+export function isMinionLegalForLobby(
+  def: { id: string; races?: string[] },
+  activeTribes?: readonly string[],
+): boolean {
+  if (!activeTribes || activeTribes.length === 0) return true;
+  const assocTribe = MINION_ASSOCIATED_TRIBE[def.id];
+  if (assocTribe && !activeTribes.includes(assocTribe)) return false;
+  const races = def.races ?? [];
+  if (races.length === 0 || races.includes('NEUTRAL') || races.includes('ALL')) return true;
+  return races.some((r) => activeTribes.includes(r));
+}
+
+export function isSpellLegalForLobby(
+  spellId: string,
+  activeTribes?: readonly string[],
+): boolean {
+  if (!activeTribes || activeTribes.length === 0) return true;
+  const reqTribe = SPELL_TRIBE_REQUIREMENT[spellId];
+  if (reqTribe && !activeTribes.includes(reqTribe)) return false;
+  return true;
+}
+
+export function getLegalTier7Minions(
+  catalog: ActiveCatalog,
+  activeTribes?: readonly string[],
+): SyncedMinionDef[] {
+  const legal = catalog.tier7Minions.filter((m) => isMinionLegalForLobby(m, activeTribes));
+  return legal.length > 0 ? legal : catalog.tier7Minions;
+}
+
 export function initPools(
   catalog: ActiveCatalog,
   activeTribes?: string[],

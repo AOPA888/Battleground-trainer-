@@ -53,6 +53,7 @@ export interface RecruitContext {
 
 export interface CombatContext {
   catalog: ActiveCatalog;
+  activeTribes: string[];
   rng: RngState;
   turn: number;
   side: 'A' | 'B';

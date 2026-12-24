@@ -28,6 +28,9 @@ import {
 import {
   drawMinionFromPool,
   drawSpellFromPool,
+  getLegalTier7Minions,
+  isMinionLegalForLobby,
+  isSpellLegalForLobby,
   returnMinionToPool,
   returnShopToPools,
   returnSpellToPool,
@@ -504,7 +507,7 @@ export function buildRecruitContext(
           p.turnCounters.nextRefreshFreeCount += 2;
         }
         if (dead.customData.dgMysticEssence) {
-          const sp = pickRandom(ctx.rng, catalog.tavernSpells.filter((s) => s.techLevel <= p.tavernTier));
+          const sp = pickRandom(ctx.rng, catalog.tavernSpells.filter((s) => s.techLevel <= p.tavernTier && isSpellLegalForLobby(s.id, state.activeTribes)));
           if (sp) ctx.addSpellToHand(p, sp.id);
         }
       }
@@ -547,7 +550,7 @@ export function buildRecruitContext(
         target.customData.dgAffinity = nextTick;
         if (nextTick % 2 === 1) {
           const races = getMinionRaces(target, catalog).filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
-          const pool = catalog.minions.filter((c) => c.techLevel <= p.tavernTier && (races.length === 0 || c.races.some((r) => races.includes(r))));
+          const pool = catalog.minions.filter((c) => c.techLevel <= p.tavernTier && isMinionLegalForLobby(c, state.activeTribes) && (races.length === 0 || c.races.some((r) => races.includes(r))));
           for (let i = 0; i < mult; i++) {
             const pick = pickRandom(ctx.rng, pool);
             if (pick) ctx.addMinionToHand(p, pick.id, false);
@@ -925,7 +928,7 @@ export function rollShopOffers(
     if (picked.id === 'LEGENDARY_T7') {
       // Official Wondrous Wisdomball: strictly 1 Tier 7 minion + high-tier minions
       const t7Count = 1;
-      const t7 = pickRandom(state.rng, catalog.tier7Minions);
+      const t7 = pickRandom(state.rng, getLegalTier7Minions(catalog, state.activeTribes));
       if (t7) pushShopMinion(t7.id, false);
       const hiTier = Math.min(6, player.tavernTier + 1);
       for (let i = t7Count; i < minionsToAdd; i++) {
@@ -944,8 +947,8 @@ export function rollShopOffers(
       return;
     }
     if (picked.id === 'ALL_SPELLS') {
-      const hiSpells = catalog.tavernSpells.filter((s) => s.techLevel <= player.tavernTier && s.techLevel >= Math.max(2, player.tavernTier - 2));
-      const spPool = hiSpells.length > 0 ? hiSpells : catalog.tavernSpells.filter((s) => s.techLevel <= player.tavernTier);
+      const hiSpells = catalog.tavernSpells.filter((s) => s.techLevel <= player.tavernTier && s.techLevel >= Math.max(2, player.tavernTier - 2) && isSpellLegalForLobby(s.id, state.activeTribes));
+      const spPool = hiSpells.length > 0 ? hiSpells : catalog.tavernSpells.filter((s) => s.techLevel <= player.tavernTier && isSpellLegalForLobby(s.id, state.activeTribes));
       const totalSpells = Math.min(7, minionsToAdd + 1);
       for (let i = 0; i < totalSpells; i++) {
         const sp = pickRandom(state.rng, spPool);
@@ -969,9 +972,9 @@ export function rollShopOffers(
     if (picked.id === 'DIVINE_SHIELD_SHOP') {
       // Full page of actual Divine Shield minions!
       const dsPool = catalog.minions.filter(
-        (d) => d.techLevel <= player.tavernTier && d.mechanics.includes('DIVINE_SHIELD'),
+        (d) => d.techLevel <= player.tavernTier && d.mechanics.includes('DIVINE_SHIELD') && isMinionLegalForLobby(d, state.activeTribes),
       );
-      const fallbackDs = dsPool.length > 0 ? dsPool : catalog.minions.filter((d) => d.mechanics.includes('DIVINE_SHIELD'));
+      const fallbackDs = dsPool.length > 0 ? dsPool : catalog.minions.filter((d) => d.mechanics.includes('DIVINE_SHIELD') && isMinionLegalForLobby(d, state.activeTribes));
       for (let i = 0; i < minionsToAdd; i++) {
         const def =
           drawMinionFromPool(state.minionPool, catalog, state.rng, player.tavernTier, (d) => d.mechanics.includes('DIVINE_SHIELD')) ??

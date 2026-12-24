@@ -1,5 +1,6 @@
 import { BONUS_KEYWORD_POOL } from '../constants';
 import { getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
+import { getLegalTier7Minions } from '../pool';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import {
@@ -408,8 +409,9 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BG34_Treasure_919: { // 时空扭曲仪式: 发现两个等级7的随从
     id: 'BG34_Treasure_919',
     onCast: (ctx) => {
+      const legalT7 = getLegalTier7Minions(ctx.catalog, ctx.state.activeTribes);
       for (let i = 0; i < 2; i++) {
-        const picks = sampleWithoutReplacement(ctx.rng, ctx.catalog.tier7Minions, 3);
+        const picks = sampleWithoutReplacement(ctx.rng, legalT7, Math.min(3, legalT7.length));
         if (picks.length) {
           ctx.enqueueChoice(ctx.player, {
             kind: 'DISCOVER_MINION',

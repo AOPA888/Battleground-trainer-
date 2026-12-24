@@ -1,4 +1,5 @@
 import { computeEffectiveStats, getMinionKeywords, getMinionRaces, getMinionTechLevel, hasTribe } from '../enchantments';
+import { isMinionLegalForLobby } from '../pool';
 import { pickRandom } from '../rng';
 import { addPermBuff, buffTavernCurrent, buffTavernPermanent, findMinionByUid, scale } from './helpers';
 import type { MinionScript } from './registry';
@@ -71,28 +72,28 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_319',
     isRally: true,
     onBattlecry: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6 && isMinionLegalForLobby(m, ctx.state.activeTribes));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.addMinionToHand(ctx.player, p.id, false);
       }
     },
     onAttack: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6 && isMinionLegalForLobby(m, ctx.activeTribes));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
       }
     },
     onDeathrattle: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6 && isMinionLegalForLobby(m, ctx.activeTribes));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
       }
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6);
+      const pool = ctx.catalog.minions.filter((m) => m.techLevel === 6 && isMinionLegalForLobby(m, ctx.state.activeTribes));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.addMinionToHand(ctx.player, p.id, false);
