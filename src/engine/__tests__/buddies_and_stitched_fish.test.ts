@@ -305,4 +305,32 @@ describe("Buddies, E.T.C., Stitched Salvager, Fish of N'Zoth, and Macaw", () => 
     expect(playHandCard(state, human, 'h_tr', catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
     expect(human.pendingChoices[0].effectData?.goldenDiscover).toBe(true);
   });
+
+  it('Golden Talent Scout gilds 2 buddies and Golden Baby N\'Zoth gilds all friendly Deathrattle minions', () => {
+    const state = createMatch(makeCfg({ seed: 501, preselectedHeroId: 'TB_BaconShop_HERO_01' }), catalog, M1_SCRIPT_REGISTRY);
+    selectHumanHero(state, 'TB_BaconShop_HERO_01', catalog, M1_SCRIPT_REGISTRY);
+    const human = state.players.find((p) => p.isHuman)!;
+
+    // Golden Talent Scout gilds 2 buddies
+    const b1 = createMinionInstance('gb1', catalog, 'TB_BaconShop_HERO_41_Buddy', false);
+    const b2 = createMinionInstance('gb2', catalog, 'BG21_HERO_020_Buddy', false);
+    human.board = [b1, b2];
+    const gScout = createMinionInstance('gsc', catalog, 'BG25_HERO_105_Buddy', true);
+    human.hand.push({ uid: 'h_gsc', kind: 'MINION', cardId: gScout.cardId, cost: 3, minion: gScout });
+    expect(playHandCard(state, human, 'h_gsc', catalog, M1_SCRIPT_REGISTRY, { targetUid: b1.uid }).ok).toBe(true);
+    expect(b1.isGolden).toBe(true);
+    expect(b2.isGolden).toBe(true);
+
+    // Golden Baby N'Zoth gilds all friendly Deathrattle minions
+    const dr1 = createMinionInstance('gdr1', catalog, 'BG31_999', false);
+    const dr2 = createMinionInstance('gdr2', catalog, 'TB_BaconShop_HERO_41_Buddy', false);
+    const nonDr = createMinionInstance('gnon', catalog, 'BG21_HERO_020_Buddy', false);
+    human.board = [dr1, dr2, nonDr];
+    const gBaby = createMinionInstance('gbaby', catalog, 'TB_BaconShop_HERO_93_Buddy', true);
+    human.hand.push({ uid: 'h_gbaby', kind: 'MINION', cardId: gBaby.cardId, cost: 3, minion: gBaby });
+    expect(playHandCard(state, human, 'h_gbaby', catalog, M1_SCRIPT_REGISTRY, { targetUid: dr1.uid }).ok).toBe(true);
+    expect(dr1.isGolden).toBe(true);
+    expect(dr2.isGolden).toBe(true);
+    expect(nonDr.isGolden).toBe(false);
+  });
 });

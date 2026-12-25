@@ -420,16 +420,20 @@ export const BUDDY_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  TB_BaconShop_HERO_55_Buddy: { // 闪鳍预言者
+  TB_BaconShop_HERO_55_Buddy: { // 闪鳍预言者（普通：相同等级鱼人；金色：高一级鱼人）
     id: 'TB_BaconShop_HERO_55_Buddy',
     onBattlecry: (ctx, self) => {
       if (!ctx.state.activeTribes.includes('MURLOC')) return;
       for (const o of ctx.player.shop) {
         if (o.kind === 'MINION' && o.minion) {
-          const tier = getMinionTechLevel(o.minion, ctx.catalog);
-          const murlocs = getLegalMinions(ctx, (m) => m.races.includes('MURLOC') && m.techLevel <= tier);
-          const pick = pickRandom(ctx.rng, murlocs);
-          if (pick) o.minion = ctx.createMinion(pick.id, self.isGolden && false);
+          const targetTier = Math.min(6, getMinionTechLevel(o.minion, ctx.catalog) + (self.isGolden ? 1 : 0));
+          const exactMurlocs = getLegalMinions(ctx, (m) => m.races.includes('MURLOC') && m.techLevel === targetTier);
+          const fallbackMurlocs = exactMurlocs.length > 0 ? exactMurlocs : getLegalMinions(ctx, (m) => m.races.includes('MURLOC') && m.techLevel <= targetTier);
+          const pick = pickRandom(ctx.rng, fallbackMurlocs);
+          if (pick) {
+            o.cardId = pick.id;
+            o.minion = ctx.createMinion(pick.id, false);
+          }
         }
       }
     },
@@ -1077,18 +1081,27 @@ export const BUDDY_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  TB_BaconShop_HERO_93_Buddy: { // 恩佐斯幼体：战吼使一个友方亡语随从变为金色
+  TB_BaconShop_HERO_93_Buddy: { // 恩佐斯幼体：普通使一个友方亡语随从变金；金色使所有友方亡语随从变金
     id: 'TB_BaconShop_HERO_93_Buddy',
     needsTarget: 'friendly_minion',
     onBattlecry: (ctx, self, targetUid) => {
-      const target = ctx.player.board.find((m) => m.uid === targetUid && !m.isGolden);
-      if (!target) return;
-      const def = getMinionDef(ctx.catalog, target.cardId);
-      const hasDr = Boolean(_buddyAllScriptsRef[target.cardId]?.onDeathrattle) || Boolean(def?.mechanics?.includes('DEATHRATTLE')) || Boolean(def?.text?.includes('亡语'));
-      if (hasDr || self.isGolden) {
-        target.isGolden = true;
-        addPermBuff(ctx, target, target.baseAttack, target.baseHealth, '恩佐斯幼体·变金');
+      const hasDeathrattleDef = (m: MinionInstance) => {
+        const def = getMinionDef(ctx.catalog, m.cardId);
+        return Boolean(_buddyAllScriptsRef[m.cardId]?.onDeathrattle) || Boolean(def?.mechanics?.includes('DEATHRATTLE')) || Boolean(def?.text?.includes('亡语'));
+      };
+      if (self.isGolden) {
+        for (const m of ctx.player.board) {
+          if (m.uid !== self.uid && !m.isGolden && hasDeathrattleDef(m)) {
+            m.isGolden = true;
+            addPermBuff(ctx, m, m.baseAttack, m.baseHealth, '恩佐斯幼体·变金');
+          }
+        }
+        return;
       }
+      const target = ctx.player.board.find((m) => m.uid === targetUid && !m.isGolden);
+      if (!target || !hasDeathrattleDef(target)) return;
+      target.isGolden = true;
+      addPermBuff(ctx, target, target.baseAttack, target.baseHealth, '恩佐斯幼体·变金');
     },
   },
   TB_BaconShop_HERO_94_Buddy: { // 奖券收集者
@@ -1124,17 +1137,29 @@ export const BUDDY_SCRIPTS: Record<string, MinionScript> = {
       ctx.addCombatBuff(ctx.side, summoned, st.attack * mult, st.maxHealth * mult, '塔穆佐');
     },
   },
-  BG25_HERO_105_Buddy: { // 星探（牛头人酋长自己的伙伴！战吼：使一个伙伴变为金色）
+  BG25_HERO_105_Buddy: { // 星探：普通使一个伙伴变金；金色使2个伙伴变金
     id: 'BG25_HERO_105_Buddy',
     needsTarget: 'friendly_non_golden_buddy',
     onBattlecry: (ctx, self, targetUid) => {
       const target = ctx.player.board.find(
         (m) => m.uid === targetUid && m.uid !== self.uid && !m.isGolden && isBuddyCard(ctx.catalog, m.cardId),
       );
-      if (!target) return;
-      target.isGolden = true;
-      addPermBuff(ctx, target, target.baseAttack, target.baseHealth, '星探·伙伴变金');
-      ctx.log(`星探：使伙伴【${getMinionName(target, ctx.catalog)}】变为金色！`);
+      if (target) {
+        target.isGolden = true;
+        addPermBuff(ctx, target, target.baseAttack, target.baseHealth, '星探·伙伴变金');
+        ctx.log(`星探：使伙伴【${getMinionName(target, ctx.catalog)}】变为金色！`);
+      }
+      if (self.isGolden) {
+        const others = ctx.player.board.filter(
+          (m) => m.uid !== self.uid && m.uid !== target?.uid && !m.isGolden && isBuddyCard(ctx.catalog, m.cardId),
+        );
+        const extra = pickRandom(ctx.rng, others);
+        if (extra) {
+          extra.isGolden = true;
+          addPermBuff(ctx, extra, extra.baseAttack, extra.baseHealth, '星探·伙伴变金');
+          ctx.log(`金色星探：额外使伙伴【${getMinionName(extra, ctx.catalog)}】变为金色！`);
+        }
+      }
     },
   },
   BG30_HERO_304_Buddy: { // 神奇的搬运工
