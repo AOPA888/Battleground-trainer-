@@ -1,5 +1,5 @@
 import { MAX_HAND_SIZE, TAVERN_MINION_SLOTS } from '../constants';
-import { computeEffectiveStats, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, getMinionTechLevel, hasKeyword, hasTribe } from '../enchantments';
+import { computeEffectiveStats, getEffectiveHeroId, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, getMinionTechLevel, hasKeyword, hasTribe } from '../enchantments';
 import { isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool, returnShopToPools } from '../pool';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
@@ -726,7 +726,20 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BGS_Treasures_011: { // 重新训练 (等级3暗月奖品：发现一个新的英雄技能)
     id: 'BGS_Treasures_011',
     onCast: (ctx) => {
-      const otherHeroes = ctx.catalog.heroes.filter((h) => h.id !== ctx.player.heroId && h.heroPowerName);
+      const excluded = new Set([
+        ctx.player.heroId,
+        getEffectiveHeroId(ctx.player),
+        'TB_BaconShop_HERO_40',
+        'BG35_HERO_001',
+        'BG27_HERO_801',
+        'BG24_HERO_100',
+        'BG22_HERO_201',
+        'TB_BaconShop_HERO_16',
+        'BG37_HERO_301',
+        'BG36_HERO_000',
+        'TB_BaconShop_HERO_34',
+      ]);
+      const otherHeroes = ctx.catalog.heroes.filter((h) => !excluded.has(h.id) && h.heroPowerName);
       const picks = sampleWithoutReplacement(ctx.rng, otherHeroes, 3);
       if (picks.length === 0) return;
       ctx.enqueueChoice(ctx.player, {
@@ -1372,7 +1385,20 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   EBG_Spell_037: { // 身份揭晓 (发现一个新的英雄技能)
     id: 'EBG_Spell_037',
     onCast: (ctx) => {
-      const otherHeroes = ctx.catalog.heroes.filter((h) => h.id !== ctx.player.heroId && h.heroPowerName);
+      const excluded = new Set([
+        ctx.player.heroId,
+        getEffectiveHeroId(ctx.player),
+        'TB_BaconShop_HERO_40',
+        'BG35_HERO_001',
+        'BG27_HERO_801',
+        'BG24_HERO_100',
+        'BG22_HERO_201',
+        'TB_BaconShop_HERO_16',
+        'BG37_HERO_301',
+        'BG36_HERO_000',
+        'TB_BaconShop_HERO_34',
+      ]);
+      const otherHeroes = ctx.catalog.heroes.filter((h) => !excluded.has(h.id) && h.heroPowerName);
       const picks = sampleWithoutReplacement(ctx.rng, otherHeroes, 3);
       if (picks.length === 0) return;
       ctx.enqueueChoice(ctx.player, {
@@ -1501,16 +1527,27 @@ export function resolveSpellChoice(
   if (effectKey === 'EBG_Spell_037_HERO_POWER' && option.heroId) {
     const newHero = ctx.catalog.heroById[option.heroId];
     if (newHero) {
+      const newHeroScript = ctx.registry.heroes[newHero.id];
       // Keep player.heroId intact (preserve hero portrait/identity, e.g. Sir Finley / 5-drop swap) and only replace primary Hero Power!
       ctx.player.primaryHeroPowerHeroId = newHero.id;
       ctx.player.nguyenHeroId = null;
-      ctx.player.heroPowerUsesLeft = 1;
+      ctx.player.heroPowerUsesLeft = newHeroScript?.usesPerTurn ?? 1;
       ctx.player.heroPowerUsedThisTurn = false;
       ctx.player.heroPowerCustomData = {};
       ctx.log(`获得新英雄技能：【${newHero.heroPowerName}】`);
-      // Swapping into 阮大师 (BG20_HERO_202) immediately triggers his 2-choice Hero Power selection!
-      if (newHero.id === 'BG20_HERO_202') {
-        ctx.registry.heroes['BG20_HERO_202']?.onStartOfTurn?.(ctx);
+      if (ctx.state.turn === 1) {
+        const prevTavAtk = ctx.player.tavernBuffAttack;
+        const prevTavHp = ctx.player.tavernBuffHealth;
+        newHeroScript?.onGameInit?.(ctx.player, ctx.catalog);
+        const dAtk = ctx.player.tavernBuffAttack - prevTavAtk;
+        const dHp = ctx.player.tavernBuffHealth - prevTavHp;
+        if (dAtk > 0 || dHp > 0) {
+          buffTavernCurrent(ctx, ctx.player, dAtk, dHp, newHero.heroPowerName);
+        }
+        newHeroScript?.onStartOfTurn?.(ctx);
+      } else if (newHero.id === 'BG20_HERO_202') {
+        // Swapping into 阮大师 (BG20_HERO_202) mid-game immediately triggers his 2-choice Hero Power selection!
+        newHeroScript?.onStartOfTurn?.(ctx);
       }
       // Swapping into 双倍速 (BG34_HERO_002) immediately triples any existing pairs on board or in hand!
       if (newHero.id === 'BG34_HERO_002') {

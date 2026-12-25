@@ -13,7 +13,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 );
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && (import.meta as unknown as { env?: { PROD?: boolean } }).env?.PROD) {
+  const baseUrl = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register(`${baseUrl}sw.js`).catch(() => {});
   });
 }

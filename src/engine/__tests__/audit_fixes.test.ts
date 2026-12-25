@@ -300,4 +300,63 @@ describe('Comprehensive Audit Fixes Regression Suite', () => {
       if (origHook) M1_SCRIPT_REGISTRY.minions.BG37_034.onFriendlyBonusKeywordGained = origHook;
     }
   });
+
+  it('initializes Thorim, N Zoth, and Malygos properly when discovered via Sir Finley on Turn 1', () => {
+    const state = makeTestMatch();
+    const human = state.players.find((p) => p.isHuman)!;
+    state.turn = 1;
+    human.heroId = 'TB_BaconShop_HERO_40';
+    human.primaryHeroPowerHeroId = null;
+    human.board = [];
+    human.hand = [];
+    human.pendingChoices = [];
+    human.heroPowerCustomData = { finleyDone: true };
+
+    // 1) Finley picks Thorim (BG27_HERO_801)
+    human.pendingChoices.push({
+      uid: 'fin_thorim',
+      kind: 'DISCOVER_HERO_POWER',
+      title: '芬利爵士：发现一个新英雄技能',
+      options: [{ id: 'BG27_HERO_801', kind: 'HERO_POWER', heroId: 'BG27_HERO_801', cardId: 'BG27_HERO_801p', label: '选定勇士', description: '' }],
+      effectKey: 'EBG_Spell_037_HERO_POWER',
+    });
+    expect(resolvePendingChoice(state, human, 'BG27_HERO_801', catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+    expect(human.primaryHeroPowerHeroId).toBe('BG27_HERO_801');
+    expect(human.pendingChoices[0]?.effectKey).toBe('extra_hero_thorim_pick');
+    expect(human.pendingChoices[0]?.options.length).toBeGreaterThan(0);
+
+    // Pick first Tier-7 option -> locked in hand, then spend 60g via Thorim onGoldSpent -> unlocks!
+    const t7OptId = human.pendingChoices[0].options[0].id;
+    expect(resolvePendingChoice(state, human, t7OptId, catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+    const lockedCard = human.hand.find((h) => h.minion?.customData.thorimLocked);
+    expect(lockedCard).toBeDefined();
+    expect(lockedCard!.lockedTurns).toBe(99);
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    M1_SCRIPT_REGISTRY.heroes.BG27_HERO_801.onGoldSpent?.(rCtx, 60);
+    expect(lockedCard!.lockedTurns).toBe(0);
+    expect(lockedCard!.minion?.customData.thorimLocked).toBe(false);
+
+    // 2) Finley picks N'Zoth (TB_BaconShop_HERO_93) -> spawns Fish on board
+    human.board = [];
+    human.pendingChoices = [{
+      uid: 'fin_nzoth',
+      kind: 'DISCOVER_HERO_POWER',
+      title: '芬利爵士：发现一个新英雄技能',
+      options: [{ id: 'TB_BaconShop_HERO_93', kind: 'HERO_POWER', heroId: 'TB_BaconShop_HERO_93', cardId: 'TB_BaconShop_HP_105', label: '恩佐斯化身', description: '' }],
+      effectKey: 'EBG_Spell_037_HERO_POWER',
+    }];
+    expect(resolvePendingChoice(state, human, 'TB_BaconShop_HERO_93', catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+    expect(human.board.some((m) => m.cardId === 'TB_BaconShop_HP_105t')).toBe(true);
+
+    // 3) Finley picks Malygos (TB_BaconShop_HERO_58) -> usesPerTurn = 2
+    human.pendingChoices = [{
+      uid: 'fin_maly',
+      kind: 'DISCOVER_HERO_POWER',
+      title: '芬利爵士：发现一个新英雄技能',
+      options: [{ id: 'TB_BaconShop_HERO_58', kind: 'HERO_POWER', heroId: 'TB_BaconShop_HERO_58', cardId: 'TB_BaconShop_HP_065', label: '奥术变易', description: '' }],
+      effectKey: 'EBG_Spell_037_HERO_POWER',
+    }];
+    expect(resolvePendingChoice(state, human, 'TB_BaconShop_HERO_58', catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+    expect(human.heroPowerUsesLeft).toBe(2);
+  });
 });

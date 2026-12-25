@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { TRIBE_COLORS } from '../engine/constants';
 import artIdsRaw from '../data/art-ids.json';
 
+const BASE_URL = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
 const EXISTING_ART_IDS = new Set<string>(artIdsRaw as string[]);
 const FAILED_ART_IDS = new Set<string>();
 
@@ -45,7 +46,7 @@ export const CardArt: React.FC<CardArtProps> = ({ cardId, name, tribe = 'NEUTRAL
 
   return (
     <img
-      src={`/art/${cardId}.jpg`}
+      src={`${BASE_URL}art/${cardId}.jpg`}
       alt={name}
       className={className}
       draggable={false}

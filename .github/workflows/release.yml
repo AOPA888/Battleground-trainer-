@@ -1,0 +1,70 @@
+name: Build & Publish Offline Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '可选版本号标签（留空则更新 latest 最新离线版）'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - run: node scripts/package-release.mjs
+
+      - name: Determine release tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "name=酒馆战棋个人训练器 ${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+            echo "name=酒馆战棋个人训练器 ${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=latest" >> "$GITHUB_OUTPUT"
+            echo "name=酒馆战棋个人训练器 · 最新离线版" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          make_latest: 'true'
+          files: release-out/BG-Trainer-Offline.zip
+          body: |
+            ## 直接下载绿色离线版（Windows / Mac 免安装）
+
+            点击下方附件 **`BG-Trainer-Offline.zip`** 下载，解压后即可离线游玩：
+            - **Windows**：双击 `启动游戏-Windows.bat`（无需安装 Node.js 或 Python）
+            - **macOS**：双击 `启动游戏-Mac.command`
+
+            也可以直接在线游玩（GitHub Pages）：
+            https://aopa888.github.io/Battleground-trainer-/
+
+            对应提交：`${{ github.sha }}`

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bg-trainer-assets-v1';
+const CACHE_NAME = 'bg-trainer-assets-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;
-  const isStaticAsset = path.startsWith('/art/') || path.startsWith('/sfx/') || path.startsWith('/assets/');
+  const isStaticAsset = path.includes('/art/') || path.includes('/sfx/') || path.includes('/assets/');
 
   if (isStaticAsset) {
     event.respondWith(
@@ -39,7 +39,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isNav = req.mode === 'navigate' || path === '/' || path === '/index.html';
+  const scopeUrl = new URL(self.registration.scope);
+  const indexHref = new URL('index.html', scopeUrl).href;
+  const isNav = req.mode === 'navigate' || url.href === scopeUrl.href || url.href === indexHref;
   if (isNav) {
     event.respondWith(
       fetch(req)
@@ -50,7 +52,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((c) => c || caches.match('/index.html'))),
+        .catch(() => caches.match(req).then((c) => c || caches.match(indexHref))),
     );
   }
 });

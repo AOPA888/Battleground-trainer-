@@ -7,6 +7,11 @@ interface SfxManifest {
 }
 
 const manifest = manifestRaw as SfxManifest;
+const BASE_URL = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+
+function assetUrl(p: string): string {
+  return p.startsWith('/') ? `${BASE_URL}${p.slice(1)}` : p;
+}
 
 // Calibrated master bus scaling so official HS audio (mastered near 0 dBFS) sounds comfortable
 const MASTER_SFX_BUS = 0.34;
@@ -96,7 +101,7 @@ function loadBgmBlobUrl(kind: 'recruit' | 'combat'): Promise<string | null> {
   if (!rawUrl || typeof fetch === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
     return Promise.resolve(null);
   }
-  const task = fetch(rawUrl)
+  const task = fetch(assetUrl(rawUrl))
     .then((r) => (r.ok ? r.blob() : null))
     .then((blob) => {
       bgmBlobLoading.delete(kind);
@@ -277,7 +282,7 @@ async function loadBuffer(url: string): Promise<AudioBuffer | null> {
   const ctx = getCtx();
   if (!ctx) return null;
 
-  const task = fetch(url)
+  const task = fetch(assetUrl(url))
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((arr) => (arr ? ctx.decodeAudioData(arr) : null))
     .then((buf) => {

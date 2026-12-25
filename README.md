@@ -1,5 +1,13 @@
 # Hearthstone: Battlegrounds Solo Trainer (BG Trainer)
 
+## 下载与游玩 / Download & Play
+
+- **[⬇ 直接下载最新绿色离线版（Windows / Mac 免安装，约 22 MB）](https://github.com/AOPA888/Battleground-trainer-/releases/download/latest/BG-Trainer-Offline.zip)**
+- **[🌐 在线直接玩（GitHub Pages 免费托管）](https://aopa888.github.io/Battleground-trainer-/)**
+- **[📦 全部版本（GitHub Releases）](https://github.com/AOPA888/Battleground-trainer-/releases)**
+
+> 离线包解压后：Windows 双击 `启动游戏-Windows.bat`（无需安装 Node.js 或 Python）；macOS 双击 `启动游戏-Mac.command`。
+
 An offline solo trainer for *Hearthstone Battlegrounds* built with **React 18 + TypeScript + Vite**, supporting both desktop and mobile (portrait & landscape) play.
 
 ## Key Features

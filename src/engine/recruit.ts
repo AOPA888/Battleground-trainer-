@@ -1738,6 +1738,10 @@ export function playHandCard(
   }
 
   if (card.lockedTurns && card.lockedTurns > 0) {
+    if (card.minion?.customData.thorimLocked || (getEffectiveHeroId(player) === 'BG27_HERO_801' && !player.heroPowerCustomData.thorimUnlocked && card.lockedTurns >= 50)) {
+      const rem = Math.max(0, 60 - Number(player.heroPowerCustomData.thorimSpent ?? 0));
+      return { ok: false, error: `该随从已锁定，还需花费 ${rem} 枚铸币解锁` };
+    }
     if (getEffectiveHeroId(player) === 'BG37_HERO_301' && !player.heroPowerCustomData.eternusUnlocked && card.lockedTurns >= 50) {
       const rem = Math.max(0, 45 - Number(player.heroPowerCustomData.eternusSpent ?? 0));
       return { ok: false, error: `该卡牌已锁定，还需花费 ${rem} 枚铸币解锁` };
