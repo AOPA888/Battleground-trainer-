@@ -1,9 +1,9 @@
-import { MAX_HAND_SIZE, TAVERN_MINION_SLOTS } from '../constants';
+import { MAX_HAND_SIZE, TAVERN_MINION_SLOTS, isHeroLegalForMidgameDiscover } from '../constants';
 import { computeEffectiveStats, getEffectiveHeroId, getFriendlyTargetSpellMultiplier, getMinionName, getMinionRaces, getMinionTechLevel, hasKeyword, hasTribe } from '../enchantments';
 import { isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool, returnShopToPools } from '../pool';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
-import { enqueueDarkmoonPrizeChoice } from '../timewarped';
+import { enqueueDarkmoonPrizeChoice, isTimewarpedCardLegalForLobby } from '../timewarped';
 import type { ChoiceOption, Keyword } from '../types';
 import {
   addPermBuff,
@@ -154,7 +154,11 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
         : rawRaces.filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
       if (races.length === 0) return;
       const pool = ctx.catalog.minions.filter(
-        (m) => m.id !== t.cardId && m.techLevel <= ctx.player.tavernTier && m.races.some((r) => races.includes(r)),
+        (m) =>
+          m.id !== t.cardId &&
+          m.techLevel <= ctx.player.tavernTier &&
+          isMinionLegalForLobby(m, ctx.state.activeTribes) &&
+          m.races.some((r) => races.includes(r)),
       );
       const pick = pickRandom(ctx.rng, pool);
       if (pick) ctx.addMinionToHand(ctx.player, pick.id, false);
@@ -539,7 +543,7 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       for (const ally of ctx.player.board.slice()) {
         ctx.registry.minions[ally.cardId]?.onRefresh?.(ctx, ally);
       }
-      ctx.registry.heroes[ctx.player.heroId]?.onRefresh?.(ctx);
+      ctx.registry.heroes[getEffectiveHeroId(ctx.player)]?.onRefresh?.(ctx);
       ctx.log(`顶尖好酒刷新了 ${ctx.player.shop.length} 张酒馆法术牌`);
     },
   },
@@ -726,20 +730,16 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BGS_Treasures_011: { // 重新训练 (等级3暗月奖品：发现一个新的英雄技能)
     id: 'BGS_Treasures_011',
     onCast: (ctx) => {
-      const excluded = new Set([
-        ctx.player.heroId,
-        getEffectiveHeroId(ctx.player),
-        'TB_BaconShop_HERO_40',
-        'BG35_HERO_001',
-        'BG27_HERO_801',
-        'BG24_HERO_100',
-        'BG22_HERO_201',
-        'TB_BaconShop_HERO_16',
-        'BG37_HERO_301',
-        'BG36_HERO_000',
-        'TB_BaconShop_HERO_34',
-      ]);
-      const otherHeroes = ctx.catalog.heroes.filter((h) => !excluded.has(h.id) && h.heroPowerName);
+      const otherHeroes = ctx.catalog.heroes.filter(
+        (h) =>
+          h.heroPowerName &&
+          isHeroLegalForMidgameDiscover(h.id, ctx.state.activeTribes, ctx.state.turn, {
+            currentHeroId: ctx.player.heroId,
+            effectiveHeroId: getEffectiveHeroId(ctx.player),
+            secondHeroPowerId: ctx.player.secondHeroPowerId,
+            hasPilferedLamps: ctx.player.persistentData.denathriusRewardId === 'BG24_Reward_350',
+          }),
+      );
       const picks = sampleWithoutReplacement(ctx.rng, otherHeroes, 3);
       if (picks.length === 0) return;
       ctx.enqueueChoice(ctx.player, {
@@ -1385,20 +1385,16 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
   EBG_Spell_037: { // 身份揭晓 (发现一个新的英雄技能)
     id: 'EBG_Spell_037',
     onCast: (ctx) => {
-      const excluded = new Set([
-        ctx.player.heroId,
-        getEffectiveHeroId(ctx.player),
-        'TB_BaconShop_HERO_40',
-        'BG35_HERO_001',
-        'BG27_HERO_801',
-        'BG24_HERO_100',
-        'BG22_HERO_201',
-        'TB_BaconShop_HERO_16',
-        'BG37_HERO_301',
-        'BG36_HERO_000',
-        'TB_BaconShop_HERO_34',
-      ]);
-      const otherHeroes = ctx.catalog.heroes.filter((h) => !excluded.has(h.id) && h.heroPowerName);
+      const otherHeroes = ctx.catalog.heroes.filter(
+        (h) =>
+          h.heroPowerName &&
+          isHeroLegalForMidgameDiscover(h.id, ctx.state.activeTribes, ctx.state.turn, {
+            currentHeroId: ctx.player.heroId,
+            effectiveHeroId: getEffectiveHeroId(ctx.player),
+            secondHeroPowerId: ctx.player.secondHeroPowerId,
+            hasPilferedLamps: ctx.player.persistentData.denathriusRewardId === 'BG24_Reward_350',
+          }),
+      );
       const picks = sampleWithoutReplacement(ctx.rng, otherHeroes, 3);
       if (picks.length === 0) return;
       ctx.enqueueChoice(ctx.player, {
@@ -1435,7 +1431,12 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       ctx.player.shopFrozen = false;
       ctx.player.shop = [];
       const slots = TAVERN_MINION_SLOTS[ctx.player.tavernTier] ?? 4;
-      const pool = ctx.catalog.minions.filter((m) => m.techLevel <= ctx.player.tavernTier && m.races.includes(targetRace));
+      const pool = ctx.catalog.minions.filter(
+        (m) =>
+          m.techLevel <= ctx.player.tavernTier &&
+          isMinionLegalForLobby(m, ctx.state.activeTribes) &&
+          m.races.includes(targetRace),
+      );
       for (let i = 0; i < slots; i++) {
         const def = pickRandom(ctx.rng, pool);
         if (!def) break;
@@ -1453,7 +1454,7 @@ export const TAVERN_SPELL_SCRIPTS: Record<string, SpellScript> = {
       for (const ally of ctx.player.board.slice()) {
         ctx.registry.minions[ally.cardId]?.onRefresh?.(ctx, ally);
       }
-      ctx.registry.heroes[ctx.player.heroId]?.onRefresh?.(ctx);
+      ctx.registry.heroes[getEffectiveHeroId(ctx.player)]?.onRefresh?.(ctx);
       ctx.log(`哈缪尔遗失的法杖刷新了 ${ctx.player.shop.length} 个随从`);
     },
   },
@@ -1535,7 +1536,13 @@ export function resolveSpellChoice(
       ctx.player.heroPowerUsedThisTurn = false;
       ctx.player.heroPowerCustomData = {};
       ctx.log(`获得新英雄技能：【${newHero.heroPowerName}】`);
-      if (ctx.state.turn === 1) {
+      const SAFE_MIDGAME_INIT_HEROES = new Set([
+        'BG20_HERO_102', // 萨鲁法尔大王
+        'TB_BaconShop_HERO_01', // 艾德温·范克里夫
+        'BG21_HERO_000', // 凯瑞尔·罗姆
+        'TB_BaconShop_HERO_75', // 拉卡尼休
+      ]);
+      if (ctx.state.turn === 1 || SAFE_MIDGAME_INIT_HEROES.has(newHero.id)) {
         const prevTavAtk = ctx.player.tavernBuffAttack;
         const prevTavHp = ctx.player.tavernBuffHealth;
         newHeroScript?.onGameInit?.(ctx.player, ctx.catalog);
@@ -1544,7 +1551,7 @@ export function resolveSpellChoice(
         if (dAtk > 0 || dHp > 0) {
           buffTavernCurrent(ctx, ctx.player, dAtk, dHp, newHero.heroPowerName);
         }
-        newHeroScript?.onStartOfTurn?.(ctx);
+        if (ctx.state.turn === 1) newHeroScript?.onStartOfTurn?.(ctx);
       } else if (newHero.id === 'BG20_HERO_202') {
         // Swapping into 阮大师 (BG20_HERO_202) mid-game immediately triggers his 2-choice Hero Power selection!
         newHeroScript?.onStartOfTurn?.(ctx);
@@ -1555,6 +1562,40 @@ export function resolveSpellChoice(
         for (const m of ctx.player.board) if (!m.isGolden) candidateIds.add(m.cardId);
         for (const h of ctx.player.hand) if (h.kind === 'MINION' && h.minion && !h.minion.isGolden) candidateIds.add(h.cardId);
         for (const cid of candidateIds) ctx.checkAndResolveTriple(ctx.player, cid);
+      }
+      // Genn Greymane Turn-4 two-step discovery: enqueue Choice 2 AFTER Choice 1 so it never duplicates Choice 1
+      if (_effectData?.triggerGennSecond) {
+        const hpSpells = ctx.catalog.timewarpedMinor.filter(
+          (c) =>
+            c.kind === 'HERO_POWER_SPELL' &&
+            c.secondHeroPowerId &&
+            isTimewarpedCardLegalForLobby(
+              c,
+              ctx.state.activeTribes,
+              false,
+              newHero.heroPowerId,
+              ctx.player.secondHeroPowerId,
+              ctx.state.turn,
+              ctx.player,
+            ),
+        );
+        const picks = sampleWithoutReplacement(ctx.rng, hpSpells, Math.min(3, hpSpells.length));
+        if (picks.length > 0) {
+          ctx.enqueueChoice(ctx.player, {
+            kind: 'DISCOVER_HERO_POWER',
+            title: '吉恩·格雷迈恩（2/2）：发现第二项新英雄技能',
+            sourceCardId: 'BG35_HERO_001',
+            options: picks.map((p) => ({
+              id: p.secondHeroPowerId!,
+              kind: 'HERO_POWER' as const,
+              cardId: p.secondHeroPowerId!,
+              label: p.secondHeroPowerName ?? p.name,
+              description: p.text,
+              cost: ctx.catalog.secondHeroPowerById[p.secondHeroPowerId!]?.cost,
+            })),
+            effectKey: 'extra_hero_grant_second_hp',
+          });
+        }
       }
     }
     return true;

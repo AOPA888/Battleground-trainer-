@@ -1,4 +1,4 @@
-import { NON_TRIPLABLE_CARD_IDS } from './constants';
+import { HERO_TRIGGER_TURN_DEADLINE, NON_TRIPLABLE_CARD_IDS, SECOND_HP_TO_HERO_ID, isHeroLegalForLobby } from './constants';
 import { createMinionInstance, extractKeywordsFromMechanics, getBattlecryMultiplier, getEffectiveHeroId, getMinionRaces, hasTribe } from './enchantments';
 import { nextInt, pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffAllFriendly, buffTavernCurrent, buffTavernPermanent, findAnyMinionByUid, findMinionByUid } from './scripts/helpers';
@@ -560,6 +560,8 @@ export function isTimewarpedCardLegalForLobby(
   hasSecondHeroPower = false,
   currentHeroPowerId?: string | null,
   secondHeroPowerId?: string | null,
+  turn?: number,
+  player?: PlayerState,
 ): boolean {
   const tribeSet = new Set(activeTribes);
   // 37.2.1 hotfix: Power of Sylvanas is banned in Aberration lobbies
@@ -576,6 +578,17 @@ export function isTimewarpedCardLegalForLobby(
     // 37.2.2 hotfix: Cannot offer a 2nd Hero Power (including Double Time BG34_HERO_002p) if already equipped
     if (currentHeroPowerId && card.secondHeroPowerId === currentHeroPowerId) return false;
     if (secondHeroPowerId && card.secondHeroPowerId === secondHeroPowerId) return false;
+    const baseHeroId = card.secondHeroPowerId ? SECOND_HP_TO_HERO_ID[card.secondHeroPowerId] : undefined;
+    if (baseHeroId && !isHeroLegalForLobby(baseHeroId, activeTribes)) return false;
+    if (baseHeroId && turn !== undefined && HERO_TRIGGER_TURN_DEADLINE[baseHeroId] !== undefined && turn >= HERO_TRIGGER_TURN_DEADLINE[baseHeroId]) {
+      return false;
+    }
+    if (card.secondHeroPowerId === 'BG34_HERO_002p' && player?.persistentData.denathriusRewardId === 'BG24_Reward_350') {
+      return false;
+    }
+    if (card.secondHeroPowerId === 'BG32_HERO_002p' && player?.majorTrinketId) {
+      return false;
+    }
   }
   if (card.assocRaces.length > 0 && !card.assocRaces.some((r) => tribeSet.has(r))) {
     return false;
@@ -666,7 +679,7 @@ export function openTimewarpSession(
     getMinionRaces(m, catalog).some((r) => r !== 'INVALID' && r !== 'NEUTRAL'),
   );
   const legalPool = sourcePool.filter((c) => {
-    if (!isTimewarpedCardLegalForLobby(c, state.activeTribes, hasSecondHP, currentHpId, player.secondHeroPowerId)) return false;
+    if (!isTimewarpedCardLegalForLobby(c, state.activeTribes, hasSecondHP, currentHpId, player.secondHeroPowerId, state.turn, player)) return false;
     // Official rule: Planar Telescope requires at least 1 minion with a type on board
     if (c.id === 'BG37_Giant_882' && !hasAnyTribalMinion) return false;
     return true;
@@ -1170,7 +1183,7 @@ export function useSecondHeroPower(
     for (const ally of player.board.slice()) {
       registry.minions[ally.cardId]?.onGoldSpent?.(ctx, ally, cost);
     }
-    registry.heroes[player.heroId]?.onGoldSpent?.(ctx, cost);
+    registry.heroes[getEffectiveHeroId(player)]?.onGoldSpent?.(ctx, cost);
     ctx.checkMissions(player, 'SPEND_GOLD', cost);
   }
   player.secondHeroPowerUsesLeft = (player.secondHeroPowerUsesLeft ?? 1) - 1;

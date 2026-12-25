@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createMinionInstance } from '../engine/enchantments';
 import type { ActiveCatalog, CombatResult, MinionInstance, OddsSimulationResult, PlayerState } from '../engine/types';
-import { locHeroName, useLanguage } from '../i18n';
+import { locCombatEvent, locHeroName, useLanguage } from '../i18n';
 import { sfx } from '../utils/sfx';
 import { HeroPlaque } from './HeroPlaque';
 import { MinionToken } from './MinionToken';
@@ -289,7 +289,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
       <div className="bg-board-divider">
         <div className="bg-board-divider-line" />
         <div className="hs-combat-event-toast" style={{ position: 'absolute' }}>
-          {currentStep?.textZh ?? t('战斗进行中...', 'Combat in progress...')}
+          {locCombatEvent(currentStep?.textZh ?? t('战斗进行中...', 'Combat in progress...'), lang)}
         </div>
       </div>
 

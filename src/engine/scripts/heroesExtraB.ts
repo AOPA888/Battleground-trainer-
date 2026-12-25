@@ -527,7 +527,11 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       ctx.friendlyPlayer.persistentData._tavishFired = true;
       ctx.friendlyPlayer.heroPowerCustomData.tavishCardId = '';
       const atk = Number(ctx.friendlyPlayer.heroPowerCustomData.tavishAtk ?? 2);
-      const fired = ctx.summonAt(ctx.side, cid, ctx.friendlyBoard.length, false);
+      const hp = Math.max(1, Number(ctx.friendlyPlayer.heroPowerCustomData.tavishHp ?? 2));
+      const fired = ctx.summonAt(ctx.side, cid, ctx.friendlyBoard.length, false, {
+        baseAttack: atk,
+        baseHealth: hp,
+      });
       const aliveEnemies = ctx.enemyBoard.filter(
         (e) => computeEffectiveStats(e, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog).health > 0,
       );

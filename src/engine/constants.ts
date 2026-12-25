@@ -323,3 +323,78 @@ export const AI_DIFFICULTY_LABELS_ZH: Record<'casual' | 'standard' | 'high', str
   standard: '标准天梯',
   high: '高分段节奏',
 };
+
+/** Maps every Timewarped Second Hero Power ID to its base Hero ID */
+export const SECOND_HP_TO_HERO_ID: Record<string, string> = {
+  TB_BaconShop_HP_086: 'TB_BaconShop_HERO_76', // 奥拉基尔
+  BG32_HERO_002p: 'BG32_HERO_002', // 扣子
+  BG34_HERO_002p: 'BG34_HERO_002', // 钟表先生克劳沃斯（双倍速）
+  TB_BaconShop_HP_047: 'TB_BaconShop_HERO_42', // 伊莉斯·逐星
+  TB_BaconShop_HP_010: 'TB_BaconShop_HERO_15', // 堕落的乔治
+  BG20_HERO_242p: 'BG20_HERO_242', // 古夫·符文图腾
+  BG34_HERO_000p: 'BG34_HERO_000', // 无限巨龙姆诺兹多
+  TB_BaconShop_HP_022: 'TB_BaconShop_HERO_23', // 沙德沃克
+  BG28_HERO_400p: 'BG28_HERO_400', // 蛇眼
+  BG23_HERO_306p: 'BG23_HERO_306', // 希尔瓦娜斯·风行者
+  BG25_HERO_103p: 'BG25_HERO_103', // 塔隆·血魔
+  TB_BaconShop_HP_102: 'TB_BaconShop_HERO_91', // 了不起的杰弗里斯
+  BG31_HERO_005p: 'BG31_HERO_005', // 克隆大师泽里克
+  TB_BaconShop_HP_024: 'TB_BaconShop_HERO_22', // 巫妖王
+};
+
+/** One-time fixed-turn heroes that become dead once the match reaches or passes their deadline turn */
+export const HERO_TRIGGER_TURN_DEADLINE: Record<string, number> = {
+  BG30_HERO_304: 5, // 经理马林（第5回合）
+  BG34_HERO_004: 5, // 米罗克（第5回合）
+  BG32_HERO_002: 8, // 扣子（第8回合）
+  BG34_HERO_000: 8, // 无限巨龙姆诺兹多（第8回合）
+};
+
+/**
+ * Start-of-Game / Turn-1-only / Skip-Turn / incompatible heroes that cannot function when
+ * discovered mid-game (Genn Greymane Turn 4, Identity Uncovered, Retraining).
+ */
+export const MIDGAME_BANNED_HERO_IDS = new Set<string>([
+  'TB_BaconShop_HERO_40', // 芬利·莫格顿爵士
+  'BG35_HERO_001', // 吉恩，狼人国王
+  'BG27_HERO_801', // 风暴之王托里姆
+  'BG24_HERO_100', // 德纳修斯大帝
+  'BG22_HERO_201', // 费林大使
+  'TB_BaconShop_HERO_16', // 挂机的阿凯
+  'TB_BaconShop_HERO_33', // 馆长
+  'TB_BaconShop_HERO_93', // 恩佐斯
+  'TB_BaconShop_HERO_34', // 帕奇维克
+  'BG21_HERO_030', // 斯尼德
+  'BG31_HERO_801', // 吉姆·雷诺
+  'BG31_HERO_802', // 阿塔尼斯
+  'BG31_HERO_811', // 刀锋女王凯瑞甘
+  'BG36_HERO_101', // 特莱斯塔斯
+  'BG37_HERO_301', // 伊特努丝（37.2.1 官方修复移出吉恩池）
+]);
+
+export function isHeroLegalForMidgameDiscover(
+  heroId: string,
+  activeTribes: readonly string[],
+  turn: number,
+  opts: {
+    currentHeroId?: string;
+    effectiveHeroId?: string;
+    secondHeroPowerId?: string | null;
+    hasPilferedLamps?: boolean;
+    forGenn?: boolean;
+  } = {},
+): boolean {
+  if (REMOVED_HERO_IDS.has(heroId)) return false;
+  if (!isHeroAvailableInSeason(heroId)) return false;
+  if (!isHeroLegalForLobby(heroId, activeTribes)) return false;
+  if (MIDGAME_BANNED_HERO_IDS.has(heroId)) return false;
+  if (opts.forGenn && heroId === 'BG20_HERO_202') return false;
+  if (opts.currentHeroId && heroId === opts.currentHeroId) return false;
+  if (opts.effectiveHeroId && heroId === opts.effectiveHeroId) return false;
+  if (opts.secondHeroPowerId && SECOND_HP_TO_HERO_ID[opts.secondHeroPowerId] === heroId) return false;
+  const deadline = HERO_TRIGGER_TURN_DEADLINE[heroId];
+  if (deadline !== undefined && turn >= deadline) return false;
+  if (heroId === 'BG23_HERO_306' && activeTribes.includes('ABERRATION')) return false;
+  if (heroId === 'BG34_HERO_002' && opts.hasPilferedLamps) return false;
+  return true;
+}

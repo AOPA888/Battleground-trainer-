@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { TRIBE_LABELS_ZH } from '../engine/constants';
-import { createMinionInstance } from '../engine/enchantments';
+import { createMinionInstance, getEffectiveHeroId } from '../engine/enchantments';
 import { isTimewarpedCardLegalForLobby } from '../engine/timewarped';
 import type { ActiveCatalog, GameState, PlayerState, TimewarpedCardDef } from '../engine/types';
 import { locCardName, locCardText, locTribe, matchesCardSearch, useLanguage } from '../i18n';
@@ -37,15 +37,14 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
   const fullPoolCards = useMemo<TimewarpedCardDef[]>(() => {
     if (!session || !isMaxCap) return [];
     const base = isMinor ? catalog.timewarpedMinor : catalog.timewarpedMajor;
-    const q = search.trim().toLowerCase();
-    const currentHpId = catalog.heroById[human.heroId]?.heroPowerId;
+    const currentHpId = catalog.heroById[getEffectiveHeroId(human)]?.heroPowerId;
     return base
-      .filter((c) => isTimewarpedCardLegalForLobby(c, state.activeTribes, Boolean(human.secondHeroPowerId), currentHpId))
+      .filter((c) => isTimewarpedCardLegalForLobby(c, state.activeTribes, Boolean(human.secondHeroPowerId), currentHpId, human.secondHeroPowerId, state.turn, human))
       .filter((c) => kindFilter === 'ALL' || c.kind === kindFilter)
       .filter((c) => costFilter === 0 || c.cost === costFilter)
       .filter((c) => matchesCardSearch(search, c.id, c.name, c.text))
       .sort((a, b) => a.cost - b.cost || a.kind.localeCompare(b.kind) || locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
-  }, [session, isMaxCap, isMinor, catalog, state.activeTribes, human.heroId, human.secondHeroPowerId, search, kindFilter, costFilter, lang]);
+  }, [session, isMaxCap, isMinor, catalog, state.activeTribes, state.turn, human, search, kindFilter, costFilter, lang]);
 
   if (!session) return null;
 

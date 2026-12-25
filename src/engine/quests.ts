@@ -1,5 +1,5 @@
 import enCardsRaw from '../data/en-cards.json';
-import { computeEffectiveStats, getEffectiveHeroId } from './enchantments';
+import { computeEffectiveStats, getBattlecryMultiplier, getEffectiveHeroId } from './enchantments';
 const EN_CARDS = enCardsRaw as Record<string, { n: string; t?: string; gt?: string; hpn?: string; hpt?: string }>;
 import { isSpellLegalForLobby } from './pool';
 import { pickRandom, sampleWithoutReplacement } from './rng';
@@ -329,7 +329,7 @@ export function runDenathriusRewardEndOfTurn(ctx: RecruitContext): void {
     }
   } else if (rid === 'BG24_Reward_107') {
     const bcMinions = p.board.filter((m) => !!ctx.registry.minions[m.cardId]?.onBattlecry);
-    const brannMult = p.board.reduce((max, m) => (m.cardId === 'BG_LOE_077' ? Math.max(max, m.isGolden ? 3 : 2) : max), 1);
+    const brannMult = getBattlecryMultiplier(p.board, p);
     for (let r = 0; r < drakkariMult; r++) {
       const picked = sampleWithoutReplacement(ctx.rng, bcMinions, Math.min(2, bcMinions.length));
       for (const m of picked) {

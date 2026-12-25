@@ -1,7 +1,8 @@
-import { NON_TRIPLABLE_CARD_IDS, isHeroLegalForLobby } from '../constants';
+import { NON_TRIPLABLE_CARD_IDS, isHeroLegalForLobby, isHeroLegalForMidgameDiscover } from '../constants';
 import {
   computeEffectiveStats,
   createMinionInstance,
+  getEffectiveHeroId,
   getMinionDef,
   getMinionRaces,
   hasTribe,
@@ -814,7 +815,17 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     onStartOfTurn: (ctx) => {
       if (ctx.state.turn === 4 && !ctx.player.heroPowerCustomData.gennDone) {
         ctx.player.heroPowerCustomData.gennDone = true;
-        const otherHeroes = ctx.catalog.heroes.filter((h) => h.id !== ctx.player.heroId && h.heroPowerName);
+        const otherHeroes = ctx.catalog.heroes.filter(
+          (h) =>
+            h.heroPowerName &&
+            isHeroLegalForMidgameDiscover(h.id, ctx.state.activeTribes, ctx.state.turn, {
+              currentHeroId: ctx.player.heroId,
+              effectiveHeroId: getEffectiveHeroId(ctx.player),
+              secondHeroPowerId: ctx.player.secondHeroPowerId,
+              hasPilferedLamps: ctx.player.persistentData.denathriusRewardId === 'BG24_Reward_350',
+              forGenn: true,
+            }),
+        );
         const primaryPicks = sampleWithoutReplacement(ctx.rng, otherHeroes, Math.min(3, otherHeroes.length));
         if (primaryPicks.length > 0) {
           ctx.enqueueChoice(ctx.player, {
@@ -831,24 +842,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
               cost: h.heroPowerCost,
             })),
             effectKey: 'EBG_Spell_037_HERO_POWER',
-          });
-        }
-        const hpSpells = ctx.catalog.timewarpedMinor.filter((c) => c.kind === 'HERO_POWER_SPELL' && c.secondHeroPowerId);
-        const picks = sampleWithoutReplacement(ctx.rng, hpSpells, Math.min(3, hpSpells.length));
-        if (picks.length > 0) {
-          ctx.enqueueChoice(ctx.player, {
-            kind: 'DISCOVER_HERO_POWER',
-            title: '吉恩·格雷迈恩（2/2）：发现第二项新英雄技能',
-            sourceCardId: 'BG35_HERO_001',
-            options: picks.map((p) => ({
-              id: p.secondHeroPowerId!,
-              kind: 'HERO_POWER' as const,
-              cardId: p.secondHeroPowerId!,
-              label: p.secondHeroPowerName ?? p.name,
-              description: p.text,
-              cost: ctx.catalog.secondHeroPowerById[p.secondHeroPowerId!]?.cost,
-            })),
-            effectKey: 'extra_hero_grant_second_hp',
+            effectData: { triggerGennSecond: true },
           });
         }
       }

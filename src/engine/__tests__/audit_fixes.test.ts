@@ -3,7 +3,11 @@ import { getActiveCatalog } from '../../data/catalogLoader';
 import artIdsRaw from '../../data/art-ids.json';
 import enCardsRaw from '../../data/en-cards.json';
 import { getDynamicHeroPowerText, getDynamicMinionText, getDynamicSpellText } from '../dynamicCardText';
-import { TRINKET_BY_ID } from '../trinkets';
+import { MIDGAME_BANNED_HERO_IDS, SECOND_HP_TO_HERO_ID, isHeroLegalForMidgameDiscover } from '../constants';
+import { DENATHRIUS_QUEST_POOL, DENATHRIUS_REWARD_POOL } from '../quests';
+import { DARK_GIFT_OPTIONS, isTimewarpedCardLegalForLobby } from '../timewarped';
+import { TRINKET_BY_ID, rollTrinketOptions } from '../trinkets';
+import { locDarkGift } from '../../i18n';
 import { simulateCombat } from '../combat';
 import { createMinionInstance, hasKeyword } from '../enchantments';
 import { createMatch, finishCombatAndAdvanceTurn, reconstructGhostPlayer } from '../match';
@@ -401,5 +405,94 @@ describe('Comprehensive Audit Fixes Regression Suite', () => {
 
     const denText = getDynamicHeroPowerText('BG24_HERO_100', human, enCards.BG24_HERO_100?.hpt ?? '', 'en');
     expect(cjk.test(denText)).toBe(false);
+
+    // All 24 Denathrius quests & rewards must exist in en-cards.json with zero placeholders
+    for (const q of DENATHRIUS_QUEST_POOL) assertHasEn(q.id, 'denathriusQuest');
+    for (const r of DENATHRIUS_REWARD_POOL) assertHasEn(r.id, 'denathriusReward');
+    for (const [id, entry] of Object.entries(enCards)) {
+      if (entry.n) expect(entry.n, `dirty name placeholder on ${id}`).not.toMatch(/\[x\]|\{0\}/);
+      if (entry.t) expect(entry.t, `dirty text placeholder on ${id}`).not.toMatch(/\[x\]|\{0\}/);
+    }
+
+    // All 37 Dark Gifts must have English translations with no CJK residue
+    for (const dg of DARK_GIFT_OPTIONS) {
+      const tr = locDarkGift(dg.label, dg.description, 'en');
+      expect(cjk.test(tr.label), `untranslated dark gift label: ${dg.id} ${dg.label}`).toBe(false);
+      expect(cjk.test(tr.desc), `untranslated dark gift desc: ${dg.id} ${dg.description}`).toBe(false);
+    }
+  });
+
+  it('enforces Second Hero Power and Genn Greymane / mid-game Hero Power pool restrictions', () => {
+    const elemLobby = ['ELEMENTAL', 'BEAST', 'DEMON', 'DRAGON', 'MECHANICAL'];
+    const abLobby = ['ABERRATION', 'BEAST', 'DEMON', 'DRAGON', 'MECHANICAL'];
+    const state = makeTestMatch(elemLobby);
+    const human = state.players.find((p) => p.isHuman)!;
+
+    const getSpell = (id: string) => catalog.timewarpedMinor.find((c) => c.id === id)!;
+    // Zephrys banned in Elemental lobbies
+    expect(isTimewarpedCardLegalForLobby(getSpell('BG34_HeroPowerSpell_012'), elemLobby, false, null, null, 6, human)).toBe(false);
+    // Sylvanas banned in Aberration lobbies
+    expect(isTimewarpedCardLegalForLobby(getSpell('BG34_HeroPowerSpell_017'), abLobby, false, null, null, 6, human)).toBe(false);
+    // Buttons & Murozond banned at Turn >= 8
+    expect(isTimewarpedCardLegalForLobby(getSpell('BG37_HeroPowerSpell_003'), elemLobby, false, null, null, 8, human)).toBe(false);
+    expect(isTimewarpedCardLegalForLobby(getSpell('BG37_HeroPowerSpell_004'), elemLobby, false, null, null, 8, human)).toBe(false);
+    expect(isTimewarpedCardLegalForLobby(getSpell('BG37_HeroPowerSpell_003'), elemLobby, false, null, null, 6, human)).toBe(true);
+    // Duplicate of current primary HP banned
+    expect(isTimewarpedCardLegalForLobby(getSpell('BG34_HeroPowerSpell_006'), elemLobby, false, 'TB_BaconShop_HP_010', null, 6, human)).toBe(false);
+    // Double Time banned with Pilfered Lamps
+    human.persistentData.denathriusRewardId = 'BG24_Reward_350';
+    expect(isTimewarpedCardLegalForLobby(getSpell('BG37_HeroPowerSpell_001'), elemLobby, false, null, null, 6, human)).toBe(false);
+    delete human.persistentData.denathriusRewardId;
+    // Revitalizing Light excluded when player already has a second HP
+    human.secondHeroPowerId = 'TB_BaconShop_HP_010';
+    for (let i = 0; i < 20; i++) {
+      const opts = rollTrinketOptions(state, human, catalog, 'LESSER', 4, 0);
+      expect(opts.some((o) => o.id === 'BG36_MagicItem_411')).toBe(false);
+    }
+    human.secondHeroPowerId = null;
+
+    // Mid-game Discover pool bans Start-of-Game, Eternus, Nguyen (for Genn), past-turn heroes, and off-tribe heroes
+    for (const banned of MIDGAME_BANNED_HERO_IDS) {
+      expect(isHeroLegalForMidgameDiscover(banned, elemLobby, 4, { forGenn: true })).toBe(false);
+    }
+    expect(isHeroLegalForMidgameDiscover('BG20_HERO_202', elemLobby, 4, { forGenn: true })).toBe(false);
+    expect(isHeroLegalForMidgameDiscover('BG30_HERO_304', elemLobby, 5, { forGenn: true })).toBe(false); // Marin deadline 5
+    expect(isHeroLegalForMidgameDiscover('TB_BaconShop_HERO_91', elemLobby, 4, { forGenn: true })).toBe(false); // Zephrys in Elem lobby
+    expect(isHeroLegalForMidgameDiscover('BG23_HERO_306', abLobby, 4, { forGenn: true })).toBe(false); // Sylvanas in Aberration lobby
+    expect(isHeroLegalForMidgameDiscover('BG34_HERO_002', elemLobby, 4, { hasPilferedLamps: true })).toBe(false);
+
+    // Genn Turn-4 two-step discovery: Choice 1 enqueues Choice 2 cleanly without duplicating Choice 1
+    state.turn = 4;
+    human.heroId = 'BG35_HERO_001';
+    human.primaryHeroPowerHeroId = null;
+    human.secondHeroPowerId = null;
+    human.pendingChoices = [];
+    human.heroPowerCustomData = {};
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    M1_SCRIPT_REGISTRY.heroes.BG35_HERO_001.onStartOfTurn?.(rCtx);
+    expect(human.pendingChoices).toHaveLength(1);
+    const firstOpt = human.pendingChoices[0].options[0];
+    expect(resolvePendingChoice(state, human, firstOpt.id, catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+    expect(human.pendingChoices).toHaveLength(1);
+    expect(human.pendingChoices[0].effectKey).toBe('extra_hero_grant_second_hp');
+    for (const opt of human.pendingChoices[0].options) {
+      expect(SECOND_HP_TO_HERO_ID[opt.id]).not.toBe(firstOpt.heroId);
+    }
+  });
+
+  it('retains buffed tavishHp when Tavish Stormpike fires a loaded shop minion', () => {
+    const state = makeTestMatch();
+    const pA = state.players[0];
+    const pB = state.players[1];
+    pA.heroId = 'BG22_HERO_000';
+    pA.board = [];
+    pA.heroPowerCustomData = { tavishCardId: 'BG_TTN_401', tavishAtk: 17, tavishHp: 29 };
+    pB.board = [createMinionInstance('tb_opp', catalog, 'BG_TTN_401', false, { baseAttack: 1, baseHealth: 1 })];
+    const res = simulateCombat(pA, pB, catalog, M1_SCRIPT_REGISTRY, createRngState(42), 5, 8, {
+      recordEvents: true,
+      activeTribes: state.activeTribes,
+    });
+    const spawnedEv = res.events.find((e) => e.boardA.some((m) => m.cardId === 'BG_TTN_401' && m.maxHealth === 29));
+    expect(spawnedEv).toBeDefined();
   });
 });

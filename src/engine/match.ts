@@ -261,7 +261,7 @@ function initApmScalingOpponent(
   opp.tavernBuffHealth = 0;
   opp.persistentData.bloodGemBonusAtk = 0;
   opp.persistentData.bloodGemBonusHp = 0;
-  opp.persistentData.undeadAttackBonus = 0;
+  opp.persistentData.undeadArmyAtk = 0;
   opp.persistentData.apmArchetypeId = arch.id;
   opp.persistentData.apmArchetypeName = arch.name;
   opp.persistentData.apmGrowthTicks = 0;

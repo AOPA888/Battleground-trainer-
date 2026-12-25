@@ -6,6 +6,7 @@ import {
   hasKeyword,
   hasTribe,
 } from '../enchantments';
+import { isMinionLegalForLobby } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { attachDarkGiftsToOptions, enqueueDarkmoonPrizeT3Choice, isTimewarpedCardLegalForLobby } from '../timewarped';
@@ -1476,7 +1477,9 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_Giant_328',
     onDeathrattle: (ctx, self, insertIdx) => {
       const idx = insertIdx ?? Math.max(0, ctx.friendlyBoard.findIndex((m) => m.uid === self.uid));
-      const pirates = ctx.catalog.minions.filter((m) => m.races.includes('PIRATE') || m.races.includes('ALL'));
+      const pirates = ctx.catalog.minions.filter(
+        (m) => isMinionLegalForLobby(m, ctx.activeTribes) && (m.races.includes('PIRATE') || m.races.includes('ALL')),
+      );
       for (let i = 0; i < scale(4, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pirates);
         if (!p) continue;
@@ -1485,7 +1488,9 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      const pirates = ctx.catalog.minions.filter((m) => m.races.includes('PIRATE'));
+      const pirates = ctx.catalog.minions.filter(
+        (m) => isMinionLegalForLobby(m, ctx.state.activeTribes) && (m.races.includes('PIRATE') || m.races.includes('ALL')),
+      );
       for (let i = 0; i < scale(4, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pirates);
         if (p) ctx.addMinionToHand(ctx.player, p.id, false);

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { TRIBE_LABELS_ZH } from '../engine/constants';
 import { createMinionInstance } from '../engine/enchantments';
 import type { ActiveCatalog, PendingChoice, PlayerState } from '../engine/types';
-import { locCardName, locCardText, locDarkGift, locHeroPowerName, locHeroPowerText, locTribe, matchesCardSearch, useLanguage } from '../i18n';
+import { locCardName, locCardText, locChoiceTitle, locDarkGift, locHeroPowerName, locHeroPowerText, locQuestSublabel, locTribe, matchesCardSearch, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 import { HearthstoneCard } from './HearthstoneCard';
 
@@ -71,7 +71,7 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
             textShadow: '0 3px 12px #000',
           }}
         >
-          {choice.title}
+          {locChoiceTitle(choice.title, lang)}
         </h3>
 
         {canFullPool && (
@@ -292,10 +292,17 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
               const fallbackArtId = opt.cardId || choice.sourceCardId || '';
               const isTrinketChoice =
                 choice.effectKey === 'LESSER_TRINKET_PICK' || choice.effectKey === 'MAJOR_TRINKET_PICK';
+              const isQuestChoice = choice.effectKey === 'DENATHRIUS_QUEST_PICK';
               const trCost = isTrinketChoice ? Math.max(0, Number(opt.cost ?? 0)) : 0;
               const cannotAfford = isTrinketChoice && !!player && player.gold < trCost;
-              const fbName = locCardName(opt.cardId ?? opt.id, opt.label, lang);
-              const fbDesc = locCardText(opt.cardId ?? opt.id, opt.description, false, lang);
+              const fbName = isQuestChoice && opt.cardId
+                ? `${t('奖励：', 'Reward: ')}${locCardName(opt.cardId, opt.label, lang)}`
+                : isTrinketChoice && opt.cardId
+                  ? `${locCardName(opt.cardId, opt.label, lang)} (${trCost}g)`
+                  : locCardName(opt.cardId ?? opt.id, opt.label, lang);
+              const fbDesc = isQuestChoice && opt.cardId
+                ? (opt.sublabel ? `${locQuestSublabel(opt.sublabel, lang)}\n${locCardText(opt.cardId, opt.description, false, lang)}` : locCardText(opt.cardId, opt.description, false, lang))
+                : locCardText(opt.cardId ?? opt.id, opt.description, false, lang);
               return (
                 <div
                   key={opt.id}

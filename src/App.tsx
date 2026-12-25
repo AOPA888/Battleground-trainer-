@@ -876,7 +876,7 @@ export default function App() {
                   x: cx,
                   y: cy,
                   kind,
-                  label: d.isGem ? '♦ 宝石' : d.isMusic ? '♪' : undefined,
+                  label: d.isGem ? t('♦ 宝石', '♦ Gem') : d.isMusic ? '♪' : undefined,
                 });
                 stepFloats.push({
                   id: vfxIdRef.current++,
@@ -1146,14 +1146,14 @@ export default function App() {
           if (opts?.magneticHostUid) {
             sfx.magnetic();
             const pos = getTargetCoords(opts.magneticHostUid);
-            spawnPointBurst(pos.x, pos.y, 'magnetic', '⚡ 磁力融合');
+            spawnPointBurst(pos.x, pos.y, 'magnetic', t('⚡ 磁力融合', '⚡ Magnetize'));
           } else if (prevCard?.kind === 'SPELL' || prevCard?.kind === 'CUSTOM_SPELL') {
             sfx.playSpell();
             const pos = getTargetCoords(opts?.targetUid);
             if (prevCard.cardId.startsWith('BG20_GEM')) {
               spawnPointBurst(pos.x, pos.y, 'bloodgem');
             } else if (prevCard.cardId === 'BG37_900') {
-              spawnPointBurst(pos.x, pos.y, 'deathrattle', '☠ 邪恶仪式');
+              spawnPointBurst(pos.x, pos.y, 'deathrattle', t('☠ 邪恶仪式', '☠ Unholy Ritual'));
             } else {
               spawnPointBurst(pos.x, pos.y, 'spell');
             }
@@ -1204,7 +1204,7 @@ export default function App() {
         sourceKind: 'HERO_POWER',
         sourceUid: effHeroId,
         req: sc.needsTarget,
-        label: catalog.heroById[effHeroId]?.heroPowerName ?? '英雄技能',
+        label: locHeroPowerName(effHeroId, catalog.heroById[effHeroId]?.heroPowerName ?? '英雄技能', lang),
         startX: rect.left + rect.width / 2,
         startY: rect.top + rect.height / 2,
         x: e.clientX,
@@ -1228,54 +1228,54 @@ export default function App() {
 
   const handleTargetClick = (targetUid: string) => {
     if (!targeting) return;
-    const t = targeting;
+    const tgt = targeting;
     setTargeting(null);
     const el = document.querySelector(`[data-board-uid="${targetUid}"]`);
     const tr = el?.getBoundingClientRect();
-    const tx = tr ? tr.left + tr.width / 2 : t.x;
-    const ty = tr ? tr.top + tr.height / 2 : t.y;
-    if (t.sourceKind === 'HERO_POWER') {
+    const tx = tr ? tr.left + tr.width / 2 : tgt.x;
+    const ty = tr ? tr.top + tr.height / 2 : tgt.y;
+    if (tgt.sourceKind === 'HERO_POWER') {
       mutateWithUndo(
         (next) => useHeroPower(next, next.players.find((p) => p.isHuman)!, catalog, M1_SCRIPT_REGISTRY, targetUid),
         true,
         () => {
           sfx.heroPower();
-          if (t.sourceUid === 'TB_BaconShop_HERO_23') {
+          if (tgt.sourceUid === 'TB_BaconShop_HERO_23') {
             const curHuman = stateRef.current?.players.find((p) => p.isHuman);
             const mult = curHuman ? getBattlecryMultiplier(curHuman.board, curHuman) : 1;
-            spawnBattlecryVfx(targetUid, undefined, mult, '奇诡尖啸');
+            spawnBattlecryVfx(targetUid, undefined, mult, t('奇诡尖啸', 'Snicker-Snack'));
           } else {
-            spawnPointBurst(tx, ty, 'heropower', t.label);
+            spawnPointBurst(tx, ty, 'heropower', tgt.label);
           }
         },
       );
-    } else if (t.sourceKind === 'SECOND_HERO_POWER') {
+    } else if (tgt.sourceKind === 'SECOND_HERO_POWER') {
       mutateWithUndo(
         (next) => useSecondHeroPower(next, next.players.find((p) => p.isHuman)!, catalog, M1_SCRIPT_REGISTRY, targetUid),
         true,
         () => {
           sfx.heroPower();
-          if (t.sourceUid === 'TB_BaconShop_HP_022') {
+          if (tgt.sourceUid === 'TB_BaconShop_HP_022') {
             const curHuman = stateRef.current?.players.find((p) => p.isHuman);
             const mult = curHuman ? getBattlecryMultiplier(curHuman.board, curHuman) : 1;
-            spawnBattlecryVfx(targetUid, undefined, mult, '奇诡尖啸');
+            spawnBattlecryVfx(targetUid, undefined, mult, t('奇诡尖啸', 'Snicker-Snack'));
           } else {
-            spawnPointBurst(tx, ty, 'heropower', t.label);
+            spawnPointBurst(tx, ty, 'heropower', tgt.label);
           }
         },
       );
-    } else if (t.sourceKind === 'HAND_SPELL') {
-      doPlayHandCard(t.sourceUid, { targetUid });
-    } else if (t.sourceKind === 'HAND_BATTLECRY') {
-      doPlayHandCard(t.sourceUid, { insertIndex: t.insertIndex, targetUid });
-    } else if (t.sourceKind === 'MINION_ACTIVATE') {
+    } else if (tgt.sourceKind === 'HAND_SPELL') {
+      doPlayHandCard(tgt.sourceUid, { targetUid });
+    } else if (tgt.sourceKind === 'HAND_BATTLECRY') {
+      doPlayHandCard(tgt.sourceUid, { insertIndex: tgt.insertIndex, targetUid });
+    } else if (tgt.sourceKind === 'MINION_ACTIVATE') {
       setSelectedBoardUid(null);
       mutateWithUndo(
-        (next) => activateMinionAbility(next, next.players.find((p) => p.isHuman)!, t.sourceUid, catalog, M1_SCRIPT_REGISTRY, targetUid),
+        (next) => activateMinionAbility(next, next.players.find((p) => p.isHuman)!, tgt.sourceUid, catalog, M1_SCRIPT_REGISTRY, targetUid),
         true,
         () => {
           sfx.buff();
-          spawnPointBurst(tx, ty, 'deathrattle', t.label);
+          spawnPointBurst(tx, ty, 'deathrattle', tgt.label);
         },
       );
     }
@@ -1467,7 +1467,9 @@ export default function App() {
                 sourceKind: 'HAND_SPELL',
                 sourceUid: d.card.uid,
                 req: sc.needsTarget,
-                label: d.card.nameOverride ?? catalog.spellById[d.card.cardId]?.name ?? '法术',
+                label: d.card.nameOverride
+                  ? locCardName(d.card.cardId, d.card.nameOverride, lang)
+                  : locCardName(d.card.cardId, catalog.spellById[d.card.cardId]?.name ?? t('法术', 'Spell'), lang),
                 startX: d.startX,
                 startY: d.startY,
                 x: e.clientX,
@@ -1577,7 +1579,9 @@ export default function App() {
                 sourceKind: 'HAND_SPELL',
                 sourceUid: d.card.uid,
                 req: sc.needsTarget,
-                label: d.card.nameOverride ?? catalog.spellById[d.card.cardId]?.name ?? '法术',
+                label: d.card.nameOverride
+                  ? locCardName(d.card.cardId, d.card.nameOverride, lang)
+                  : locCardName(d.card.cardId, catalog.spellById[d.card.cardId]?.name ?? t('法术', 'Spell'), lang),
                 startX: d.startX,
                 startY: d.startY,
                 x: e.clientX,
@@ -1660,7 +1664,7 @@ export default function App() {
   const damageCap = getDamageCap(state.turn, livingCount);
   const nextOpp = getHumanOpponent(state);
   const nextOppHeroName = nextOpp.opponent
-    ? `${catalog.heroById[nextOpp.opponent.heroId]?.name ?? nextOpp.displayName}${nextOpp.isGhost ? '（幽灵）' : ''}`
+    ? `${locHeroName(nextOpp.opponent.heroId, catalog.heroById[nextOpp.opponent.heroId]?.name ?? nextOpp.displayName, lang)}${nextOpp.isGhost ? t('（幽灵）', ' (Ghost)') : ''}`
     : nextOpp.displayName;
   const healthRefreshes = Number(human.persistentData.healthRefreshesLeft ?? 0);
 
@@ -1715,8 +1719,8 @@ export default function App() {
         type="button"
         className={`hs-brazier-prop left ${brazierFlare.left > 0 ? 'flare' : ''}`}
         onClick={() => handleBrazierClick('left')}
-        title="酒馆火盆（点击互动）"
-        aria-label="酒馆左侧火盆"
+        title={t('酒馆火盆（点击互动）', 'Tavern Brazier')}
+        aria-label={t('酒馆左侧火盆', 'Left Tavern Brazier')}
       >
         <svg viewBox="0 0 44 44" aria-hidden="true">
           <defs>
@@ -1738,8 +1742,8 @@ export default function App() {
         type="button"
         className={`hs-brazier-prop right ${brazierFlare.right > 0 ? 'flare' : ''}`}
         onClick={() => handleBrazierClick('right')}
-        title="酒馆火盆（点击互动）"
-        aria-label="酒馆右侧火盆"
+        title={t('酒馆火盆（点击互动）', 'Tavern Brazier')}
+        aria-label={t('酒馆右侧火盆', 'Right Tavern Brazier')}
       >
         <svg viewBox="0 0 44 44" aria-hidden="true">
           <defs>
@@ -2129,7 +2133,7 @@ export default function App() {
                       tripleReady={willTriple}
                       darkmoonTicket={Boolean(offer.hasDarkmoonTicket || offer.minion.customData.hasDarkmoonTicket)}
                       conditionGlow={offer.cardId === 'BG24_018' && human.turnCounters.wonLastCombat === false}
-                      conditionBadge="💰 5币"
+                      conditionBadge={t('💰 5币', '💰 5g')}
                       isDraggingSource={!!isSource}
                       onClick={() => {
                         if (isValid && offer.minion) handleTargetClick(offer.minion.uid);
@@ -2258,7 +2262,7 @@ export default function App() {
               return (
                 <React.Fragment key={m.uid}>
                   {showSlotBefore && hoverInsertIdx === idx && (
-                    <div className={`insert-slot ${slotMag ? 'magnetic' : 'active'}`} title={slotMag ? '磁力融合' : '插入位置'} />
+                    <div className={`insert-slot ${slotMag ? 'magnetic' : 'active'}`} title={slotMag ? t('磁力融合', 'Magnetize') : t('插入位置', 'Insert here')} />
                   )}
                   <div data-board-idx={idx} data-board-uid={m.uid} style={{ position: 'relative' }}>
                     <MinionToken
@@ -2368,9 +2372,9 @@ export default function App() {
                   return (
                     <div
                       className="hs-secret-orb"
-                      title={`奥秘：${activeSec.name}`}
-                      onMouseEnter={(e) => setTooltip({ payload: { kind: 'SPELL', cardId: activeSec.id, nameOverride: activeSec.name, textOverride: activeSec.desc, player: human }, x: e.clientX, y: e.clientY })}
-                      onMouseMove={(e) => setTooltip({ payload: { kind: 'SPELL', cardId: activeSec.id, nameOverride: activeSec.name, textOverride: activeSec.desc, player: human }, x: e.clientX, y: e.clientY })}
+                      title={`${t('奥秘：', 'Secret: ')}${locCardName(activeSec.id, activeSec.name, lang)}`}
+                      onMouseEnter={(e) => setTooltip({ payload: { kind: 'SPELL', cardId: activeSec.id, nameOverride: locCardName(activeSec.id, activeSec.name, lang), textOverride: locCardText(activeSec.id, activeSec.desc, false, lang), player: human }, x: e.clientX, y: e.clientY })}
+                      onMouseMove={(e) => setTooltip({ payload: { kind: 'SPELL', cardId: activeSec.id, nameOverride: locCardName(activeSec.id, activeSec.name, lang), textOverride: locCardText(activeSec.id, activeSec.desc, false, lang), player: human }, x: e.clientX, y: e.clientY })}
                       onMouseLeave={() => setTooltip(null)}
                     >
                       <span>?</span>

@@ -16,6 +16,8 @@ function cleanText(raw) {
     .replace(/\[x\]/g, '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/?[^>]+>/g, '')
+    .replace(/\s*\(\{0\}\s*left\)/gi, '')
+    .replace(/\{0\}/g, '')
     .replace(/\$(\d+)/g, '$1')
     .replace(/#(\d+)/g, '$1')
     .replace(/@/g, '')
@@ -152,7 +154,8 @@ async function main() {
       }
       return false;
     }
-    const entry = { n: cleanText(en.name) || en.name || id };
+    const cleanedName = cleanText(en.name);
+    const entry = { n: cleanedName || id };
     const t = cleanText(en.text);
     if (t) entry.t = t;
     const gt = resolveGoldenText({ id, dbfId, goldenId: meta.goldenId, goldenDbfId: meta.goldenDbfId });
@@ -204,7 +207,7 @@ async function main() {
     if (putEntry(tr.id, tr.dbfId)) stats.trinkets++;
     else stats.missing.push(`trinket:${tr.id}(${tr.name})`);
   }
-  for (const m of questsSrc.matchAll(/'(BG24_(?:Quest|Reward)_[A-Za-z0-9_]+)'/g)) {
+  for (const m of questsSrc.matchAll(/'(BG\d+_(?:Quest|Reward)_[A-Za-z0-9_]+)'/g)) {
     const qid = m[1];
     if (!out[qid]) {
       if (putEntry(qid)) stats.quests++;

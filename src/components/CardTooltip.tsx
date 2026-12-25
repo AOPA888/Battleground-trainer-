@@ -141,7 +141,7 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
   const zhGoldenText = def && 'goldenText' in def ? def.goldenText : '';
   const goldenText = lang === 'en' ? locCardText(m.cardId, zhGoldenText, true, lang) : zhGoldenText;
   const st = computeEffectiveStats(m, payload.player, payload.player?.board, false, catalog);
-  const attachedDRs = getAttachedDeathrattleDescriptions(m, catalog);
+  const attachedDRs = getAttachedDeathrattleDescriptions(m, catalog, lang);
   const rem = state.minionPool[m.cardId];
   const max = state.minionPoolMax[m.cardId];
   const hasSide =

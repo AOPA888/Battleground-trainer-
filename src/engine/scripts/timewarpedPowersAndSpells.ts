@@ -237,7 +237,9 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
         : rawRaces.filter((r) => r !== 'NEUTRAL' && r !== 'ALL');
       if (races.length === 0) return;
       for (const tier of [4, 5, 6]) {
-        const pool = ctx.catalog.minions.filter((m) => m.techLevel === tier && m.races.some((r) => races.includes(r)));
+        const pool = ctx.catalog.minions.filter(
+          (m) => m.techLevel === tier && isMinionLegalForLobby(m, ctx.state.activeTribes) && m.races.some((r) => races.includes(r)),
+        );
         const pick = pickRandom(ctx.rng, pool);
         if (pick) ctx.addMinionToHand(ctx.player, pick.id, false, { allowOverflow: true });
       }
@@ -519,7 +521,10 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
         if (offer.kind !== 'MINION' || !offer.minion) continue;
         const tier = ctx.catalog.minionById[offer.cardId]?.techLevel ?? 1;
         const pool = ctx.catalog.minions.filter(
-          (m) => m.techLevel === tier && (m.races.includes(targetRace) || m.races.includes('ALL')),
+          (m) =>
+            m.techLevel === tier &&
+            isMinionLegalForLobby(m, ctx.state.activeTribes) &&
+            (m.races.includes(targetRace) || m.races.includes('ALL')),
         );
         const pick = pickRandom(ctx.rng, pool);
         if (pick) {

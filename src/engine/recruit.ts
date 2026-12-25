@@ -684,7 +684,12 @@ export function buildRecruitContext(
         }
       }
       if (target.customData.dgPolarization) {
-        const mechs = catalog.minions.filter((c) => c.techLevel <= p.tavernTier && c.races.includes('MECHANICAL'));
+        const legalMechs = catalog.minions.filter(
+          (c) => c.techLevel <= p.tavernTier && isMinionLegalForLobby(c, state.activeTribes) && c.races.includes('MECHANICAL'),
+        );
+        const mechs = legalMechs.length > 0
+          ? legalMechs
+          : catalog.minions.filter((c) => c.techLevel <= p.tavernTier && c.races.includes('MECHANICAL'));
         for (let i = 0; i < mult; i++) {
           const pick = pickRandom(ctx.rng, mechs);
           if (pick) addPermBuff(ctx, target, pick.attack, pick.health, '黑暗之赐·磁性极化');

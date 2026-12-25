@@ -1,4 +1,7 @@
+import enCardsRaw from '../data/en-cards.json';
 import type { ActiveCatalog, EffectiveStats, Keyword, MinionInstance, PlayerState } from './types';
+
+const EN_CARDS = enCardsRaw as Record<string, { n: string; t?: string; gt?: string; hpn?: string; hpt?: string }>;
 
 export function getEffectiveHeroId(
   player: Pick<PlayerState, 'heroId' | 'primaryHeroPowerHeroId' | 'nguyenHeroId'>,
@@ -303,18 +306,28 @@ export function getBountyMultiplier(board: MinionInstance[]): number {
 export function getAttachedDeathrattleDescriptions(
   minion: MinionInstance,
   catalog: ActiveCatalog,
+  lang: 'zh' | 'en' = 'zh',
 ): string[] {
+  const isEn = lang === 'en';
   const res: string[] = [];
   const cd = minion.customData ?? {};
 
   const skelDRs = Number(cd.extraSkeletonDeathrattles ?? 0);
   if (skelDRs > 0) {
-    res.push(`邪恶仪式：亡语：召唤一个 1/1 的骷髅${skelDRs > 1 ? `（×${skelDRs}）` : ''}`);
+    res.push(
+      isEn
+        ? `Evil Ritual: Deathrattle: Summon a 1/1 Skeleton${skelDRs > 1 ? ` (×${skelDRs})` : ''}`
+        : `邪恶仪式：亡语：召唤一个 1/1 的骷髅${skelDRs > 1 ? `（×${skelDRs}）` : ''}`,
+    );
   }
 
   const nightmareStacks = Number(cd.nightmareStacks ?? 0);
   if (nightmareStacks > 0) {
-    res.push(`时空扭曲梦魇：亡语：召唤一个时空扭曲梦魇${nightmareStacks > 1 ? `（×${nightmareStacks}）` : ''}`);
+    res.push(
+      isEn
+        ? `Timewarped Nightmare: Deathrattle: Summon a Timewarped Nightmare${nightmareStacks > 1 ? ` (×${nightmareStacks})` : ''}`
+        : `时空扭曲梦魇：亡语：召唤一个时空扭曲梦魇${nightmareStacks > 1 ? `（×${nightmareStacks}）` : ''}`,
+    );
   }
 
   // Copied Deathrattles (e.g. 狡诈的变色龙)
@@ -334,9 +347,14 @@ export function getAttachedDeathrattleDescriptions(
     for (const id of copiedIds) counts.set(id, (counts.get(id) ?? 0) + 1);
     for (const [id, count] of counts) {
       const def = getMinionDef(catalog, id);
-      const name = def?.name ?? id;
-      const text = def?.text ? `：${def.text}` : '';
-      res.push(`复制亡语（${name}${count > 1 ? ` ×${count}` : ''}）${text}`);
+      const name = isEn ? (EN_CARDS[id]?.n ?? def?.name ?? id) : (def?.name ?? id);
+      const rawText = isEn ? (EN_CARDS[id]?.t ?? def?.text ?? '') : (def?.text ?? '');
+      const text = rawText ? (isEn ? `: ${rawText}` : `：${rawText}`) : '';
+      res.push(
+        isEn
+          ? `Copied Deathrattle (${name}${count > 1 ? ` ×${count}` : ''})${text}`
+          : `复制亡语（${name}${count > 1 ? ` ×${count}` : ''}）${text}`,
+      );
     }
   }
 
@@ -347,7 +365,7 @@ export function getAttachedDeathrattleDescriptions(
         res.push(item.trim());
       } else if (item && typeof item === 'object') {
         const obj = item as { sourceName?: string; text?: string };
-        const label = obj.sourceName ? `${obj.sourceName}：` : '';
+        const label = obj.sourceName ? `${obj.sourceName}${isEn ? ': ' : '：'}` : '';
         if (obj.text) res.push(`${label}${obj.text}`);
       }
     }
@@ -362,8 +380,15 @@ export function getAttachedDeathrattleDescriptions(
         ('mechanics' in def && Array.isArray(def.mechanics) && def.mechanics.includes('DEATHRATTLE')) ||
         (typeof def.text === 'string' && def.text.includes('亡语'));
       if (hasDr) {
-        const attText = att.isGolden && 'goldenText' in def && def.goldenText ? def.goldenText : def.text;
-        res.push(`磁力（${att.isGolden ? '金色' : ''}${def.name}）：${attText}`);
+        const zhAttText = att.isGolden && 'goldenText' in def && def.goldenText ? def.goldenText : def.text;
+        const enEntry = EN_CARDS[att.cardId];
+        const attName = isEn ? (enEntry?.n ?? def.name) : def.name;
+        const attText = isEn ? ((att.isGolden && enEntry?.gt) ? enEntry.gt : (enEntry?.t ?? zhAttText)) : zhAttText;
+        res.push(
+          isEn
+            ? `Magnetic (${att.isGolden ? 'Golden ' : ''}${attName}): ${attText}`
+            : `磁力（${att.isGolden ? '金色' : ''}${attName}）：${attText}`,
+        );
       }
     }
   }

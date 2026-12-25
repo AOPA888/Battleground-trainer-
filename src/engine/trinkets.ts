@@ -160,6 +160,7 @@ export function rollTrinketOptions(
   const owned = new Set<string>();
   if (player.lesserTrinketId) owned.add(player.lesserTrinketId);
   if (player.majorTrinketId) owned.add(player.majorTrinketId);
+  if (player.secondHeroPowerId) owned.add('BG36_MagicItem_411');
 
   const legal = getLegalTrinketsForLobby(tier, state.activeTribes, owned, catalog);
   if (legal.length === 0) return [];
@@ -538,11 +539,12 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
   if (tr.id === 'BG36_MagicItem_411' && !isRepeat) {
     // 复苏之光: 发现一项第二英雄技能，获得3枚铸币
     p.gold += 3;
+    const currentHpId = ctx.catalog.heroById[getEffectiveHeroId(p)]?.heroPowerId;
     const hpSpells = ctx.catalog.timewarpedMinor.filter(
       (c) =>
         c.kind === 'HERO_POWER_SPELL' &&
         c.secondHeroPowerId &&
-        isTimewarpedCardLegalForLobby(c, ctx.state.activeTribes, false, p.heroId),
+        isTimewarpedCardLegalForLobby(c, ctx.state.activeTribes, Boolean(p.secondHeroPowerId), currentHpId, p.secondHeroPowerId, ctx.state.turn, p),
     );
     const picks = sampleWithoutReplacement(ctx.rng, hpSpells, Math.min(3, hpSpells.length));
     if (picks.length > 0) {
