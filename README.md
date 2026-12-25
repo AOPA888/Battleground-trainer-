@@ -6,9 +6,10 @@
 - **[🌐 Play Online (Free via GitHub Pages)](https://aopa888.github.io/Battleground-trainer-/)**
 - **[📦 All Releases (GitHub Releases)](https://github.com/AOPA888/Battleground-trainer-/releases)**
 
-> **How to Launch:** Extract the ZIP first (do not run from inside the archive or open `index.html` directly).
+> **How to Launch & Update:** Extract the ZIP first (do not run from inside the archive or open `index.html` directly).
 > - **Windows:** Double-click `启动游戏-Windows.bat` (portable, no Node.js or Python required).
 > - **macOS:** Double-click `启动游戏-Mac.command`.
+> - **Updates (saves preserved):** Use the home-screen bar to **Check / Install Updates** or toggle **Auto-update on launch**, or run `检查更新-Windows.bat` / `检查更新-Mac.command`.
 
 ---
 
@@ -16,9 +17,10 @@
 - **[🌐 在线直接玩（GitHub Pages 免费托管）](https://aopa888.github.io/Battleground-trainer-/)**
 - **[📦 全部版本（GitHub Releases）](https://github.com/AOPA888/Battleground-trainer-/releases)**
 
-> **启动说明：** 请先解压压缩包（不要直接在压缩包内运行，也不要直接双击 `index.html`）。
+> **启动与更新说明：** 请先解压压缩包（不要直接在压缩包内运行，也不要直接双击 `index.html`）。
 > - **Windows：** 双击 `启动游戏-Windows.bat`（无需安装 Node.js 或 Python）。
 > - **macOS：** 双击 `启动游戏-Mac.command`。
+> - **手动 / 自动更新（存档自动保留）：** 游戏首页顶部支持「检查更新 / 立即更新」与勾选「启动时自动更新」，也可直接双击 `检查更新-Windows.bat` / `检查更新-Mac.command`。
 
 An offline solo trainer for *Hearthstone Battlegrounds* built with **React 18 + TypeScript + Vite**, supporting both desktop and mobile (portrait & landscape) play.
 

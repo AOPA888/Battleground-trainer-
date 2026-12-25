@@ -2,6 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AI_DIFFICULTY_LABELS_ZH, ALL_LIVE_TRIBES_10, APM_BANNED_HERO_IDS, TRIBE_COLORS, TRIBE_LABELS_ZH, getHeroLobbyIneligibilityReason, isHeroAvailableInSeason, isHeroLegalForLobby, rollRandomTribesForHero } from '../engine/constants';
 import { isTimewarpedCardLegalForLobby } from '../engine/timewarped';
 import type { ActiveCatalog, AidDifficulty, HeroSelectMode, MatchConfig } from '../engine/types';
+import {
+  type LocalUpdaterStatus,
+  fetchUpdaterStatus,
+  runLocalUpdate,
+  setLocalAutoUpdate,
+} from '../utils/localUpdater';
 import { CardArt } from './CardArt';
 
 export interface AutosaveSummary {
@@ -40,6 +46,57 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   const [selectedTribes, setSelectedTribes] = useState<string[]>(['BEAST', 'DEMON', 'ELEMENTAL', 'MECHANICAL', 'PIRATE']);
   const [gameMode, setGameMode] = useState<'standard' | 'maxcap' | 'apm'>('standard');
   const [preselectedOldGodId, setPreselectedOldGodId] = useState<string>('');
+  const [updaterStatus, setUpdaterStatus] = useState<LocalUpdaterStatus | null>(null);
+  const [updaterChecking, setUpdaterChecking] = useState<boolean>(false);
+  const [updaterUpdating, setUpdaterUpdating] = useState<boolean>(false);
+  const [updaterMsg, setUpdaterMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setUpdaterChecking(true);
+    void fetchUpdaterStatus(true).then((st) => {
+      if (cancelled) return;
+      setUpdaterStatus(st);
+      setUpdaterChecking(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleCheckUpdate = async () => {
+    if (updaterChecking || updaterUpdating) return;
+    setUpdaterChecking(true);
+    setUpdaterMsg(null);
+    const st = await fetchUpdaterStatus(true);
+    setUpdaterStatus(st);
+    setUpdaterChecking(false);
+    if (!st) setUpdaterMsg('当前不是本地离线版启动器');
+  };
+
+  const handleToggleAutoUpdate = async (next: boolean) => {
+    setUpdaterMsg(null);
+    const res = await setLocalAutoUpdate(next);
+    if (res.ok) {
+      setUpdaterStatus((prev) => (prev ? { ...prev, autoUpdate: !!res.autoUpdate } : prev));
+    } else {
+      setUpdaterMsg(`切换失败：${res.error ?? '未知错误'}`);
+    }
+  };
+
+  const handleRunUpdate = async () => {
+    if (updaterUpdating) return;
+    setUpdaterUpdating(true);
+    setUpdaterMsg(null);
+    const res = await runLocalUpdate();
+    if (res.ok) {
+      setUpdaterMsg('✅ 更新完成，正在刷新页面...');
+      window.setTimeout(() => window.location.reload(), 350);
+    } else {
+      setUpdaterUpdating(false);
+      setUpdaterMsg(`更新失败：${res.error ?? '请稍后重试'}`);
+    }
+  };
   const [apmStartTier, setApmStartTier] = useState<number>(5);
   const [apmStartGold, setApmStartGold] = useState<number>(10);
   const [apmStartBoard, setApmStartBoard] = useState<Array<{ cardId: string; isGolden: boolean }>>([]);
@@ -278,6 +335,85 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             </div>
           </div>
         </div>
+
+        {updaterStatus?.supported && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+              flexWrap: 'wrap',
+              padding: '8px 14px',
+              marginBottom: 12,
+              borderRadius: 10,
+              background: updaterStatus.hasUpdate
+                ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.16))'
+                : 'rgba(15, 23, 42, 0.45)',
+              border: updaterStatus.hasUpdate
+                ? '1px solid rgba(52, 211, 153, 0.55)'
+                : '1px solid rgba(148, 163, 184, 0.28)',
+              fontSize: 12.5,
+              color: '#e2e8f0',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  background: 'rgba(30, 41, 59, 0.85)',
+                  color: '#fde68a',
+                  fontWeight: 700,
+                }}
+              >
+                📦 离线版 {updaterStatus.local?.shortCommit ?? 'local'}
+              </span>
+              <span>
+                {updaterUpdating
+                  ? '⏳ 正在下载并更新（完成后自动刷新，存档保留）...'
+                  : updaterChecking
+                    ? '🔍 正在检查更新...'
+                    : updaterStatus.hasUpdate
+                      ? `✨ 发现新版本 ${updaterStatus.remote?.shortCommit ?? ''}（存档自动保留）`
+                      : updaterStatus.offline
+                        ? '🌐 离线模式（暂未连接 GitHub）'
+                        : '✅ 已是最新版本'}
+              </span>
+              {updaterMsg && (
+                <span style={{ color: updaterMsg.startsWith('✅') ? '#86efac' : '#fca5a5' }}>{updaterMsg}</span>
+              )}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer', userSelect: 'none' }}>
+                <input
+                  type="checkbox"
+                  checked={updaterStatus.autoUpdate}
+                  disabled={updaterUpdating}
+                  onChange={(e) => void handleToggleAutoUpdate(e.target.checked)}
+                />
+                <span>启动时自动更新</span>
+              </label>
+              {updaterStatus.hasUpdate && (
+                <button
+                  className="btn-primary"
+                  style={{ padding: '5px 14px', fontSize: 12, borderRadius: 999 }}
+                  disabled={updaterUpdating}
+                  onClick={() => void handleRunUpdate()}
+                >
+                  {updaterUpdating ? '更新中...' : '⬇ 立即更新'}
+                </button>
+              )}
+              <button
+                style={{ padding: '5px 12px', fontSize: 12, borderRadius: 999 }}
+                disabled={updaterChecking || updaterUpdating}
+                onClick={() => void handleCheckUpdate()}
+              >
+                🔄 检查更新
+              </button>
+            </div>
+          </div>
+        )}
 
         {hasAutosave && (
           <div

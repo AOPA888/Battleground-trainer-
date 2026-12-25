@@ -22,6 +22,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;
+  if (path.includes('/__local_updater/') || path.endsWith('/version.json')) return;
   const isStaticAsset = path.includes('/art/') || path.includes('/sfx/') || path.includes('/assets/');
 
   if (isStaticAsset) {
