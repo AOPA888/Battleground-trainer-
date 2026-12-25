@@ -1,5 +1,5 @@
 import { NON_TRIPLABLE_CARD_IDS } from './constants';
-import { createMinionInstance, getBattlecryMultiplier, getEffectiveHeroId, getMinionRaces, hasTribe } from './enchantments';
+import { createMinionInstance, extractKeywordsFromMechanics, getBattlecryMultiplier, getEffectiveHeroId, getMinionRaces, hasTribe } from './enchantments';
 import { nextInt, pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffAllFriendly, buffTavernCurrent, buffTavernPermanent, findAnyMinionByUid, findMinionByUid } from './scripts/helpers';
 import type { CardScriptRegistry, RecruitContext } from './scripts/registry';
@@ -1241,7 +1241,17 @@ export function resolveTimewarpChoice(
     if (z) {
       const def = ctx.catalog.timewarpedMinionById[option.cardId];
       if (def) {
+        const kws = extractKeywordsFromMechanics(def.mechanics);
         z.cardId = def.id;
+        z.baseKeywords = kws;
+        z.divineShieldBroken = false;
+        z.divineShieldLayers = kws.includes('DIVINE_SHIELD') ? 1 : undefined;
+        z.rebornUsed = false;
+        z.venomousConsumed = false;
+        z.stealthBroken = false;
+        z.customData.activatedThisTurn = false;
+        z.racesOverride = undefined;
+        z.nameOverride = undefined;
         z.customData.zerusTransformedThisTurn = true;
         ctx.log(`时空扭曲泽鲁斯变形成为 ${def.name}（保留全部属性值）`);
       }
@@ -1276,11 +1286,22 @@ export function resolveTimewarpChoice(
   }
 
   if (effectKey === 'TW_EVOLVE_T6' && option.cardId) {
-    const t = findMinionByUid(ctx.player, String(effectData?.targetUid ?? ''));
+    returnUnchosen();
+    const t = findAnyMinionByUid(ctx.player, String(effectData?.targetUid ?? ''));
     if (t) {
+      const def = ctx.catalog.minionById[option.cardId] ?? ctx.catalog.timewarpedMinionById[option.cardId];
+      const kws = extractKeywordsFromMechanics(def?.mechanics);
       t.cardId = option.cardId;
       t.baseAttack = 40;
       t.baseHealth = 40;
+      t.baseKeywords = kws;
+      t.divineShieldBroken = false;
+      t.divineShieldLayers = kws.includes('DIVINE_SHIELD') ? 1 : undefined;
+      t.rebornUsed = false;
+      t.venomousConsumed = false;
+      t.stealthBroken = false;
+      t.racesOverride = undefined;
+      t.nameOverride = undefined;
       t.permanentEnchantments = [];
     }
     return true;

@@ -119,6 +119,10 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG36_880' });
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const n = scale(1, self.isGolden);
+      for (let i = 0; i < n; i++) ctx.addSpellToHand(ctx.player, 'BG36_880');
+    },
   },
   // T4: 灰烬腐蚀者 (8/8) 在你的英雄受到伤害后，回溯该伤害并使酒馆中的随从在本回合中获得+1/+1。
   BG32_873: {
@@ -176,6 +180,10 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self) => {
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG28_886' });
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const n = scale(1, self.isGolden);
+      for (let i = 0; i < n; i++) ctx.addSpellToHand(ctx.player, 'BG28_886');
     },
   },
   // T5: 恶魔干扰者 (4/8) 每当你对本随从施放法术，使酒馆中的随从在本局对战中获得+1/+2。

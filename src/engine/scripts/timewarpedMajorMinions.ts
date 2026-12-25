@@ -112,6 +112,16 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         }
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const count = scale(2, self.isGolden);
+      for (let i = 0; i < count; i++) {
+        const s = ctx.summonMinionInRecruit(ctx.player, PLANT_TOKEN_ID, false);
+        if (s) {
+          s.baseAttack = 1;
+          s.baseHealth = 1;
+        }
+      }
+    },
   },
 
   // 2. 时空扭曲阿努巴拉克: 在你使用一张亡灵牌后，在本局对战中，你的亡灵额外拥有+5攻击力。
@@ -268,6 +278,18 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         });
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const count = self.isGolden ? 10 : 5;
+      let overflow = 0;
+      for (let i = 0; i < count; i++) {
+        const s = ctx.summonMinionInRecruit(ctx.player, SKELETON_TOKEN_ID, false);
+        if (!s) overflow++;
+      }
+      if (overflow > 0) {
+        ctx.player.persistentData.undeadArmyAtk = Number(ctx.player.persistentData.undeadArmyAtk ?? 0) + overflow;
+        ctx.log(`时空扭曲看管者：${overflow} 个骷髅放不下，亡灵攻击力永久 +${overflow}。`);
+      }
+    },
   },
 
   // 14. 时空扭曲百夫长: 在你施放一个酒馆法术后，额外获取它的一张复制。（每回合限3次。）
@@ -280,6 +302,15 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       self.customData.centurionUsedThisTurn = used + 1;
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         ctx.addSpellToHand(ctx.player, spellCardId);
+      }
+    },
+    onCastSpellInCombat: (ctx, self, spellCardId) => {
+      const used = Number(self.customData.centurionUsedThisTurn ?? 0);
+      if (used >= 3) return;
+      if (!ctx.catalog.spellById[spellCardId]) return;
+      self.customData.centurionUsedThisTurn = used + 1;
+      for (let i = 0; i < scale(1, self.isGolden); i++) {
+        ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: spellCardId });
       }
     },
   },
@@ -423,6 +454,12 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       self.customData.boarResilientUsed = used + 1;
       ctx.addBonusKeywordToMinion(ctx.player, recipient, 'RESILIENT', true, '时空扭曲坚忍野猪');
     },
+    onBloodGemAppliedInCombat: (ctx, self, recipient) => {
+      const used = Number(self.customData.boarResilientUsed ?? 0);
+      if (used >= scale(3, self.isGolden)) return;
+      self.customData.boarResilientUsed = used + 1;
+      ctx.addCombatBuff(ctx.side, recipient, 0, 0, '时空扭曲坚忍野猪', ['RESILIENT']);
+    },
   },
 
   // 22. 时空扭曲高效机师: 发动（3）：触发你的所有随从的回合结束效果。
@@ -513,13 +550,20 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   // 28. 时空扭曲食尸卡布拉: 在你触发一个亡语后，使你的随从永久获得+4/+3。
   BG34_Giant_609: {
     id: 'BG34_Giant_609',
+    onDeathrattleTriggeredInRecruit: (ctx, self) => {
+      const a = scale(4, self.isGolden);
+      const h = scale(3, self.isGolden);
+      for (const m of ctx.player.board) {
+        addPermBuff(ctx, m, a, h, '时空扭曲食尸卡布拉');
+      }
+    },
     onFriendlyMinionDiedInCombat: (ctx, self, dead) => {
       if (!hasDeathrattleDef(dead.cardId, ctx.catalog)) return;
       const a = scale(4, self.isGolden);
       const h = scale(3, self.isGolden);
       for (const m of ctx.friendlyBoard) {
         if (!isAlive(m, ctx.catalog, ctx.friendlyPlayer, ctx.friendlyBoard)) continue;
-        ctx.addCombatBuff(ctx.side, m, a, h, '时空扭曲食尸卡布拉');
+        ctx.addCombatBuff(ctx.side, m, a, h, '时空扭曲食尸卡布拉', undefined, true);
         if (m.originUid) {
           ctx.addPermanentDelta(ctx.side, {
             originUid: m.originUid,
@@ -653,6 +697,18 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_PreMadeChamp_004',
     onCastSpell: (_ctx, self) => {
       self.customData.lionExtra = Number(self.customData.lionExtra ?? 0) + 1;
+    },
+    onCastSpellInCombat: (ctx, self) => {
+      self.customData.lionExtra = Number(self.customData.lionExtra ?? 0) + 1;
+      if (self.originUid) {
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: self.originUid,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '时空扭曲丛林狮王',
+          customDataDelta: { lionExtra: 1 },
+        });
+      }
     },
     onFriendlySummonedInRecruit: (ctx, self, summoned) => {
       if (!hasTribe(summoned, 'BEAST', ctx.catalog)) return;
@@ -972,6 +1028,17 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         }
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const others = ctx.player.board.filter((m) => m.uid !== self.uid && hasTribe(m, 'UNDEAD', ctx.catalog));
+      const t = pickRandom(ctx.rng, others);
+      if (t) {
+        if (self.isGolden) {
+          t.customData.nightmareGoldenStacks = Number(t.customData.nightmareGoldenStacks ?? 0) + 1;
+        } else {
+          t.customData.nightmareStacks = Number(t.customData.nightmareStacks ?? 0) + 1;
+        }
+      }
+    },
   },
 
   // 56. 时空扭曲诺米: 在你使用一张元素牌后，使酒馆中的随从在本局对战中获得+6/+6。
@@ -1015,6 +1082,13 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const h = scale(3, self.isGolden);
       for (const m of ctx.player.board) {
         if (hasTribe(m, 'PIRATE', ctx.catalog)) addPermBuff(ctx, m, a, h, '时空扭曲佩吉');
+      }
+    },
+    onCardAddedToHandInCombat: (ctx, self) => {
+      const a = scale(2, self.isGolden);
+      const h = scale(3, self.isGolden);
+      for (const m of ctx.friendlyBoard) {
+        if (hasTribe(m, 'PIRATE', ctx.catalog)) ctx.addCombatBuff(ctx.side, m, a, h, '时空扭曲佩吉');
       }
     },
   },
@@ -1103,11 +1177,21 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       hand.splice(hand.length - 2, 2);
       ctx.summonAt(ctx.side, 'BG37_515', Math.max(0, idx), self.isGolden);
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      if (ctx.player.hand.length < 2) return;
+      ctx.player.hand.splice(ctx.player.hand.length - 2, 2);
+      ctx.summonMinionInRecruit(ctx.player, 'BG37_515', self.isGolden);
+    },
   },
 
   // 66. 时空扭曲刃豹: 每当一个友方亡语随从死亡，在本局对战中，你的酒馆法术使随从额外获得+2攻击力。
   BG37_Giant_823: {
     id: 'BG37_Giant_823',
+    onFriendlyMinionDiedInRecruit: (ctx, self, dead) => {
+      if (!hasDeathrattleDef(dead.cardId, ctx.catalog)) return;
+      ctx.player.persistentData.spellBonusAtk =
+        Number(ctx.player.persistentData.spellBonusAtk ?? 0) + scale(2, self.isGolden);
+    },
     onFriendlyMinionDiedInCombat: (ctx, self, dead) => {
       if (!hasDeathrattleDef(dead.cardId, ctx.catalog)) return;
       ctx.friendlyPlayer.persistentData.spellBonusAtk =
@@ -1355,6 +1439,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       ctx.log(`时空扭曲恐惧卫士：下一次刷新添加 ${count} 个恶魔饲料`);
       void DEMON_CHOW_ID;
     },
+    onCastSpellInCombat: (ctx, self) => {
+      const count = scale(2, self.isGolden);
+      queueDemonFeeds(ctx.friendlyPlayer, 1, count);
+    },
   },
 
   // 81. 时空扭曲雷霆骑士: 战吼，亡语：获取一张号令元素。
@@ -1505,6 +1593,16 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const targets = self.isGolden ? adj : [pickRandom(ctx.rng, adj)].filter((t): t is MinionInstance => !!t);
       for (const target of targets) {
         _twMajorAllScriptsRef[target.cardId].onDeathrattle!(ctx, target, deathIndex);
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const others = ctx.player.board.filter(
+        (m) => m.uid !== self.uid && m.cardId !== 'BG34_Giant_331' && !!_twMajorAllScriptsRef[m.cardId]?.onOutOfCombatDeathrattle,
+      );
+      if (others.length === 0) return;
+      const targets = self.isGolden ? others.slice(0, 2) : [pickRandom(ctx.rng, others)].filter((t): t is MinionInstance => !!t);
+      for (const target of targets) {
+        _twMajorAllScriptsRef[target.cardId].onOutOfCombatDeathrattle!(ctx, target);
       }
     },
   },

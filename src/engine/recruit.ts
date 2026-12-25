@@ -1,4 +1,5 @@
 import {
+  BONUS_KEYWORD_POOL,
   COLORFUL_WHELP_SET,
   MAX_BOARD_SIZE,
   MAX_HAND_SIZE,
@@ -474,17 +475,13 @@ export function buildRecruitContext(
     destroyFriendlyMinionInRecruit: (p, targetUid, sourceName = '消灭') => {
       const idx = p.board.findIndex((m) => m.uid === targetUid);
       if (idx < 0) return false;
+      const hadReborn = hasKeyword(p.board[idx], 'REBORN');
       const [dead] = p.board.splice(idx, 1);
-      if (!dead.isToken) {
-        returnMinionToPool(state, dead.cardId, dead.isGolden ? 3 : 1);
-      }
-      if (dead.magneticAttachments) {
-        for (const att of dead.magneticAttachments) {
-          returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
-        }
-      }
       logRecruit(state, p, `${sourceName}：消灭了 ${getMinionName(dead, catalog)}`);
       ctx.checkMissions(p, 'FRIENDLY_DEATH', 1);
+      for (const ally of p.board.slice()) {
+        registry.minions[ally.cardId]?.onFriendlyMinionDiedInRecruit?.(ctx, ally, dead);
+      }
       const drMult = getDeathrattleMultiplier(p.board);
       const sc = registry.minions[dead.cardId];
       const extraDrIds: string[] = [];
@@ -499,7 +496,25 @@ export function buildRecruitContext(
         extraDrIds.push(dead.customData.copiedDeathrattleCardId);
       }
       const skelStacks = Number(dead.customData.extraSkeletonDeathrattles ?? 0);
-      const hasAnyOutDr = !!(sc?.onOutOfCombatDeathrattle || extraDrIds.length > 0 || skelStacks > 0 || dead.customData.dgFreshPerspective || dead.customData.dgMysticEssence);
+      const elemStacks = Number(dead.customData.extraElemDeathrattles ?? 0);
+      const nightmareStacks = Number(dead.customData.nightmareStacks ?? 0);
+      const nightmareGoldenStacks = Number(dead.customData.nightmareGoldenStacks ?? 0);
+      const coinDR = !!dead.customData.extraCoinDeathrattle;
+      const dgGolemancy = !!dead.customData.dgGolemancy;
+      const magDRs = (dead.magneticAttachments ?? []).filter((att) => !!registry.minions[att.cardId]?.onOutOfCombatDeathrattle);
+      const hasAnyOutDr = !!(
+        sc?.onOutOfCombatDeathrattle ||
+        magDRs.length > 0 ||
+        extraDrIds.length > 0 ||
+        skelStacks > 0 ||
+        elemStacks > 0 ||
+        nightmareStacks > 0 ||
+        nightmareGoldenStacks > 0 ||
+        coinDR ||
+        dgGolemancy ||
+        dead.customData.dgFreshPerspective ||
+        dead.customData.dgMysticEssence
+      );
       for (let rep = 0; rep < drMult; rep++) {
         if (hasAnyOutDr) {
           p.persistentData.totalDeathrattlesTriggered = Number(p.persistentData.totalDeathrattlesTriggered ?? 0) + 1;
@@ -507,11 +522,42 @@ export function buildRecruitContext(
         if (sc?.onOutOfCombatDeathrattle) {
           sc.onOutOfCombatDeathrattle(ctx, dead);
         }
+        for (const att of magDRs) {
+          const attProxy: MinionInstance = { ...dead, cardId: att.cardId, isGolden: att.isGolden };
+          registry.minions[att.cardId]?.onOutOfCombatDeathrattle?.(ctx, attProxy);
+        }
         for (const drCid of extraDrIds) {
           registry.minions[drCid]?.onOutOfCombatDeathrattle?.(ctx, dead);
         }
         for (let i = 0; i < skelStacks; i++) {
           ctx.summonMinionInRecruit(p, 'BG_ICC_026t', false, idx);
+        }
+        for (let i = 0; i < elemStacks; i++) {
+          const e = ctx.summonMinionInRecruit(p, 'BG22_HERO_001p_t1t', false, idx + i);
+          if (e) {
+            e.nameOverride = '元素';
+            e.baseAttack = 1;
+            e.baseHealth = 1;
+            e.racesOverride = ['ELEMENTAL'];
+          }
+        }
+        for (let i = 0; i < nightmareStacks; i++) {
+          ctx.summonMinionInRecruit(p, 'BG37_Giant_822', false, idx + i);
+        }
+        for (let i = 0; i < nightmareGoldenStacks; i++) {
+          ctx.summonMinionInRecruit(p, 'BG37_Giant_822', true, idx + nightmareStacks + i);
+        }
+        if (dgGolemancy) {
+          const g = ctx.summonMinionInRecruit(p, 'BG_ICC_026t', false, idx);
+          if (g) {
+            const dStats = computeEffectiveStats(dead, p, p.board, false, catalog);
+            g.nameOverride = '魔像';
+            g.baseAttack = Math.max(1, dStats.attack);
+            g.baseHealth = Math.max(1, dStats.maxHealth);
+          }
+        }
+        if (coinDR) {
+          ctx.addSpellToHand(p, 'BG28_810');
         }
         if (dead.customData.dgFreshPerspective) {
           p.turnCounters.nextRefreshFreeCount += 2;
@@ -519,6 +565,69 @@ export function buildRecruitContext(
         if (dead.customData.dgMysticEssence) {
           const sp = pickRandom(ctx.rng, catalog.tavernSpells.filter((s) => s.techLevel <= p.tavernTier && isSpellLegalForLobby(s.id, state.activeTribes)));
           if (sp) ctx.addSpellToHand(p, sp.id);
+        }
+        if (hasAnyOutDr) {
+          for (const ally of p.board.slice()) {
+            registry.minions[ally.cardId]?.onDeathrattleTriggeredInRecruit?.(ctx, ally, dead);
+          }
+        }
+      }
+
+      // Official rule: Deathrattle resolves before Reborn. In Recruit phase, Reborn respawns WITHOUT REBORN!
+      if (hadReborn && p.board.length < MAX_BOARD_SIZE) {
+        const rebornMinion = createMinionInstance(makeUid(state, 'rbr'), catalog, dead.cardId, dead.isGolden, {
+          rebornUsed: true,
+          isToken: dead.isToken,
+          nameOverride: dead.nameOverride,
+          racesOverride: dead.racesOverride ? [...dead.racesOverride] : undefined,
+        });
+        // Strip REBORN permanently so combat.ts:62 (c.rebornUsed = false) does not re-enable it next combat
+        rebornMinion.rebornUsed = true;
+        rebornMinion.baseKeywords = rebornMinion.baseKeywords.filter((k) => k !== 'REBORN');
+        if (dead.rebornFullHealth) {
+          rebornMinion.baseAttack = dead.baseAttack;
+          rebornMinion.baseHealth = dead.baseHealth;
+          rebornMinion.permanentEnchantments = dead.permanentEnchantments.map((e) => ({
+            ...e,
+            keywords: e.keywords ? e.keywords.filter((k) => k !== 'REBORN') : undefined,
+          }));
+          rebornMinion.magneticAttachments = dead.magneticAttachments?.map((a) => ({
+            ...a,
+            keywords: a.keywords.filter((k) => k !== 'REBORN'),
+          }));
+          rebornMinion.customData = { ...dead.customData };
+          rebornMinion.divineShieldLayers = dead.divineShieldLayers && dead.divineShieldLayers > 0 ? dead.divineShieldLayers : undefined;
+          rebornMinion.baseKeywords = dead.baseKeywords.filter((k) => k !== 'REBORN');
+          rebornMinion.tempKeywordsUntilNextTurn = dead.tempKeywordsUntilNextTurn.filter((k) => k !== 'REBORN');
+          rebornMinion.rebornFullHealth = false;
+          rebornMinion.rebornUsed = true;
+        } else if (dead.magneticAttachments) {
+          for (const att of dead.magneticAttachments) {
+            returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+          }
+        }
+        const insertPos = Math.min(p.board.length, idx);
+        p.board.splice(insertPos, 0, rebornMinion);
+        if (rebornMinion.cardId === 'BG_TTN_401') {
+          p.persistentData.astralAutomatonSummoned = Number(p.persistentData.astralAutomatonSummoned ?? 0) + 1;
+          rebornMinion.customData.countedAsSummoned = true;
+        }
+        for (const ally of p.board.slice()) {
+          if (ally.uid === rebornMinion.uid) continue;
+          registry.minions[ally.cardId]?.onFriendlySummonedInRecruit?.(ctx, ally, rebornMinion);
+        }
+        logRecruit(state, p, `${getMinionName(rebornMinion, catalog)} 触发复生回到战场！`);
+        if (!rebornMinion.isGolden && !NON_TRIPLABLE_CARD_IDS.has(rebornMinion.cardId)) {
+          ctx.checkAndResolveTriple(p, rebornMinion.cardId);
+        }
+      } else {
+        if (!dead.isToken) {
+          returnMinionToPool(state, dead.cardId, dead.isGolden ? 3 : 1);
+        }
+        if (dead.magneticAttachments) {
+          for (const att of dead.magneticAttachments) {
+            returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+          }
         }
       }
       return true;
@@ -1746,6 +1855,13 @@ export function playHandCard(
         keywords: transferKws,
       });
       applyTransferExtras(host);
+      for (const kw of transferKws) {
+        if ((BONUS_KEYWORD_POOL as readonly string[]).includes(kw)) {
+          for (const ally of player.board.slice()) {
+            registry.minions[ally.cardId]?.onFriendlyBonusKeywordGained?.(ctx, ally, host, kw);
+          }
+        }
+      }
       if (minion.isGolden) {
         player.persistentData.goldenPlayedCount = Number(player.persistentData.goldenPlayedCount ?? 0) + 1;
       }
@@ -1778,6 +1894,13 @@ export function playHandCard(
               keywords: transferKws,
             });
             applyTransferExtras(boxer);
+          }
+          for (const kw of transferKws) {
+            if ((BONUS_KEYWORD_POOL as readonly string[]).includes(kw)) {
+              for (const ally of player.board.slice()) {
+                registry.minions[ally.cardId]?.onFriendlyBonusKeywordGained?.(ctx, ally, boxer, kw);
+              }
+            }
           }
           logRecruit(state, player, `极性B-Box拳手同步磁力吸附（+${totalAtk * copies}/+${totalHp * copies}）！`);
         }

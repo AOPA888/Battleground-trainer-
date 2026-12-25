@@ -101,6 +101,24 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
         cardId: 'BG36_520t',
       });
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const existing = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
+      if (existing) {
+        if (!existing.customData) existing.customData = { turnsLeft: 5 };
+        existing.customData.turnsLeft = Math.max(0, Number(existing.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
+        existing.textOverride = `无法使用。${existing.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+        return;
+      }
+      ctx.addCardToHand(ctx.player, {
+        uid: ctx.nextUid('chest'),
+        kind: 'CUSTOM_SPELL',
+        cardId: 'BG36_520t',
+        cost: 0,
+        nameOverride: '上锁宝箱',
+        textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
+        customData: { turnsLeft: 5 },
+      });
+    },
   },
   // T3: 佩吉·斯特迪伯 (2/2) 每当一张卡牌被置入你的手牌，使另一个友方海盗获得+2/+2。（金色：触发两次）
   BG25_032: {

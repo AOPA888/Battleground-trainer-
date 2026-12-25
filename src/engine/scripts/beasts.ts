@@ -31,6 +31,11 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
         ctx.summonAt(ctx.side, 'BG26_800t', idx + i, self.isGolden);
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      for (let i = 0; i < 2; i++) {
+        ctx.summonMinionInRecruit(ctx.player, 'BG26_800t', self.isGolden);
+      }
+    },
   },
   // T2: 哼鸣蜂鸟 (1/3) 战斗开始时：在本场战斗的剩余时间内，你的随从拥有+1攻击力。
   BG26_805: {
@@ -56,6 +61,9 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self, idx) => {
       ctx.summonAt(ctx.side, 'BG19_010t', idx, self.isGolden);
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      ctx.summonMinionInRecruit(ctx.player, 'BG19_010t', self.isGolden);
+    },
   },
   // T3: 财宝鹦鹉 (5/5 BEAST/PIRATE) 使命：一旦本随从造成30点伤害，获取一张点金之触。
   BG36_763: {
@@ -67,6 +75,10 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self) => {
       const n = scale(2, self.isGolden);
       for (let i = 0; i < n; i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG28_897' });
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const n = scale(2, self.isGolden);
+      for (let i = 0; i < n; i++) ctx.addSpellToHand(ctx.player, 'BG28_897');
     },
   },
   // T3: 机变甲虫 (3/1) 抉择：使一只野兽获得+1/+1和复生；或者+4攻击力和风怒。
@@ -207,6 +219,15 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
         baseHealth: stat,
       });
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const spellsCast = Number(ctx.player.persistentData.totalTavernSpellsCast ?? 0);
+      const stat = (2 + spellsCast) * scale(1, self.isGolden);
+      const m = ctx.summonMinionInRecruit(ctx.player, 'BG37_330t', self.isGolden);
+      if (m) {
+        m.baseAttack = stat;
+        m.baseHealth = stat;
+      }
+    },
   },
   // T4: 香蕉猛猿 (3/6) 在战斗中，在你召唤一只野兽后，使其攻击力翻倍。
   BG26_802: {
@@ -258,6 +279,11 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
         ctx.summonAt(ctx.side, 'BG19_010', idx + i, self.isGolden);
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      for (let i = 0; i < 2; i++) {
+        ctx.summonMinionInRecruit(ctx.player, 'BG19_010', self.isGolden);
+      }
+    },
   },
   // T5: 阴森巨蟒 (7/7) 亡语：随机召唤2个亡语随从。
   BGS_008: {
@@ -272,6 +298,16 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
         if (pick) ctx.summonAt(ctx.side, pick.id, idx + i, false);
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const pool = ctx.catalog.minions.filter(
+        (m) => m.mechanics.includes('DEATHRATTLE') && m.id !== 'BGS_008' && isMinionLegalForLobby(m, ctx.state.activeTribes),
+      );
+      const count = scale(2, self.isGolden);
+      for (let i = 0; i < count; i++) {
+        const pick = pickRandom(ctx.rng, pool);
+        if (pick) ctx.summonMinionInRecruit(ctx.player, pick.id, false);
+      }
+    },
   },
   // T6: 巨狼戈德林 (6/6) 亡语：在本局对战中，你的野兽拥有+6/+6（无论它们在哪）。
   BGS_018: {
@@ -281,6 +317,11 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
       // goldrinnAtk/Hp is applied live as an aura in computeEffectiveStats; do not double-buff with addCombatBuff
       ctx.friendlyPlayer.persistentData.goldrinnAtk = Number(ctx.friendlyPlayer.persistentData.goldrinnAtk ?? 0) + b;
       ctx.friendlyPlayer.persistentData.goldrinnHp = Number(ctx.friendlyPlayer.persistentData.goldrinnHp ?? 0) + b;
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const b = scale(6, self.isGolden);
+      ctx.player.persistentData.goldrinnAtk = Number(ctx.player.persistentData.goldrinnAtk ?? 0) + b;
+      ctx.player.persistentData.goldrinnHp = Number(ctx.player.persistentData.goldrinnHp ?? 0) + b;
     },
   },
   // T6: 年迈的枭兽 (12/8) 每当你对本随从施放法术，使你的野兽在本局对战中获得+3/+3（无论它们在哪）。

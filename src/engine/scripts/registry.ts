@@ -142,6 +142,10 @@ export interface MinionScript {
   onStartOfTurn?: (ctx: RecruitContext, self: MinionInstance) => void;
   /** Called at end of recruit turn */
   onEndOfTurn?: (ctx: RecruitContext, self: MinionInstance) => void;
+  /** Called when a friendly minion is destroyed/dies during recruit phase */
+  onFriendlyMinionDiedInRecruit?: (ctx: RecruitContext, self: MinionInstance, dead: MinionInstance) => void;
+  /** Called when a Deathrattle triggers during recruit phase */
+  onDeathrattleTriggeredInRecruit?: (ctx: RecruitContext, self: MinionInstance, sourceDead: MinionInstance) => void;
   /** Mission check during recruit phase */
   onMissionCheck?: (ctx: RecruitContext, self: MinionInstance, event: MissionEventType, amount: number) => void;
 

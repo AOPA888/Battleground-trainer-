@@ -21,6 +21,9 @@ export const MECH_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self, idx) => {
       ctx.summonAt(ctx.side, 'BG_BOT_312t', idx, self.isGolden);
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      ctx.summonMinionInRecruit(ctx.player, 'BG_BOT_312t', self.isGolden);
+    },
   },
   // T1: 催眠机器人 (2/2) 磁力。在你的回合结束时，获得+1生命值。
   BG26_146: {
@@ -104,6 +107,9 @@ export const MECH_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self, idx) => {
       ctx.summonAt(ctx.side, 'BG_TTN_401', idx, self.isGolden);
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      ctx.summonMinionInRecruit(ctx.player, 'BG_TTN_401', self.isGolden);
+    },
   },
   // T4: 废铁残械 (3/4) 战吼：选择一个友方机械，发现一个机械以对其磁力吸附。
   BG29_503: {
@@ -149,12 +155,18 @@ export const MECH_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self) => {
       for (let i = 0; i < scale(1, self.isGolden); i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG36_624' });
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      for (let i = 0; i < scale(1, self.isGolden); i++) ctx.addSpellToHand(ctx.player, 'BG36_624');
+    },
   },
   // T4: 神圣火花机器人 (4/1) 嘲讽。圣盾。亡语：获取一张圣洁庇护。
   BG33_809: {
     id: 'BG33_809',
     onDeathrattle: (ctx, self) => {
       for (let i = 0; i < scale(1, self.isGolden); i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG33_817' });
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      for (let i = 0; i < scale(1, self.isGolden); i++) ctx.addSpellToHand(ctx.player, 'BG33_817');
     },
   },
   // T4: 硬锤英雄 (4/4) 在一个友方随从失去圣盾后，使你的随从获得+1/+1。在你磁力吸附后，提升此效果。（Q1/Q2：*Extra 增量模型）
@@ -195,6 +207,15 @@ export const MECH_SCRIPTS: Record<string, MinionScript> = {
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, magMechs);
         if (p) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const magMechs = ctx.catalog.minions.filter(
+        (m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC') && m.techLevel <= ctx.player.tavernTier,
+      );
+      for (let i = 0; i < scale(1, self.isGolden); i++) {
+        const p = pickRandom(ctx.rng, magMechs);
+        if (p) ctx.addMinionToHand(ctx.player, p.id, false);
       }
     },
   },

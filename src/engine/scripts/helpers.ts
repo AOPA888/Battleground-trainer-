@@ -28,10 +28,30 @@ export function addPermBuff(
   });
   if (keywords && keywords.length > 0) {
     for (const kw of keywords) {
-      if (kw === 'DIVINE_SHIELD') minion.divineShieldBroken = false;
+      if (kw === 'DIVINE_SHIELD') {
+        minion.divineShieldBroken = false;
+        minion.divineShieldLayers = Math.max(1, minion.divineShieldLayers ?? 0);
+      }
       if (kw === 'VENOMOUS') minion.venomousConsumed = false;
       if (kw === 'REBORN') minion.rebornUsed = false;
       if (kw === 'STEALTH') minion.stealthBroken = false;
+    }
+    if (ctx.player.board.some((m) => m.uid === minion.uid)) {
+      const kwDepth = Number(ctx.player.persistentData._kwGainDepth ?? 0);
+      if (kwDepth < 3) {
+        ctx.player.persistentData._kwGainDepth = kwDepth + 1;
+        try {
+          for (const kw of keywords) {
+            if ((BONUS_KEYWORD_POOL as readonly string[]).includes(kw)) {
+              for (const ally of ctx.player.board.slice()) {
+                ctx.registry.minions[ally.cardId]?.onFriendlyBonusKeywordGained?.(ctx, ally, minion, kw);
+              }
+            }
+          }
+        } finally {
+          ctx.player.persistentData._kwGainDepth = kwDepth;
+        }
+      }
     }
   }
   // Fire onAfterStatGain listeners (with recursion guard for Whelp Smuggler / Soldier / Astral / Sergeant)

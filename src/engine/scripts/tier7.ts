@@ -152,6 +152,11 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
       for (const m of ctx.player.board) addPermBuff(ctx, m, b, b, '惧之煞');
       ctx.buffOldGod(ctx.player, b, b, '惧之煞');
     },
+    onCastSpellInCombat: (ctx, self) => {
+      const b = scale(3, self.isGolden);
+      for (const m of ctx.friendlyBoard) ctx.addCombatBuff(ctx.side, m, b, b, '惧之煞');
+      ctx.buffOldGodInCombat(ctx.side, b, b, '惧之煞');
+    },
   },
   BG34_322: { // 坚韧的科多兽 (15/30 BEAST) 在战斗中，在你召唤一个不同的随从后，使其获得本随从的双倍最大属性值。（金色：三倍；每场战斗限3次。）
     id: 'BG34_322',

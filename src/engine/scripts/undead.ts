@@ -1,4 +1,4 @@
-import { computeEffectiveStats, hasKeyword, hasTribe } from '../enchantments';
+import { computeEffectiveStats, getMinionDef, hasKeyword, hasTribe } from '../enchantments';
 import { returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom } from '../rng';
@@ -56,6 +56,16 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
   // === TIER 3 ===
   BG37_042: { // 地穴爬行者 (5/6) 使命：一旦15个友方随从死亡，在本局对战中你的亡灵拥有+10攻击力。（还剩15个！）
     id: 'BG37_042',
+    onFriendlyMinionDiedInRecruit: (ctx, self) => {
+      if (self.missionCompleted) return;
+      self.missionProgress += 1;
+      if (self.missionProgress >= 15) {
+        self.missionCompleted = true;
+        const b = scale(10, self.isGolden);
+        ctx.player.persistentData.undeadArmyAtk = Number(ctx.player.persistentData.undeadArmyAtk ?? 0) + b;
+        ctx.log(`使命完成：地穴爬行者使你的亡灵永久拥有 +${b} 攻击力！`);
+      }
+    },
     onFriendlyMinionDiedInCombat: (ctx, self) => {
       if (self.originUid && !self.missionCompleted) {
         ctx.addPermanentDelta(ctx.side, {
@@ -219,9 +229,27 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
   },
   BG37_876: { // 被缚的影魔 (4/8) 每当一个友方亡语随从死亡，你的亡灵在本局对战中拥有+3攻击力。
     id: 'BG37_876',
+    onFriendlyMinionDiedInRecruit: (ctx, self, dead) => {
+      const def = getMinionDef(ctx.catalog, dead.cardId);
+      const hasDR =
+        !!def?.mechanics?.includes('DEATHRATTLE') ||
+        Number(dead.customData.extraSkeletonDeathrattles ?? 0) > 0 ||
+        Number(dead.customData.extraElemDeathrattles ?? 0) > 0 ||
+        Number(dead.customData.nightmareStacks ?? 0) > 0 ||
+        !!dead.customData.extraCoinDeathrattle;
+      if (!hasDR) return;
+      const a = scale(3, self.isGolden);
+      ctx.player.persistentData.undeadArmyAtk = Number(ctx.player.persistentData.undeadArmyAtk ?? 0) + a;
+      ctx.log(`被缚的影魔使你的亡灵永久 +${a} 攻击力`);
+    },
     onFriendlyMinionDiedInCombat: (ctx, self, dead) => {
-      const def = ctx.catalog.minionById[dead.cardId] ?? ctx.catalog.tokenById[dead.cardId];
-      const hasDR = !!def?.mechanics.includes('DEATHRATTLE') || Number(dead.customData.extraSkeletonDeathrattles ?? 0) > 0;
+      const def = getMinionDef(ctx.catalog, dead.cardId);
+      const hasDR =
+        !!def?.mechanics?.includes('DEATHRATTLE') ||
+        Number(dead.customData.extraSkeletonDeathrattles ?? 0) > 0 ||
+        Number(dead.customData.extraElemDeathrattles ?? 0) > 0 ||
+        Number(dead.customData.nightmareStacks ?? 0) > 0 ||
+        !!dead.customData.extraCoinDeathrattle;
       if (!hasDR) return;
       const a = scale(3, self.isGolden);
       ctx.friendlyPlayer.persistentData.undeadArmyAtk = Number(ctx.friendlyPlayer.persistentData.undeadArmyAtk ?? 0) + a;

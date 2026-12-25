@@ -94,6 +94,11 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
       ctx.friendlyPlayer.persistentData.refreshRandomBuffAtk = Number(ctx.friendlyPlayer.persistentData.refreshRandomBuffAtk ?? 0) + b;
       ctx.friendlyPlayer.persistentData.refreshRandomBuffHp = Number(ctx.friendlyPlayer.persistentData.refreshRandomBuffHp ?? 0) + b;
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const b = scale(6, self.isGolden);
+      ctx.player.persistentData.refreshRandomBuffAtk = Number(ctx.player.persistentData.refreshRandomBuffAtk ?? 0) + b;
+      ctx.player.persistentData.refreshRandomBuffHp = Number(ctx.player.persistentData.refreshRandomBuffHp ?? 0) + b;
+    },
   },
   // T4: 爆焰灯神 (5/5) 战吼：在本局对战中，在酒馆刷新后，使酒馆中一个随机随从获得+10/+10。
   BG34_865: {
@@ -141,6 +146,10 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG35_911' });
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const n = scale(1, self.isGolden);
+      for (let i = 0; i < n; i++) ctx.addSpellToHand(ctx.player, 'BG35_911');
+    },
   },
   // T4: 热火舞者 (4/4) 战吼，亡语：随机获取一张元素祈咒。
   BG37_016: {
@@ -152,6 +161,10 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self) => {
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: pickElementalInvocationId(ctx.rng) });
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const n = scale(1, self.isGolden);
+      for (let i = 0; i < n; i++) ctx.addSpellToHand(ctx.player, pickElementalInvocationId(ctx.rng));
     },
   },
   // T4: 整蛊灶火 (7/7) 使命：一旦友方随从获得额外关键词总计8次，获取一张惊喜元素。
@@ -222,6 +235,14 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
         if (pick) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: pick.id });
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const pool = ctx.catalog.minions.filter((m) => (m.races.includes('ELEMENTAL') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier);
+      const n = scale(1, self.isGolden);
+      for (let i = 0; i < n; i++) {
+        const pick = pickRandom(ctx.rng, pool);
+        if (pick) ctx.addMinionToHand(ctx.player, pick.id, false);
+      }
+    },
   },
   // T6: 裂地元素 (9/3) 亡语：使你的元素获得+3/+2。（每使用过一张元素牌都会提升！）
   BG37_014: {
@@ -233,6 +254,16 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
       for (const ally of ctx.friendlyBoard) {
         if (hasTribe(ally, 'ELEMENTAL', ctx.catalog)) {
           ctx.addCombatBuff(ctx.side, ally, a, h, '裂地元素');
+        }
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const played = Number(ctx.player.persistentData.totalElementalsPlayed ?? 0);
+      const a = (3 + played) * scale(1, self.isGolden);
+      const h = (2 + played) * scale(1, self.isGolden);
+      for (const ally of ctx.player.board) {
+        if (hasTribe(ally, 'ELEMENTAL', ctx.catalog)) {
+          addPermBuff(ctx, ally, a, h, '裂地元素');
         }
       }
     },

@@ -1,6 +1,7 @@
 import { BONUS_KEYWORD_POOL } from '../constants';
 import {
   computeEffectiveStats,
+  getMinionDef,
   getMinionKeywords,
   getMinionRaces,
   hasKeyword,
@@ -180,6 +181,19 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         ctx.friendlyPlayer.persistentData.twPigDeaths = cnt;
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const cnt = Number(ctx.player.persistentData.twPigDeaths ?? 0) + 1;
+      if (cnt >= 3) {
+        ctx.player.persistentData.twPigDeaths = 0;
+        const pool = ctx.catalog.minions.filter((m) => (m.races.includes('BEAST') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier);
+        for (let i = 0; i < scale(1, self.isGolden); i++) {
+          const p = pickRandom(ctx.rng, pool);
+          if (p) ctx.addMinionToHand(ctx.player, p.id, true, { checkTriple: false });
+        }
+      } else {
+        ctx.player.persistentData.twPigDeaths = cnt;
+      }
+    },
   },
   BG37_Giant_302: { // 时空扭曲巨狼幼崽: 亡语获取戈德林的祝福
     id: 'BG37_Giant_302',
@@ -200,11 +214,17 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   },
   BG34_Giant_581: { // 时空扭曲土狼: 友方野兽死亡永久+3/+4
     id: 'BG34_Giant_581',
+    onFriendlyMinionDiedInRecruit: (ctx, self, dead) => {
+      if (!hasTribe(dead, 'BEAST', ctx.catalog)) return;
+      const a = scale(3, self.isGolden);
+      const h = scale(4, self.isGolden);
+      addPermBuff(ctx, self, a, h, '时空扭曲土狼');
+    },
     onFriendlyMinionDiedInCombat: (ctx, self, dead) => {
       if (!hasTribe(dead, 'BEAST', ctx.catalog)) return;
       const a = scale(3, self.isGolden);
       const h = scale(4, self.isGolden);
-      ctx.addCombatBuff(ctx.side, self, a, h, '时空扭曲土狼');
+      ctx.addCombatBuff(ctx.side, self, a, h, '时空扭曲土狼', undefined, true);
       if (self.originUid) ctx.addPermanentDelta(ctx.side, { originUid: self.originUid, addAttack: a, addHealth: h, sourceName: '时空扭曲土狼' });
     },
   },
@@ -222,12 +242,23 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   },
   BG34_Giant_202: { // 时空扭曲巨蜥: 触发亡语后永久+5/+4
     id: 'BG34_Giant_202',
-    onFriendlyMinionDiedInCombat: (ctx, self, dead) => {
-      const def = ctx.catalog.minionById[dead.cardId] ?? ctx.catalog.tokenById[dead.cardId];
-      if (!def?.mechanics.includes('DEATHRATTLE')) return;
+    onDeathrattleTriggeredInRecruit: (ctx, self) => {
       const a = scale(5, self.isGolden);
       const h = scale(4, self.isGolden);
-      ctx.addCombatBuff(ctx.side, self, a, h, '时空扭曲巨蜥');
+      addPermBuff(ctx, self, a, h, '时空扭曲巨蜥');
+    },
+    onFriendlyMinionDiedInCombat: (ctx, self, dead) => {
+      const def = getMinionDef(ctx.catalog, dead.cardId);
+      const hasDR =
+        !!def?.mechanics?.includes('DEATHRATTLE') ||
+        Number(dead.customData.extraSkeletonDeathrattles ?? 0) > 0 ||
+        Number(dead.customData.extraElemDeathrattles ?? 0) > 0 ||
+        Number(dead.customData.nightmareStacks ?? 0) > 0 ||
+        !!dead.customData.extraCoinDeathrattle;
+      if (!hasDR) return;
+      const a = scale(5, self.isGolden);
+      const h = scale(4, self.isGolden);
+      ctx.addCombatBuff(ctx.side, self, a, h, '时空扭曲巨蜥', undefined, true);
       if (self.originUid) ctx.addPermanentDelta(ctx.side, { originUid: self.originUid, addAttack: a, addHealth: h, sourceName: '时空扭曲巨蜥' });
     },
   },
@@ -328,6 +359,13 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const pool = ctx.catalog.minions.filter((m) => (m.races.includes('DEMON') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier);
+      for (let i = 0; i < scale(1, self.isGolden); i++) {
+        const p = pickRandom(ctx.rng, pool);
+        if (p) ctx.addMinionToHand(ctx.player, p.id, false);
       }
     },
   },
@@ -961,16 +999,16 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       if (picks.length === 0) return false;
       ctx.enqueueChoice(ctx.player, {
         kind: 'TIMEWARP_DISCOVER',
-        title: '时空扭曲泽鲁斯：选择变形（保留属性值）',
+        title: self.isGolden ? '时空扭曲泽鲁斯：选择变形为金色随从（保留属性值）' : '时空扭曲泽鲁斯：选择变形（保留属性值）',
         options: picks.map((c, i) => ({
           id: `zer_${i}`,
           kind: 'MINION' as const,
           cardId: c.id,
-          label: c.name,
-          description: c.text,
+          label: self.isGolden ? `金色 ${c.name}` : c.name,
+          description: self.isGolden ? (c.goldenText ?? c.text) : c.text,
           techLevel: c.techLevel,
-          attack: c.attack,
-          health: c.health,
+          attack: self.isGolden ? (c.goldenAttack ?? (c.attack ?? 0) * 2) : c.attack,
+          health: self.isGolden ? (c.goldenHealth ?? (c.health ?? 0) * 2) : c.health,
         })),
         effectKey: 'TW_ZEUS_TRANSFORM',
         effectData: { zerusUid: self.uid },
@@ -1116,6 +1154,20 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: 'BG36_520t' });
       }
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const chest = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
+      if (chest) {
+        if (!chest.customData) chest.customData = { turnsLeft: 5 };
+        chest.customData.turnsLeft = Math.max(0, Number(chest.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
+        chest.textOverride = `无法使用。${chest.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+      } else {
+        ctx.addSpellToHand(ctx.player, 'BG36_520t', {
+          nameOverride: '上锁宝箱',
+          textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
+          customData: { turnsLeft: 5 },
+        });
+      }
+    },
   },
   BG34_Giant_001: { // 时空扭曲卖艺者: 战吼亡语下回合获得1枚铸币
     id: 'BG34_Giant_001',
@@ -1134,6 +1186,17 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         ctx.player.persistentData.spellBonusAtk = Number(ctx.player.persistentData.spellBonusAtk ?? 0) + b;
         ctx.player.persistentData.spellBonusHp = Number(ctx.player.persistentData.spellBonusHp ?? 0) + b;
         ctx.log(`使命完成：时空扭曲刀客使你的酒馆法术永久 +${b}/+${b}！`);
+      }
+    },
+    onCardAddedToHandInCombat: (ctx, self) => {
+      if (self.originUid && !self.missionCompleted) {
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: self.originUid,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '时空扭曲刀客',
+          addMissionProgress: 1,
+        });
       }
     },
   },
@@ -1200,6 +1263,10 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const gems = ['BG20_GEM_Taunt', 'BG20_GEM_DivineShield', 'BG20_GEM_Reborn'];
       for (let i = 0; i < scale(1, self.isGolden); i++) ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: pickRandom(ctx.rng, gems)! });
     },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const gems = ['BG20_GEM_Taunt', 'BG20_GEM_DivineShield', 'BG20_GEM_Reborn'];
+      for (let i = 0; i < scale(1, self.isGolden); i++) ctx.addSpellToHand(ctx.player, pickRandom(ctx.rng, gems)!);
+    },
   },
 
   // === UNDEAD (4) ===
@@ -1218,6 +1285,16 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         if (p) {
           ctx.summonAt(ctx.side, p.id, idx + i, false);
           ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
+        }
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      const pool = ctx.catalog.minions.filter((m) => (m.races.includes('UNDEAD') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier);
+      for (let i = 0; i < scale(1, self.isGolden); i++) {
+        const p = pickRandom(ctx.rng, pool);
+        if (p) {
+          ctx.summonMinionInRecruit(ctx.player, p.id, false);
+          ctx.addMinionToHand(ctx.player, p.id, false);
         }
       }
     },

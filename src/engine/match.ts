@@ -1004,6 +1004,12 @@ function applyPermanentDeltas(
           const b = m.isGolden ? 20 : 10;
           player.persistentData.undeadArmyAtk = Number(player.persistentData.undeadArmyAtk ?? 0) + b;
           ctx.log(`使命完成：地穴爬行者使你的亡灵永久拥有 +${b} 攻击力！`);
+        } else if (m.cardId === 'BG37_516' && m.missionProgress >= 15) {
+          m.missionCompleted = true;
+          const b = m.isGolden ? 10 : 5;
+          player.persistentData.spellBonusAtk = Number(player.persistentData.spellBonusAtk ?? 0) + b;
+          player.persistentData.spellBonusHp = Number(player.persistentData.spellBonusHp ?? 0) + b;
+          ctx.log(`使命完成：时空扭曲刀客使你的酒馆法术永久 +${b}/+${b}！`);
         }
       }
     }

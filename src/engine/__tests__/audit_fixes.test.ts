@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { getActiveCatalog } from '../../data/catalogLoader';
 import artIdsRaw from '../../data/art-ids.json';
 import { simulateCombat } from '../combat';
-import { createMinionInstance } from '../enchantments';
+import { createMinionInstance, hasKeyword } from '../enchantments';
 import { createMatch, finishCombatAndAdvanceTurn, reconstructGhostPlayer } from '../match';
 import { returnMinionToPool } from '../pool';
-import { resolvePendingChoice } from '../recruit';
+import { addPermBuff } from '../scripts/helpers';
+import { buildRecruitContext, resolvePendingChoice } from '../recruit';
 import { createRngState } from '../rng';
 import { M1_SCRIPT_REGISTRY } from '../scripts';
 import type { MatchConfig } from '../types';
@@ -167,5 +168,136 @@ describe('Comprehensive Audit Fixes Regression Suite', () => {
     expect(res.events.some((e) => e.textZh.includes('恩佐斯的鱼复制了'))).toBe(true);
     expect(res.events.some((e) => e.textZh.includes('触发 恩佐斯的鱼 复制的亡语'))).toBe(true);
     expect(typeof finishCombatAndAdvanceTurn).toBe('function');
+  });
+
+  it('respawns Reborn minions destroyed in Recruit phase without REBORN and preserves pool count', () => {
+    const state = makeTestMatch();
+    const human = state.players.find((p) => p.isHuman)!;
+    const undeadDef = catalog.minions.find((m) => m.races.includes('UNDEAD') && (state.minionPoolMax[m.id] ?? 0) > 0)!;
+    const poolBefore = state.minionPool[undeadDef.id];
+    const m = createMinionInstance('rb_test_1', catalog, undeadDef.id, false, {
+      baseKeywords: ['REBORN'],
+    });
+    human.board = [m];
+
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    const ok = rCtx.destroyFriendlyMinionInRecruit(human, m.uid, '噬渊施法者');
+    expect(ok).toBe(true);
+    expect(human.board).toHaveLength(1);
+    expect(human.board[0].cardId).toBe(undeadDef.id);
+    expect(human.board[0].uid).not.toBe(m.uid);
+    expect(hasKeyword(human.board[0], 'REBORN')).toBe(false);
+    expect(human.board[0].rebornUsed).toBe(true);
+    expect(state.minionPool[undeadDef.id]).toBe(poolBefore);
+
+    // Ensure REBORN does NOT re-enable when entering subsequent combat
+    const opp = state.players[1];
+    opp.board = [createMinionInstance('opp_rb', catalog, 'BG_TTN_401', false, { baseAttack: 99, baseHealth: 99 })];
+    const combRes = simulateCombat(human, opp, catalog, M1_SCRIPT_REGISTRY, createRngState(77), 6, 8, {
+      recordEvents: true,
+      activeTribes: state.activeTribes,
+    });
+    expect(combRes.events.some((e) => e.type === 'REBORN' && e.side === 'A')).toBe(false);
+  });
+
+  it('preserves permanent enchantments on rebornFullHealth in Recruit while stripping REBORN', () => {
+    const state = makeTestMatch();
+    const human = state.players.find((p) => p.isHuman)!;
+    const undeadDef = catalog.minions.find((m) => m.races.includes('UNDEAD') && (state.minionPoolMax[m.id] ?? 0) > 0)!;
+    const m = createMinionInstance('rbf_test_1', catalog, undeadDef.id, false, {
+      baseKeywords: ['TAUNT'],
+      rebornFullHealth: true,
+    });
+    m.permanentEnchantments.push({
+      id: 'enc_rb_1',
+      sourceName: '测试附魔',
+      attack: 10,
+      health: 12,
+      keywords: ['REBORN'],
+    });
+    human.board = [m];
+
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    rCtx.destroyFriendlyMinionInRecruit(human, m.uid, '变装盗墓贼');
+    expect(human.board).toHaveLength(1);
+    const resp = human.board[0];
+    expect(hasKeyword(resp, 'REBORN')).toBe(false);
+    expect(resp.rebornFullHealth).toBe(false);
+    expect(resp.permanentEnchantments.some((e) => e.attack === 10 && e.health === 12)).toBe(true);
+  });
+
+  it('does not overflow board on Recruit Reborn when board is full after Deathrattles', () => {
+    const state = makeTestMatch();
+    const human = state.players.find((p) => p.isHuman)!;
+    const undeadDef = catalog.minions.find((m) => m.races.includes('UNDEAD') && (state.minionPoolMax[m.id] ?? 0) > 0)!;
+    const fillerId = catalog.minions.find((m) => m.id !== undeadDef.id)!.id;
+    state.minionPool[undeadDef.id] = Math.max(0, state.minionPoolMax[undeadDef.id] - 1);
+    const poolBefore = state.minionPool[undeadDef.id];
+    const target = createMinionInstance('rb_full_t', catalog, undeadDef.id, false, {
+      baseKeywords: ['REBORN'],
+      customData: { extraSkeletonDeathrattles: 1 },
+    });
+    human.board = [
+      target,
+      ...Array.from({ length: 6 }, (_, i) => createMinionInstance(`fill_${i}`, catalog, fillerId, false)),
+    ];
+
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    rCtx.destroyFriendlyMinionInRecruit(human, target.uid, '墓地潜伏者');
+    expect(human.board).toHaveLength(7);
+    expect(human.board.some((m) => m.cardId === undeadDef.id)).toBe(false);
+    expect(state.minionPool[undeadDef.id]).toBe(poolBefore + 1);
+  });
+
+  it('triggers magnetic out-of-combat deathrattle and Recruit death/DR listeners (BG32_172, BG37_042, BG37_876, BG34_Giant_609)', () => {
+    const state = makeTestMatch();
+    const human = state.players.find((p) => p.isHuman)!;
+    const mechHost = createMinionInstance('mh_dr', catalog, 'BG_TTN_401', false, {
+      magneticAttachments: [{ cardId: 'BG32_172', isGolden: false, attack: 3, health: 3, keywords: [] }],
+    });
+    const crawler = createMinionInstance('cr_1', catalog, 'BG37_042', false);
+    const shadow = createMinionInstance('sh_1', catalog, 'BG37_876', false);
+    const cabra = createMinionInstance('cb_1', catalog, 'BG34_Giant_609', false);
+    const drUndead = createMinionInstance('du_1', catalog, 'BG34_Giant_618', false);
+    human.board = [mechHost, crawler, shadow, cabra, drUndead];
+
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    const atkBefore = Number(human.persistentData.undeadArmyAtk ?? 0);
+    rCtx.destroyFriendlyMinionInRecruit(human, mechHost.uid, '测试');
+    // Magnetic BG32_172 should summon an Astral Automaton (BG_TTN_401)
+    expect(human.board.some((m) => m.cardId === 'BG_TTN_401')).toBe(true);
+    // BG37_042 should advance mission progress on Recruit death
+    expect(crawler.missionProgress).toBe(1);
+
+    const beforeUndead = Number(human.persistentData.undeadArmyAtk ?? atkBefore);
+    rCtx.destroyFriendlyMinionInRecruit(human, drUndead.uid, '测试');
+    // BG37_876 should boost undeadArmyAtk when DR undead dies in Recruit
+    expect(Number(human.persistentData.undeadArmyAtk ?? 0)).toBeGreaterThan(beforeUndead);
+    // BG34_Giant_609 should permanently buff survivors (+4/+3)
+    expect(cabra.permanentEnchantments.some((e) => e.attack === 4 && e.health === 3)).toBe(true);
+  });
+
+  it('fires onFriendlyBonusKeywordGained from addPermBuff and sets divineShieldLayers', () => {
+    const state = makeTestMatch();
+    const human = state.players.find((p) => p.isHuman)!;
+    let kwFired = '';
+    const origHook = M1_SCRIPT_REGISTRY.minions.BG37_034?.onFriendlyBonusKeywordGained;
+    const priest = createMinionInstance('pr_1', catalog, 'BG37_034', false);
+    const target = createMinionInstance('tg_1', catalog, 'BG_TTN_401', false);
+    human.board = [priest, target];
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    if (origHook) {
+      M1_SCRIPT_REGISTRY.minions.BG37_034.onFriendlyBonusKeywordGained = (c, s, r, kw) => {
+        kwFired = kw;
+        origHook(c, s, r, kw);
+      };
+    }
+    try {
+      addPermBuff(rCtx, target, 1, 1, '测试圣盾', ['DIVINE_SHIELD']);
+      expect(target.divineShieldLayers).toBeGreaterThanOrEqual(1);
+      if (origHook) expect(kwFired).toBe('DIVINE_SHIELD');
+    } finally {
+      if (origHook) M1_SCRIPT_REGISTRY.minions.BG37_034.onFriendlyBonusKeywordGained = origHook;
+    }
   });
 });
