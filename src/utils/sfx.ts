@@ -73,6 +73,7 @@ let voiceSource: AudioBufferSourceNode | null = null;
 let voiceGain: GainNode | null = null;
 let lastBobTimeByKind: Record<string, number> = {};
 let unlocked = false;
+let bobVoiceDisabledByLang = false;
 
 function getCtx(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -390,8 +391,13 @@ export function setRopeActive(active: boolean): void {
   syncRopeState();
 }
 
+export function setBobVoiceDisabledByLang(disabled: boolean): void {
+  bobVoiceDisabledByLang = disabled;
+  if (disabled) stopVoiceNode();
+}
+
 export function playBobVoice(kind: BobVoiceKind, opts?: { chance?: number; cooldownMs?: number; force?: boolean }): void {
-  if (!unlocked || volumes.muted || volumes.voiceVolume <= 0) return;
+  if (bobVoiceDisabledByLang || !unlocked || volumes.muted || volumes.voiceVolume <= 0) return;
   const pool = manifest.voices[kind];
   if (!pool || pool.length === 0) return;
 
@@ -444,6 +450,7 @@ export function playBobVoice(kind: BobVoiceKind, opts?: { chance?: number; coold
 export const sfx = {
   unlockAudio,
   setAudioVolumes,
+  setBobVoiceDisabledByLang,
   setBgmMode,
   setRopeActive,
   playBob: playBobVoice,

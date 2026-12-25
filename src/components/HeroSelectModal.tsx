@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import type { ActiveCatalog } from '../engine/types';
+import { locHeroName, locHeroPowerName, locHeroPowerText, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 import { HeroPlaque } from './HeroPlaque';
 
@@ -10,6 +11,7 @@ interface HeroSelectModalProps {
 }
 
 export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({ heroIds, catalog, onSelect }) => {
+  const { lang, t } = useLanguage();
   const [selectedId, setSelectedId] = useState<string>(heroIds[0] ?? '');
   const selectedHero = catalog.heroById[selectedId];
 
@@ -17,10 +19,13 @@ export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({ heroIds, catal
     <div className="modal-backdrop">
       <div className="modal-box" style={{ maxWidth: 980, padding: '18px 22px', textAlign: 'center' }}>
         <h2 style={{ color: '#fde047', fontSize: 24, fontWeight: 900, letterSpacing: 2, textShadow: '0 2px 8px #000' }}>
-          选择你的英雄
+          {t('选择你的英雄', 'Choose Your Hero')}
         </h2>
         <div style={{ fontSize: 12, color: '#c9b591', marginTop: 4 }}>
-          单击选中英雄预览技能，双击或点击下方「确认」立即开战（官方 Patch 37.2 护甲与技能）
+          {t(
+            '单击选中英雄预览技能，双击或点击下方「确认」立即开战（官方 Patch 37.2 护甲与技能）',
+            'Click a hero to preview their Hero Power; double-click or click Confirm below to start (Official Patch 37.2 Armor & Hero Powers)',
+          )}
         </div>
 
         <div className="hs-hero-select-grid">
@@ -28,6 +33,9 @@ export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({ heroIds, catal
             const h = catalog.heroById[id];
             if (!h) return null;
             const isSel = id === selectedId;
+            const hName = locHeroName(h.id, h.name, lang);
+            const hpName = locHeroPowerName(h.id, h.heroPowerName, lang);
+            const hpText = locHeroPowerText(h.id, h.heroPowerText, lang);
             return (
               <div
                 key={id}
@@ -35,7 +43,7 @@ export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({ heroIds, catal
                 onClick={() => setSelectedId(id)}
                 onDoubleClick={() => onSelect(id)}
               >
-                <HeroPlaque cardId={h.id} name={h.name} health={h.health} armor={h.armor} size="lg" />
+                <HeroPlaque cardId={h.id} name={hName} health={h.health} armor={h.armor} size="lg" />
 
                 <div
                   style={{
@@ -52,14 +60,14 @@ export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({ heroIds, catal
                   }}
                 >
                   <div style={{ width: 34, height: 34, borderRadius: '50%', overflow: 'hidden', border: '2px solid #c59642', flexShrink: 0 }}>
-                    <CardArt cardId={h.heroPowerId ?? h.id} name={h.heroPowerName} />
+                    <CardArt cardId={h.heroPowerId ?? h.id} name={hpName} />
                   </div>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 11, fontWeight: 800, color: '#fde047' }}>
-                      {h.heroPowerName}（{h.heroPowerCost}费）
+                      {hpName} ({h.heroPowerCost} {t('费', 'Cost')})
                     </div>
                     <div style={{ fontSize: 10, color: '#e5e7eb', whiteSpace: 'pre-wrap', lineHeight: 1.32, marginTop: 2 }}>
-                      {h.heroPowerText}
+                      {hpText}
                     </div>
                   </div>
                 </div>
@@ -74,7 +82,8 @@ export const HeroSelectModal: React.FC<HeroSelectModalProps> = ({ heroIds, catal
           disabled={!selectedHero}
           onClick={() => selectedHero && onSelect(selectedHero.id)}
         >
-          确认选择：{selectedHero?.name ?? ''}
+          {t('确认选择：', 'Confirm: ')}
+          {selectedHero ? locHeroName(selectedHero.id, selectedHero.name, lang) : ''}
         </button>
       </div>
     </div>

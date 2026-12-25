@@ -1,10 +1,26 @@
 import React from 'react';
-import { KEYWORD_DESC_ZH, KEYWORD_LABELS_ZH } from '../engine/constants';
+import { KEYWORD_DESC_ZH } from '../engine/constants';
 import { getDynamicHeroPowerText } from '../engine/dynamicCardText';
 import { computeEffectiveStats, getAttachedDeathrattleDescriptions, lookupMinionDef } from '../engine/enchantments';
 import { getBloodGemBonus, getSpellStatBonus } from '../engine/scripts/helpers';
 import type { ActiveCatalog, GameState, HandCard, MinionInstance, PlayerState } from '../engine/types';
+import { locCardText, locHeroName, locHeroPowerName, locHeroPowerText, locKeyword, useLanguage } from '../i18n';
 import { HearthstoneCard } from './HearthstoneCard';
+
+const KEYWORD_DESC_EN: Record<string, string> = {
+  TAUNT: 'Enemies must attack this minion.',
+  DIVINE_SHIELD: 'The first time this takes damage, ignore it.',
+  WINDFURY: 'Can attack twice each turn.',
+  MEGA_WINDFURY: 'Can attack four times each turn.',
+  VENOMOUS: 'Destroy the first minion this deals damage to.',
+  POISONOUS: 'Destroy any minion damaged by this.',
+  REBORN: 'Resurrects with 1 Health the first time it dies.',
+  STEALTH: "Can't be attacked until it attacks.",
+  CLEAVE: 'Also damages the minions next to whomever this attacks.',
+  MAGNETIC: 'Play to the left of a Mech to fuse them together.',
+  RESILIENT: 'Takes half damage from attacks (rounded up).',
+  CANT_ATTACK: "Can't attack.",
+};
 
 export type TooltipPayload =
   | { kind: 'MINION'; minion: MinionInstance; player?: PlayerState }
@@ -21,6 +37,7 @@ interface CardTooltipProps {
 }
 
 export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, catalog }) => {
+  const { lang, t } = useLanguage();
   if (!payload) return null;
 
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
@@ -31,14 +48,15 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
     if (!h) return null;
     const left = Math.min(vw - 276, Math.max(8, x + 16));
     const top = Math.min(vh - 180, Math.max(8, y - 140));
+    const hpBaseText = locHeroPowerText(payload.heroId, h.heroPowerText, lang);
     return (
       <div className="card-tooltip" style={{ left, top }}>
-        <div style={{ fontWeight: 900, color: '#fde047', fontSize: 13 }}>{h.name}</div>
+        <div style={{ fontWeight: 900, color: '#fde047', fontSize: 13 }}>{locHeroName(payload.heroId, h.name, lang)}</div>
         <div style={{ fontSize: 11, color: '#e7be6a', marginTop: 2 }}>
-          {h.heroPowerName}（{h.heroPowerCost} 铸币）· 护甲 {h.armor}
+          {locHeroPowerName(payload.heroId, h.heroPowerName, lang)} ({h.heroPowerCost} {t('铸币', 'Gold')}) · {t('护甲', 'Armor')} {h.armor}
         </div>
         <div style={{ marginTop: 6, whiteSpace: 'pre-wrap', color: '#f8efd9' }}>
-          {getDynamicHeroPowerText(payload.heroId, payload.player ?? state.players.find((p) => p.isHuman), h.heroPowerText)}
+          {getDynamicHeroPowerText(payload.heroId, payload.player ?? state.players.find((p) => p.isHuman), hpBaseText, lang)}
         </div>
       </div>
     );
@@ -86,28 +104,28 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
           <div className="hs-tooltip-side" style={{ width: 164 }}>
             {isBloodGem && (
               <div style={{ marginBottom: rem !== undefined ? 6 : 0 }}>
-                <div style={{ fontWeight: 800, color: '#fda4af', fontSize: 11 }}>💎 鲜血宝石加成</div>
+                <div style={{ fontWeight: 800, color: '#fda4af', fontSize: 11 }}>💎 {t('鲜血宝石加成', 'Blood Gem Bonus')}</div>
                 <div style={{ marginTop: 3, color: '#ffe4e6', fontWeight: 800 }}>
-                  当前效果：+{gemStats.attack}/+{gemStats.health}
+                  {t('当前效果：', 'Current: ')}+{gemStats.attack}/+{gemStats.health}
                 </div>
                 <div style={{ marginTop: 2, fontSize: 10.5, color: '#cbd5e1' }}>
-                  基础 +1/+1 · 额外 +{gemStats.attack - 1}/+{gemStats.health - 1}
+                  {t('基础 +1/+1 · 额外', 'Base +1/+1 · Bonus')} +{gemStats.attack - 1}/+{gemStats.health - 1}
                 </div>
               </div>
             )}
             {showSpellBonus && (
               <div style={{ marginBottom: rem !== undefined ? 6 : 0 }}>
-                <div style={{ fontWeight: 800, color: '#c4b5fd', fontSize: 11 }}>✨ 酒馆法术加成</div>
+                <div style={{ fontWeight: 800, color: '#c4b5fd', fontSize: 11 }}>✨ {t('酒馆法术加成', 'Tavern Spell Bonus')}</div>
                 <div style={{ marginTop: 3, color: '#e9d5ff', fontWeight: 800 }}>
-                  额外属性：+{totalSpellAtk}/+{totalSpellHp}
+                  {t('额外属性：', 'Bonus stats: ')}+{totalSpellAtk}/+{totalSpellHp}
                 </div>
               </div>
             )}
             {rem !== undefined && max !== undefined && (
               <div style={{ paddingTop: (isBloodGem || showSpellBonus) ? 5 : 0, borderTop: (isBloodGem || showSpellBonus) ? '1px solid rgba(255,255,255,0.12)' : 'none' }}>
-                <div style={{ fontWeight: 800, color: '#93c5fd', fontSize: 11 }}>酒馆法术池</div>
+                <div style={{ fontWeight: 800, color: '#93c5fd', fontSize: 11 }}>{t('酒馆法术池', 'Tavern Spell Pool')}</div>
                 <div style={{ marginTop: 4, color: rem <= 2 ? '#fca5a5' : '#86efac', fontWeight: 800 }}>
-                  剩余：{rem} / {max} 张
+                  {t(`剩余：${rem} / ${max} 张`, `Left: ${rem} / ${max}`)}
                 </div>
               </div>
             )}
@@ -120,7 +138,8 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
   // MINION: Full Hearthstone Card preview + Attached Deathrattles / Enchantment / Golden / Pool side stack
   const m = payload.minion;
   const def = lookupMinionDef(catalog, m.cardId);
-  const goldenText = def && 'goldenText' in def ? def.goldenText : '';
+  const zhGoldenText = def && 'goldenText' in def ? def.goldenText : '';
+  const goldenText = lang === 'en' ? locCardText(m.cardId, zhGoldenText, true, lang) : zhGoldenText;
   const st = computeEffectiveStats(m, payload.player, payload.player?.board, false, catalog);
   const attachedDRs = getAttachedDeathrattleDescriptions(m, catalog);
   const rem = state.minionPool[m.cardId];
@@ -143,13 +162,13 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
         <div className="hs-tooltip-side">
           {!m.isGolden && goldenText && goldenText !== def?.text && (
             <div style={{ color: '#fde68a', marginBottom: 6 }}>
-              <b>✦ 金色：</b>{goldenText}
+              <b>✦ {t('金色：', 'Golden: ')}</b>{goldenText}
             </div>
           )}
 
           {attachedDRs.length > 0 && (
             <div style={{ marginBottom: 6, paddingTop: 4, borderTop: '1px solid rgba(216,180,254,0.28)' }}>
-              <div style={{ color: '#d8b4fe', fontWeight: 800, marginBottom: 2 }}>☠ 附加亡语：</div>
+              <div style={{ color: '#d8b4fe', fontWeight: 800, marginBottom: 2 }}>☠ {t('附加亡语：', 'Attached Deathrattles:')}</div>
               {attachedDRs.map((desc, idx) => (
                 <div key={idx} style={{ color: '#f3e8ff', lineHeight: 1.38, marginBottom: 2 }}>
                   • {desc}
@@ -160,16 +179,18 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
 
           {m.permanentEnchantments.length > 0 && (
             <div style={{ marginBottom: 6, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-              <div style={{ color: '#86efac', fontWeight: 800, marginBottom: 2 }}>已叠加增益：</div>
-              <div style={{ color: '#d1d5db' }}>基础：{m.baseAttack}/{m.baseHealth}</div>
+              <div style={{ color: '#86efac', fontWeight: 800, marginBottom: 2 }}>{t('已叠加增益：', 'Applied Buffs:')}</div>
+              <div style={{ color: '#d1d5db' }}>{t('基础：', 'Base: ')}{m.baseAttack}/{m.baseHealth}</div>
               {m.permanentEnchantments.slice(0, 6).map((e) => (
                 <div key={e.id} style={{ color: '#bbf7d0' }}>
-                  {e.sourceName}：{e.attack >= 0 ? `+${e.attack}` : e.attack}/{e.health >= 0 ? `+${e.health}` : e.health}
-                  {e.keywords?.length ? ` (${e.keywords.map((k) => KEYWORD_LABELS_ZH[k] ?? k).join('/')})` : ''}
+                  {e.sourceName}: {e.attack >= 0 ? `+${e.attack}` : e.attack}/{e.health >= 0 ? `+${e.health}` : e.health}
+                  {e.keywords?.length ? ` (${e.keywords.map((k) => locKeyword(k, lang)).join('/')})` : ''}
                 </div>
               ))}
               {m.permanentEnchantments.length > 6 && (
-                <div style={{ color: '#9ca3af' }}>...等另外 {m.permanentEnchantments.length - 6} 条增益</div>
+                <div style={{ color: '#9ca3af' }}>
+                  {t(`...等另外 ${m.permanentEnchantments.length - 6} 条增益`, `...and ${m.permanentEnchantments.length - 6} more`)}
+                </div>
               )}
             </div>
           )}
@@ -178,7 +199,8 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
             <div style={{ marginBottom: 6, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: 10.5 }}>
               {st.keywords.map((k) => (
                 <div key={k}>
-                  <b style={{ color: '#fde047' }}>{KEYWORD_LABELS_ZH[k] ?? k}：</b>{KEYWORD_DESC_ZH[k] ?? ''}
+                  <b style={{ color: '#fde047' }}>{locKeyword(k, lang)}: </b>
+                  {lang === 'en' ? (KEYWORD_DESC_EN[k] ?? '') : (KEYWORD_DESC_ZH[k] ?? '')}
                 </div>
               ))}
             </div>
@@ -186,7 +208,7 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
 
           {rem !== undefined && max !== undefined && (
             <div style={{ fontSize: 11, fontWeight: 800, color: rem <= 2 ? '#fca5a5' : '#a3e635' }}>
-              公共牌池剩余：{rem} / {max} 张
+              {t(`公共牌池剩余：${rem} / ${max} 张`, `Shared Pool Left: ${rem} / ${max}`)}
             </div>
           )}
         </div>

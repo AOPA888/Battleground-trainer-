@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AI_DIFFICULTY_LABELS_ZH, ALL_LIVE_TRIBES_10, APM_BANNED_HERO_IDS, TRIBE_COLORS, TRIBE_LABELS_ZH, getHeroLobbyIneligibilityReason, isHeroAvailableInSeason, isHeroLegalForLobby, rollRandomTribesForHero } from '../engine/constants';
+import { ALL_LIVE_TRIBES_10, APM_BANNED_HERO_IDS, TRIBE_COLORS, TRIBE_LABELS_ZH, getHeroLobbyIneligibilityReason, isHeroAvailableInSeason, isHeroLegalForLobby, rollRandomTribesForHero } from '../engine/constants';
 import { isTimewarpedCardLegalForLobby } from '../engine/timewarped';
 import type { ActiveCatalog, AidDifficulty, HeroSelectMode, MatchConfig } from '../engine/types';
+import { locCardName, locCardText, locDifficulty, locHeroName, locHeroPowerName, locHeroPowerText, locTribe, matchesCardSearch, useLanguage } from '../i18n';
 import {
   type LocalUpdaterStatus,
   fetchUpdaterStatus,
@@ -35,6 +36,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   onResume,
   onClearAutosave,
 }) => {
+  const { lang, isEn, setLang, t } = useLanguage();
   const [heroSelectMode, setHeroSelectMode] = useState<HeroSelectMode>('pick4');
   const [preselectedHeroId, setPreselectedHeroId] = useState<string>(catalog.heroes[0]?.id ?? '');
   const [heroSearch, setHeroSearch] = useState<string>('');
@@ -71,7 +73,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
     const st = await fetchUpdaterStatus(true);
     setUpdaterStatus(st);
     setUpdaterChecking(false);
-    if (!st) setUpdaterMsg('当前不是本地离线版启动器');
+    if (!st) setUpdaterMsg(t('当前不是本地离线版启动器', 'Not running from offline launcher'));
   };
 
   const handleToggleAutoUpdate = async (next: boolean) => {
@@ -80,7 +82,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
     if (res.ok) {
       setUpdaterStatus((prev) => (prev ? { ...prev, autoUpdate: !!res.autoUpdate } : prev));
     } else {
-      setUpdaterMsg(`切换失败：${res.error ?? '未知错误'}`);
+      setUpdaterMsg(t(`切换失败：${res.error ?? '未知错误'}`, `Toggle failed: ${res.error ?? 'Unknown error'}`));
     }
   };
 
@@ -90,11 +92,11 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
     setUpdaterMsg(null);
     const res = await runLocalUpdate();
     if (res.ok) {
-      setUpdaterMsg('✅ 更新完成，正在刷新页面...');
+      setUpdaterMsg(t('✅ 更新完成，正在刷新页面...', '✅ Update complete, reloading...'));
       window.setTimeout(() => window.location.reload(), 350);
     } else {
       setUpdaterUpdating(false);
-      setUpdaterMsg(`更新失败：${res.error ?? '请稍后重试'}`);
+      setUpdaterMsg(t(`更新失败：${res.error ?? '请稍后重试'}`, `Update failed: ${res.error ?? 'Please retry'}`));
     }
   };
   const [apmStartTier, setApmStartTier] = useState<number>(5);
@@ -129,13 +131,8 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   };
 
   const filteredHeroes = useMemo(() => {
-    const q = heroSearch.trim().toLowerCase();
-    if (!q) return catalog.heroes;
-    return catalog.heroes.filter(
-      (h) =>
-        h.name.toLowerCase().includes(q) ||
-        h.heroPowerName.toLowerCase().includes(q) ||
-        h.heroPowerText.toLowerCase().includes(q),
+    return catalog.heroes.filter((h) =>
+      matchesCardSearch(heroSearch, h.id, h.name, `${h.heroPowerName} ${h.heroPowerText}`),
     );
   }, [catalog.heroes, heroSearch]);
 
@@ -202,7 +199,6 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
   const apmAvailableNormalMinions = useMemo(() => {
     const activeSet = new Set(tribeMode === 'manual' && selectedTribes.length === 5 ? selectedTribes : ALL_LIVE_TRIBES_10);
-    const q = apmMinionSearch.trim().toLowerCase();
     return catalog.minions
       .filter((m) => {
         const legalTribe =
@@ -213,15 +209,14 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         if (!legalTribe) return false;
         if (!matchesTribeFilter(m.races)) return false;
         if (apmTierFilter > 0 && m.techLevel !== apmTierFilter) return false;
-        if (q && !m.name.toLowerCase().includes(q) && !m.text.toLowerCase().includes(q)) return false;
+        if (!matchesCardSearch(apmMinionSearch, m.id, m.name, m.text)) return false;
         return true;
       })
-      .sort((a, b) => a.techLevel - b.techLevel || a.name.localeCompare(b.name, 'zh-CN'));
-  }, [catalog.minions, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch]);
+      .sort((a, b) => a.techLevel - b.techLevel || locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
+  }, [catalog.minions, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch, lang]);
 
   const apmAvailableTimewarpMinions = useMemo(() => {
     const activeSet = tribeMode === 'manual' && selectedTribes.length === 5 ? selectedTribes : [...ALL_LIVE_TRIBES_10];
-    const q = apmMinionSearch.trim().toLowerCase();
     return apmTimewarpedMinions
       .filter((m) => {
         if (
@@ -236,15 +231,14 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         if (!matchesTribeFilter(m.races, m.assocRaces)) return false;
         if (apmTierFilter === 3 && m.timewarpTier !== 'MINOR') return false;
         if (apmTierFilter === 5 && m.timewarpTier !== 'MAJOR') return false;
-        if (q && !m.name.toLowerCase().includes(q) && !m.text.toLowerCase().includes(q)) return false;
+        if (!matchesCardSearch(apmMinionSearch, m.id, m.name, m.text)) return false;
         return true;
       })
-      .sort((a, b) => a.techLevel - b.techLevel || a.name.localeCompare(b.name, 'zh-CN'));
-  }, [apmTimewarpedMinions, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch]);
+      .sort((a, b) => a.techLevel - b.techLevel || locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
+  }, [apmTimewarpedMinions, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch, lang]);
 
   const apmAvailableTimewarpSpells = useMemo(() => {
     const activeSet = tribeMode === 'manual' && selectedTribes.length === 5 ? selectedTribes : [...ALL_LIVE_TRIBES_10];
-    const q = apmMinionSearch.trim().toLowerCase();
     const seen = new Set<string>();
     return [...catalog.timewarpedMinor, ...catalog.timewarpedMajor]
       .filter((c) => {
@@ -254,11 +248,11 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         if (!matchesTribeFilter(c.races, c.assocRaces)) return false;
         if (apmTierFilter === 3 && c.timewarpTier !== 'MINOR') return false;
         if (apmTierFilter === 5 && c.timewarpTier !== 'MAJOR') return false;
-        if (q && !c.name.toLowerCase().includes(q) && !c.text.toLowerCase().includes(q)) return false;
+        if (!matchesCardSearch(apmMinionSearch, c.id, c.name, c.text)) return false;
         return true;
       })
-      .sort((a, b) => (a.timewarpTier === 'MINOR' ? 0 : 1) - (b.timewarpTier === 'MINOR' ? 0 : 1) || a.name.localeCompare(b.name, 'zh-CN'));
-  }, [catalog.timewarpedMinor, catalog.timewarpedMajor, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch]);
+      .sort((a, b) => (a.timewarpTier === 'MINOR' ? 0 : 1) - (b.timewarpTier === 'MINOR' ? 0 : 1) || locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
+  }, [catalog.timewarpedMinor, catalog.timewarpedMajor, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch, lang]);
 
   const addApmMinion = (cardId: string) => {
     setApmStartBoard((prev) => (prev.length >= 7 ? prev : [...prev, { cardId, isGolden: false }]));
@@ -323,15 +317,50 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
   return (
     <div className="setup-screen">
-      <div className="setup-card">
-        <div className="setup-crest-row">
+      <div className="setup-card" style={{ position: 'relative' }}>
+        <div
+          style={{
+            position: 'absolute',
+            top: 16,
+            right: 18,
+            display: 'flex',
+            gap: 4,
+            background: 'rgba(15, 23, 42, 0.72)',
+            padding: 3,
+            borderRadius: 999,
+            border: '1px solid rgba(251, 191, 36, 0.45)',
+            zIndex: 5,
+          }}
+        >
+          <button
+            type="button"
+            className={`btn-sm ${!isEn ? 'btn-primary' : ''}`}
+            style={{ borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 700 }}
+            onClick={() => setLang('zh')}
+          >
+            中文
+          </button>
+          <button
+            type="button"
+            className={`btn-sm ${isEn ? 'btn-primary' : ''}`}
+            style={{ borderRadius: 999, padding: '3px 10px', fontSize: 12, fontWeight: 700 }}
+            onClick={() => setLang('en')}
+          >
+            EN
+          </button>
+        </div>
+
+        <div className="setup-crest-row" style={{ paddingRight: 110 }}>
           <div className="setup-bob-emblem">
-            <CardArt cardId="TB_BaconShopBob" name="鲍勃" />
+            <CardArt cardId="TB_BaconShopBob" name={t('鲍勃', 'Bob')} />
           </div>
           <div>
-            <div className="setup-title">炉石传说：酒馆战棋</div>
+            <div className="setup-title">{t('炉石传说：酒馆战棋', 'Hearthstone: Battlegrounds')}</div>
             <div className="setup-subtitle">
-              单人 8 人个人训练器 · Patch 37.2 官方简体中文卡池（{catalog.minions.length} 随从 / {catalog.tavernSpells.length} 法术 / {catalog.heroes.length} 英雄）· 纯鼠标操作
+              {t(
+                `单人 8 人个人训练器 · Patch 37.2 官方简体中文卡池（${catalog.minions.length} 随从 / ${catalog.tavernSpells.length} 法术 / ${catalog.heroes.length} 英雄）· 纯鼠标操作`,
+                `Solo 8-Player Trainer · Official Patch 37.2 enUS Pool (${catalog.minions.length} Minions / ${catalog.tavernSpells.length} Spells / ${catalog.heroes.length} Heroes) · Mouse/Touch`,
+              )}
             </div>
           </div>
         </div>
@@ -367,18 +396,18 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   fontWeight: 700,
                 }}
               >
-                📦 离线版 {updaterStatus.local?.shortCommit ?? 'local'}
+                📦 {t('离线版', 'Offline')} {updaterStatus.local?.shortCommit ?? 'local'}
               </span>
               <span>
                 {updaterUpdating
-                  ? '⏳ 正在下载并更新（完成后自动刷新，存档保留）...'
+                  ? t('⏳ 正在下载并更新（完成后自动刷新，存档保留）...', '⏳ Downloading & updating (saves preserved, reloads automatically)...')
                   : updaterChecking
-                    ? '🔍 正在检查更新...'
+                    ? t('🔍 正在检查更新...', '🔍 Checking for updates...')
                     : updaterStatus.hasUpdate
-                      ? `✨ 发现新版本 ${updaterStatus.remote?.shortCommit ?? ''}（存档自动保留）`
+                      ? t(`✨ 发现新版本 ${updaterStatus.remote?.shortCommit ?? ''}（存档自动保留）`, `✨ Update available: ${updaterStatus.remote?.shortCommit ?? ''} (saves preserved)`)
                       : updaterStatus.offline
-                        ? '🌐 离线模式（暂未连接 GitHub）'
-                        : '✅ 已是最新版本'}
+                        ? t('🌐 离线模式（暂未连接 GitHub）', '🌐 Offline (GitHub unreachable)')
+                        : t('✅ 已是最新版本', '✅ Up to date')}
               </span>
               {updaterMsg && (
                 <span style={{ color: updaterMsg.startsWith('✅') ? '#86efac' : '#fca5a5' }}>{updaterMsg}</span>
@@ -392,7 +421,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   disabled={updaterUpdating}
                   onChange={(e) => void handleToggleAutoUpdate(e.target.checked)}
                 />
-                <span>启动时自动更新</span>
+                <span>{t('启动时自动更新', 'Auto-update on launch')}</span>
               </label>
               {updaterStatus.hasUpdate && (
                 <button
@@ -401,7 +430,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   disabled={updaterUpdating}
                   onClick={() => void handleRunUpdate()}
                 >
-                  {updaterUpdating ? '更新中...' : '⬇ 立即更新'}
+                  {updaterUpdating ? t('更新中...', 'Updating...') : t('⬇ 立即更新', '⬇ Update Now')}
                 </button>
               )}
               <button
@@ -409,7 +438,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 disabled={updaterChecking || updaterUpdating}
                 onClick={() => void handleCheckUpdate()}
               >
-                🔄 检查更新
+                {t('🔄 检查更新', '🔄 Check for Updates')}
               </button>
             </div>
           </div>
@@ -431,10 +460,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             }}
           >
             <div style={{ fontSize: 13, color: '#fef3c7', lineHeight: 1.45 }}>
-              <strong style={{ color: '#fde047' }}>💾 检测到已保存对局：</strong>
+              <strong style={{ color: '#fde047' }}>{t('💾 检测到已保存对局：', '💾 Saved Match Found: ')}</strong>
               {autosaveSummary
-                ? `${autosaveSummary.heroName} · 第 ${autosaveSummary.turn} 回合 · ${autosaveSummary.modeLabel}（♥${autosaveSummary.health}${autosaveSummary.armor > 0 ? ` + 🛡️${autosaveSummary.armor}` : ''}）`
-                : '可随时回到上次离开的对局进度'}
+                ? t(
+                    `${autosaveSummary.heroName} · 第 ${autosaveSummary.turn} 回合 · ${autosaveSummary.modeLabel}（♥${autosaveSummary.health}${autosaveSummary.armor > 0 ? ` + 🛡️${autosaveSummary.armor}` : ''}）`,
+                    `${autosaveSummary.heroName} · Turn ${autosaveSummary.turn} · ${autosaveSummary.modeLabel} (♥${autosaveSummary.health}${autosaveSummary.armor > 0 ? ` + 🛡️${autosaveSummary.armor}` : ''})`,
+                  )
+                : t('可随时回到上次离开的对局进度', 'Resume your previous match anytime')}
             </div>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <button
@@ -442,14 +474,14 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 style={{ padding: '7px 18px', fontSize: 13, borderRadius: 999 }}
                 onClick={onResume}
               >
-                ▶ 继续上次对局
+                {t('▶ 继续上次对局', '▶ Resume Match')}
               </button>
               {onClearAutosave && (
                 <button
                   style={{ padding: '6px 12px', fontSize: 12, borderRadius: 999, opacity: 0.85 }}
                   onClick={onClearAutosave}
                 >
-                  删除存档
+                  {t('删除存档', 'Delete Save')}
                 </button>
               )}
             </div>
@@ -458,57 +490,70 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
         <div className="setup-grid">
           <div className="setup-group" style={{ gridColumn: '1 / -1' }}>
-            <label>对局模式</label>
+            <label>{t('对局模式', 'Game Mode')}</label>
             <div className="pill-row">
               <button className={`pill-btn ${gameMode === 'standard' ? 'active' : ''}`} onClick={() => selectGameMode('standard')}>
-                标准对局
+                {t('标准对局', 'Standard')}
               </button>
               <button className={`pill-btn ${gameMode === 'maxcap' ? 'active' : ''}`} onClick={() => selectGameMode('maxcap')}>
-                ✨ 上限模式
+                {t('✨ 上限模式', '✨ Max-Cap')}
               </button>
               <button className={`pill-btn ${gameMode === 'apm' ? 'active' : ''}`} onClick={() => selectGameMode('apm')}>
-                ⚡ 倒转练习（1v1）
+                {t('⚡ 倒转练习（1v1）', '⚡ APM Practice (1v1)')}
               </button>
             </div>
             {maxCapMode && (
               <div style={{ marginTop: 6, fontSize: 11.5, color: '#fde68a', lineHeight: 1.5 }}>
-                每回合可自选酒馆随从与法术，所有「发现/三连奖励」支持全池自选；AI 对手已自动强化为高阶水平。
+                {t(
+                  '每回合可自选酒馆随从与法术，所有「发现/三连奖励」支持全池自选；AI 对手已自动强化为高阶水平。',
+                  'Choose your tavern rolls each turn and pick freely from the full legal pool on Discover/Triples. AI opponents are automatically set to High-MMR.',
+                )}
               </div>
             )}
             {apmPracticeMode && (
               <div style={{ marginTop: 6, fontSize: 11.5, color: '#93c5fd', lineHeight: 1.5 }}>
-                1v1 倒转专练：先选本局 5 个种族，再选适配种族的英雄、酒馆等级、铸币数（上限 10）、1–7 个初始随从与时空法术；每局为对手随机锁定一套真实发育阵容（瞎眼宝石猪、鹦鹉挤爆流、瞎眼黑客鱼、虚空发育龙），从第 1 回合起持续成长，对手固定 60 血，击杀即胜利并可选择继续玩。
+                {t(
+                  '1v1 倒转专练：先选本局 5 个种族，再选适配种族的英雄、酒馆等级、铸币数（上限 10）、1–7 个初始随从与时空法术；每局为对手随机锁定一套真实发育阵容（瞎眼宝石猪、鹦鹉挤爆流、瞎眼黑客鱼、虚空发育龙），从第 1 回合起持续成长，对手固定 60 血，击杀即胜利并可选择继续玩。',
+                  '1v1 APM drill: pick 5 lobby tribes, a legal hero, starting Tier, Gold (max 10), 1–7 starting minions and Timewarped spells. Face a scaling 60 HP boss warband from Turn 1.',
+                )}
               </div>
             )}
           </div>
 
           <div className="setup-group" style={{ gridColumn: '1 / -1' }}>
             <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span>① 本局种族池（先选种族，再选英雄；从 10 个现役种族中选 5 个）</span>
+              <span>
+                {t(
+                  '① 本局种族池（先选种族，再选英雄；从 10 个现役种族中选 5 个）',
+                  '① Lobby Tribes (pick 5 of 10 active tribes)',
+                )}
+              </span>
               <span style={{ fontSize: 11, color: tribeMode === 'manual' && selectedTribes.length !== 5 ? '#fca5a5' : '#fde68a' }}>
-                {tribeMode === 'random' ? '开局随机 5 种族（含畸变怪时随机分配古神）' : `已选 ${selectedTribes.length} / 5`}
+                {tribeMode === 'random'
+                  ? t('开局随机 5 种族（含畸变怪时随机分配古神）', 'Random 5 tribes on start')
+                  : t(`已选 ${selectedTribes.length} / 5`, `Selected ${selectedTribes.length} / 5`)}
               </span>
             </label>
             <div className="pill-row" style={{ marginBottom: 8 }}>
               <button className={`pill-btn ${tribeMode === 'random' ? 'active' : ''}`} onClick={() => setTribeMode('random')}>
-                随机 5 种族（默认）
+                {t('随机 5 种族（默认）', 'Random 5 Tribes')}
               </button>
               <button className={`pill-btn ${tribeMode === 'manual' ? 'active' : ''}`} onClick={() => setTribeMode('manual')}>
-                自选 5 种族
+                {t('自选 5 种族', 'Choose 5 Tribes')}
               </button>
             </div>
             <div className="tribe-chips" style={{ flexWrap: 'wrap', gap: 6 }}>
-              {ALL_LIVE_TRIBES_10.map((t) => {
-                const isSelected = tribeMode === 'manual' && selectedTribes.includes(t);
-                const bg = TRIBE_COLORS[t] ?? '#64748b';
+              {ALL_LIVE_TRIBES_10.map((tr) => {
+                const isSelected = tribeMode === 'manual' && selectedTribes.includes(tr);
+                const bg = TRIBE_COLORS[tr] ?? '#64748b';
                 return (
                   <button
-                    key={t}
+                    key={tr}
                     type="button"
                     className="tribe-chip"
                     onClick={() => {
                       if (tribeMode !== 'manual') setTribeMode('manual');
-                      toggleTribe(t);
+                      toggleTribe(tr);
                     }}
                     style={{
                       background: tribeMode === 'random' ? bg : isSelected ? bg : 'rgba(30, 24, 18, 0.72)',
@@ -518,20 +563,22 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     }}
                   >
                     {isSelected ? '✓ ' : ''}
-                    {TRIBE_LABELS_ZH[t] ?? t}
+                    {locTribe(tr, lang, TRIBE_LABELS_ZH)}
                   </button>
                 );
               })}
             </div>
             {maxCapMode && tribeMode === 'manual' && selectedTribes.includes('ABERRATION') && (
               <div style={{ marginTop: 10 }}>
-                <label style={{ display: 'block', marginBottom: 6, color: '#e9d5ff' }}>✨ 开局自选神明（畸变怪专属）</label>
+                <label style={{ display: 'block', marginBottom: 6, color: '#e9d5ff' }}>
+                  {t('✨ 开局自选神明（畸变怪专属）', '✨ Starting Old God (Aberration)')}
+                </label>
                 <div className="pill-row">
                   {([
-                    ['', '随机'],
-                    ['BGFYM_000', '克苏恩（死4醒）'],
-                    ['BGFYM_009', '恩佐斯（死3醒）'],
-                    ['BGFYM_011', '亚煞极（死4醒）'],
+                    ['', t('随机', 'Random')],
+                    ['BGFYM_000', t('克苏恩（死4醒）', "C'Thun (4 Deaths)")],
+                    ['BGFYM_009', t('恩佐斯（死3醒）', "N'Zoth (3 Deaths)")],
+                    ['BGFYM_011', t('亚煞极（死4醒）', "Y'Shaarj (4 Deaths)")],
                   ] as const).map(([val, lbl]) => (
                     <button
                       key={val || 'rand'}
@@ -548,12 +595,15 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </div>
 
           <div className="setup-group" style={heroSelectMode === 'any' ? { gridColumn: '1 / -1' } : undefined}>
-            <label>② 开局英雄选择模式{manualTribesReady ? '（已按所选种族自动禁用不适配英雄）' : ''}</label>
+            <label>
+              {t('② 开局英雄选择模式', '② Hero Select Mode')}
+              {manualTribesReady ? t('（已按所选种族自动禁用不适配英雄）', ' (tribe-locked heroes disabled)') : ''}
+            </label>
             <div className="pill-row">
               {([
-                ['pick4', '4 选 1'],
-                ['pick2', '2 选 1'],
-                ['any', '自选任意英雄'],
+                ['pick4', t('4 选 1', 'Pick 1 of 4')],
+                ['pick2', t('2 选 1', 'Pick 1 of 2')],
+                ['any', t('自选任意英雄', 'Choose Any Hero')],
               ] as const).map(([val, lbl]) => (
                 <button
                   key={val}
@@ -569,20 +619,20 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 {selectedHero && (
                   <div className="setup-hero-preview">
                     <div className="setup-hero-preview-avatar">
-                      <CardArt cardId={selectedHero.id} name={selectedHero.name} />
+                      <CardArt cardId={selectedHero.id} name={locHeroName(selectedHero.id, selectedHero.name, lang)} />
                       <span className="setup-hero-armor-badge">🛡️{selectedHero.armor}</span>
                     </div>
                     <div className="setup-hero-preview-info">
                       <div className="setup-hero-preview-name">
-                        {selectedHero.name}
+                        {locHeroName(selectedHero.id, selectedHero.name, lang)}
                         <span className="setup-hero-preview-hp">
                           <span className="setup-hero-preview-hp-icon">
-                            <CardArt cardId={selectedHero.heroPowerId ?? selectedHero.id} name={selectedHero.heroPowerName} />
+                            <CardArt cardId={selectedHero.heroPowerId ?? selectedHero.id} name={locHeroPowerName(selectedHero.id, selectedHero.heroPowerName, lang)} />
                           </span>
-                          {selectedHero.heroPowerName}（{selectedHero.heroPowerCost}费）
+                          {locHeroPowerName(selectedHero.id, selectedHero.heroPowerName, lang)} ({selectedHero.heroPowerCost} {t('费', 'Cost')})
                         </span>
                       </div>
-                      <div className="setup-hero-preview-desc">{selectedHero.heroPowerText}</div>
+                      <div className="setup-hero-preview-desc">{locHeroPowerText(selectedHero.id, selectedHero.heroPowerText, lang)}</div>
                     </div>
                   </div>
                 )}
@@ -590,13 +640,16 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   <input
                     type="text"
                     className="setup-hero-search"
-                    placeholder="搜索英雄名称或技能关键词（如 马林、扣子、阮大师、蛇眼）..."
+                    placeholder={t(
+                      '搜索英雄名称或技能关键词（如 马林、扣子、阮大师、蛇眼）...',
+                      'Search hero or Hero Power (e.g. Marin, Buttons, Nguyen, Snake Eyes)...',
+                    )}
                     value={heroSearch}
                     onChange={(e) => setHeroSearch(e.target.value)}
                   />
                   {heroSearch && (
                     <button type="button" className="pill-btn" onClick={() => setHeroSearch('')}>
-                      清空
+                      {t('清空', 'Clear')}
                     </button>
                   )}
                   <span className="setup-hero-count">
@@ -610,9 +663,14 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     const legal = isHeroLegalForTribes(h.id);
                     const seasonBlocked = !isHeroAvailableInSeason(h.id);
                     const lobbyReason = seasonBlocked
-                      ? '本赛季暂未开放对应种族'
+                      ? t('本赛季暂未开放对应种族', 'Tribe unavailable this season')
                       : (manualTribesReady ? getHeroLobbyIneligibilityReason(h.id, selectedTribes) : null);
-                    const banReason = bannedApm ? '倒转模式禁用（第1回合跳过/挂机）' : (lobbyReason ? `当前种族池${lobbyReason}，不可选择` : '');
+                    const banReason = bannedApm
+                      ? t('倒转模式禁用（第1回合跳过/挂机）', 'Banned in APM mode')
+                      : (lobbyReason ? t(`当前种族池${lobbyReason}，不可选择`, `Unavailable for selected tribes`) : '');
+                    const hName = locHeroName(h.id, h.name, lang);
+                    const hpName = locHeroPowerName(h.id, h.heroPowerName, lang);
+                    const hpText = locHeroPowerText(h.id, h.heroPowerText, lang);
                     return (
                       <button
                         key={h.id}
@@ -621,15 +679,17 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                         className={`setup-hero-tile ${isSel ? 'active' : ''}`}
                         onClick={() => legal && setPreselectedHeroId(h.id)}
                         style={!legal ? { opacity: 0.35, filter: 'grayscale(1)', cursor: 'not-allowed' } : undefined}
-                        title={`${h.name}（${h.armor}甲）${!legal ? `\n【${banReason}】` : ''}\n${h.heroPowerName}（${h.heroPowerCost}费）：${h.heroPowerText}`}
+                        title={`${hName} (${h.armor} ${t('甲', 'Armor')})${!legal ? `\n[${banReason}]` : ''}\n${hpName} (${h.heroPowerCost}): ${hpText}`}
                       >
                         <div className="setup-hero-tile-avatar">
-                          <CardArt cardId={h.id} name={h.name} />
+                          <CardArt cardId={h.id} name={hName} />
                           <span className="setup-hero-tile-armor">{h.armor}</span>
                         </div>
-                        <div className="setup-hero-tile-name">{h.name}</div>
+                        <div className="setup-hero-tile-name">{hName}</div>
                         {!legal && (
-                          <div style={{ fontSize: 10, color: '#fca5a5', lineHeight: 1.1 }}>{bannedApm ? '倒转禁用' : (lobbyReason ?? '不可选')}</div>
+                          <div style={{ fontSize: 10, color: '#fca5a5', lineHeight: 1.1 }}>
+                            {bannedApm ? t('倒转禁用', 'Banned') : t('不可选', 'Locked')}
+                          </div>
                         )}
                       </button>
                     );
@@ -641,10 +701,10 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {apmPracticeMode && (
             <div className="setup-group" style={{ gridColumn: '1 / -1' }}>
-              <label>⚡ 倒转练习初始配置（1v1）</label>
+              <label>{t('⚡ 倒转练习初始配置（1v1）', '⚡ APM Practice Starting Setup (1v1)')}</label>
               <div className="apm-config-row">
                 <div>
-                  <div className="apm-sub-label">初始酒馆等级</div>
+                  <div className="apm-sub-label">{t('初始酒馆等级', 'Starting Tier')}</div>
                   <div className="pill-row">
                     {[1, 2, 3, 4, 5, 6].map((lv) => (
                       <button
@@ -653,13 +713,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                         className={`pill-btn ${apmStartTier === lv ? 'active' : ''}`}
                         onClick={() => setApmStartTier(lv)}
                       >
-                        {lv} 级
+                        {t(`${lv} 级`, `T${lv}`)}
                       </button>
                     ))}
                   </div>
                 </div>
                 <div>
-                  <div className="apm-sub-label">初始铸币（上限 10）</div>
+                  <div className="apm-sub-label">{t('初始铸币（上限 10）', 'Starting Gold (max 10)')}</div>
                   <div className="pill-row">
                     {[3, 5, 6, 7, 8, 9, 10].map((g) => (
                       <button
@@ -668,7 +728,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                         className={`pill-btn ${apmStartGold === g ? 'active' : ''}`}
                         onClick={() => setApmStartGold(g)}
                       >
-                        {g} 币
+                        {t(`${g} 币`, `${g}g`)}
                       </button>
                     ))}
                   </div>
@@ -677,42 +737,53 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
               <div className="apm-board-section">
                 <div className="apm-sub-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>初始阵容（已选 {apmStartBoard.length} / 7 个随从，普通/时空随从均可任选；局内不触发大小时空）</span>
+                  <span>
+                    {t(
+                      `初始阵容（已选 ${apmStartBoard.length} / 7 个随从，普通/时空随从均可任选；局内不触发大小时空）`,
+                      `Starting Warband (${apmStartBoard.length} / 7 minions; Timewarp disabled in-match)`,
+                    )}
+                  </span>
                   {apmStartBoard.length > 0 && (
                     <button type="button" className="pill-btn" onClick={() => setApmStartBoard([])}>
-                      清空阵容
+                      {t('清空阵容', 'Clear Board')}
                     </button>
                   )}
                 </div>
                 <div className="apm-selected-strip">
                   {apmStartBoard.length === 0 ? (
-                    <div className="apm-selected-empty">从下方普通酒馆或时空酒馆点击随从加入初始阵容（可选 1–7 个，支持指定金色）</div>
+                    <div className="apm-selected-empty">
+                      {t(
+                        '从下方普通酒馆或时空酒馆点击随从加入初始阵容（可选 1–7 个，支持指定金色）',
+                        'Click minions below to build your starting warband (1–7 minions, toggle Golden)',
+                      )}
+                    </div>
                   ) : (
                     apmStartBoard.map((item, idx) => {
                       const m = catalog.minionById[item.cardId] ?? catalog.timewarpedMinionById[item.cardId];
                       const isTw = !!catalog.timewarpedMinionById[item.cardId] && !catalog.minionById[item.cardId];
                       if (!m) return null;
+                      const mName = locCardName(m.id, m.name, lang);
                       return (
                         <div key={`${item.cardId}_${idx}`} className={`apm-slot-card ${item.isGolden ? 'is-golden' : ''} ${isTw ? 'is-timewarp' : ''}`}>
                           <div className="apm-slot-art">
-                            <CardArt cardId={m.id} name={m.name} />
+                            <CardArt cardId={m.id} name={mName} />
                             <span className="apm-slot-tier">{isTw ? '⏳' : `★${m.techLevel}`}</span>
                           </div>
-                          <div className="apm-slot-name" title={m.name}>{m.name}</div>
+                          <div className="apm-slot-name" title={mName}>{mName}</div>
                           <div className="apm-slot-actions">
                             <button
                               type="button"
                               className={`apm-gold-btn ${item.isGolden ? 'active' : ''}`}
                               onClick={() => toggleApmMinionGolden(idx)}
-                              title="切换普通 / 金色"
+                              title={t('切换普通 / 金色', 'Toggle Normal / Golden')}
                             >
-                              {item.isGolden ? '★金' : '普通'}
+                              {item.isGolden ? t('★金', '★Gold') : t('普通', 'Norm')}
                             </button>
                             <button
                               type="button"
                               className="apm-del-btn"
                               onClick={() => removeApmMinion(idx)}
-                              title="移除"
+                              title={t('移除', 'Remove')}
                             >
                               ✕
                             </button>
@@ -728,19 +799,20 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     {apmStartSpells.map((spellId, idx) => {
                       const sp = catalog.timewarpedSpellById[spellId];
                       if (!sp) return null;
+                      const spName = locCardName(sp.id, sp.name, lang);
                       return (
                         <div key={`${spellId}_${idx}`} className="apm-slot-card is-timewarp">
                           <div className="apm-slot-art">
-                            <CardArt cardId={sp.id} name={sp.name} tribe="NAGA" />
-                            <span className="apm-slot-tier">法</span>
+                            <CardArt cardId={sp.id} name={spName} tribe="NAGA" />
+                            <span className="apm-slot-tier">{t('法', 'S')}</span>
                           </div>
-                          <div className="apm-slot-name" title={sp.name}>{sp.name}</div>
+                          <div className="apm-slot-name" title={spName}>{spName}</div>
                           <div className="apm-slot-actions">
                             <button
                               type="button"
                               className="apm-del-btn"
                               onClick={() => removeApmSpell(idx)}
-                              title="移除法术"
+                              title={t('移除法术', 'Remove Spell')}
                             >
                               ✕
                             </button>
@@ -760,7 +832,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                       setApmTierFilter(0);
                     }}
                   >
-                    🍺 普通酒馆（{apmAvailableNormalMinions.length}）
+                    {t(`🍺 普通酒馆（${apmAvailableNormalMinions.length}）`, `🍺 Tavern (${apmAvailableNormalMinions.length})`)}
                   </button>
                   <button
                     type="button"
@@ -770,7 +842,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                       setApmTierFilter(0);
                     }}
                   >
-                    ⏳ 时空随从（{apmAvailableTimewarpMinions.length}）
+                    {t(`⏳ 时空随从（${apmAvailableTimewarpMinions.length}）`, `⏳ Timewarped Minions (${apmAvailableTimewarpMinions.length})`)}
                   </button>
                   <button
                     type="button"
@@ -780,7 +852,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                       setApmTierFilter(0);
                     }}
                   >
-                    ✨ 时空法术（{apmAvailableTimewarpSpells.length}）
+                    {t(`✨ 时空法术（${apmAvailableTimewarpSpells.length}）`, `✨ Timewarped Spells (${apmAvailableTimewarpSpells.length})`)}
                   </button>
                 </div>
 
@@ -790,7 +862,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     className={`pill-btn ${apmTribeFilter === 'ALL' ? 'active' : ''}`}
                     onClick={() => setApmTribeFilter('ALL')}
                   >
-                    全部
+                    {t('全部', 'All')}
                   </button>
                   {ALL_LIVE_TRIBES_10.map((tr) => (
                     <button
@@ -799,7 +871,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                       className={`pill-btn ${apmTribeFilter === tr ? 'active' : ''}`}
                       onClick={() => setApmTribeFilter(tr)}
                     >
-                      {TRIBE_LABELS_ZH[tr] ?? tr}
+                      {locTribe(tr, lang, TRIBE_LABELS_ZH)}
                     </button>
                   ))}
                   <button
@@ -807,14 +879,14 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     className={`pill-btn ${apmTribeFilter === 'NEUTRAL' ? 'active' : ''}`}
                     onClick={() => setApmTribeFilter('NEUTRAL')}
                   >
-                    中立
+                    {t('中立', 'Neutral')}
                   </button>
                   <button
                     type="button"
                     className={`pill-btn ${apmTribeFilter === 'ALL_TRIBE' ? 'active' : ''}`}
                     onClick={() => setApmTribeFilter('ALL_TRIBE')}
                   >
-                    全部种族
+                    {t('全部种族', 'All Types')}
                   </button>
                 </div>
 
@@ -824,10 +896,10 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     className="setup-hero-search"
                     placeholder={
                       apmPoolTab === 'NORMAL'
-                        ? '搜索普通酒馆随从名称或效果（如 铜须、海盗、元素）...'
+                        ? t('搜索普通酒馆随从名称或效果（如 铜须、海盗、元素）...', 'Search Tavern minions (e.g. Brann, Pirate, Elemental)...')
                         : apmPoolTab === 'TIMEWARP'
-                          ? '搜索时空酒馆随从名称或效果...'
-                          : '搜索时空法术名称或效果（已选 ' + apmStartSpells.length + '/10）...'
+                          ? t('搜索时空酒馆随从名称或效果...', 'Search Timewarped minions...')
+                          : t(`搜索时空法术名称或效果（已选 ${apmStartSpells.length}/10）...`, `Search Timewarped spells (${apmStartSpells.length}/10)...`)
                     }
                     value={apmMinionSearch}
                     onChange={(e) => setApmMinionSearch(e.target.value)}
@@ -841,13 +913,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                             className={`pill-btn ${apmTierFilter === lv ? 'active' : ''}`}
                             onClick={() => setApmTierFilter(lv)}
                           >
-                            {lv === 0 ? '全部' : `${lv}本`}
+                            {lv === 0 ? t('全部', 'All') : t(`${lv}本`, `T${lv}`)}
                           </button>
                         ))
                       : ([
-                          [0, '全部'],
-                          [3, '小时空'],
-                          [5, '大时空'],
+                          [0, t('全部', 'All')],
+                          [3, t('小时空', 'Minor')],
+                          [5, t('大时空', 'Major')],
                         ] as const).map(([lv, label]) => (
                           <button
                             key={lv}
@@ -864,7 +936,9 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                 <div className="apm-minion-grid">
                   {apmPoolTab === 'TIMEWARP_SPELL'
                     ? apmAvailableTimewarpSpells.map((sp) => {
-                        const twLabel = sp.timewarpTier === 'MINOR' ? '小时空' : '大时空';
+                        const twLabel = sp.timewarpTier === 'MINOR' ? t('小时空', 'Minor') : t('大时空', 'Major');
+                        const spName = locCardName(sp.id, sp.name, lang);
+                        const spText = locCardText(sp.id, sp.text, false, lang);
                         return (
                           <button
                             key={sp.id}
@@ -872,19 +946,22 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                             className="apm-minion-tile is-timewarp"
                             disabled={apmStartSpells.length >= 10}
                             onClick={() => addApmSpell(sp.id)}
-                            title={`${sp.name}（${twLabel}法术）\n${sp.text}`}
+                            title={`${spName} (${twLabel})\n${spText}`}
                           >
                             <div className="apm-minion-tile-art">
-                              <CardArt cardId={sp.id} name={sp.name} tribe="NAGA" />
-                              <span className="apm-slot-tier">{twLabel === '小时空' ? '小法' : '大法'}</span>
+                              <CardArt cardId={sp.id} name={spName} tribe="NAGA" />
+                              <span className="apm-slot-tier">{sp.timewarpTier === 'MINOR' ? t('小法', 'mS') : t('大法', 'MS')}</span>
                             </div>
-                            <div className="apm-minion-tile-name">{sp.name}</div>
+                            <div className="apm-minion-tile-name">{spName}</div>
                           </button>
                         );
                       })
                     : (apmPoolTab === 'NORMAL' ? apmAvailableNormalMinions : apmAvailableTimewarpMinions).map((m) => {
                         const isTw = apmPoolTab === 'TIMEWARP';
-                        const twLabel = isTw && 'timewarpTier' in m ? (m.timewarpTier === 'MINOR' ? '小时空' : '大时空') : null;
+                        const isMinorTw = isTw && 'timewarpTier' in m && m.timewarpTier === 'MINOR';
+                        const twLabel = isTw ? (isMinorTw ? t('小时空', 'Minor') : t('大时空', 'Major')) : null;
+                        const mName = locCardName(m.id, m.name, lang);
+                        const mText = locCardText(m.id, m.text, false, lang);
                         return (
                           <button
                             key={m.id}
@@ -892,13 +969,13 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                             className={`apm-minion-tile ${isTw ? 'is-timewarp' : ''}`}
                             disabled={apmStartBoard.length >= 7}
                             onClick={() => addApmMinion(m.id)}
-                            title={`${m.name}（${twLabel ?? `${m.techLevel}本`} ${m.attack}/${m.health}）\n${m.text}`}
+                            title={`${mName} (${twLabel ?? `T${m.techLevel}`} ${m.attack}/${m.health})\n${mText}`}
                           >
                             <div className="apm-minion-tile-art">
-                              <CardArt cardId={m.id} name={m.name} />
-                              <span className="apm-slot-tier">{twLabel ? (twLabel === '小时空' ? '小' : '大') : `★${m.techLevel}`}</span>
+                              <CardArt cardId={m.id} name={mName} />
+                              <span className="apm-slot-tier">{twLabel ? (isMinorTw ? t('小', 'm') : t('大', 'M')) : `★${m.techLevel}`}</span>
                             </div>
-                            <div className="apm-minion-tile-name">{m.name}</div>
+                            <div className="apm-minion-tile-name">{mName}</div>
                           </button>
                         );
                       })}
@@ -909,7 +986,9 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
 
           {!apmPracticeMode && (
             <div className="setup-group">
-              <label>AI 对手强度（{maxCapMode ? '上限模式已自动强化为高阶' : '共享真实牌池'}）</label>
+              <label>
+                {t('AI 对手强度', 'AI Difficulty')} ({maxCapMode ? t('上限模式已自动强化为高阶', 'forced High-MMR in Max-Cap') : t('共享真实牌池', 'shared real pool')})
+              </label>
               <div className="pill-row">
                 {(['casual', 'standard', 'high'] as const).map((diff) => (
                   <button
@@ -918,7 +997,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     disabled={maxCapMode}
                     onClick={() => setAiDifficulty(diff)}
                   >
-                    {AI_DIFFICULTY_LABELS_ZH[diff]}
+                    {locDifficulty(diff, lang)}
                   </button>
                 ))}
               </div>
@@ -926,33 +1005,33 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           )}
 
           <div className="setup-group">
-            <label>辅助工具模式</label>
+            <label>{t('辅助工具模式', 'Training Assists')}</label>
             <div className="pill-row">
               <button className={`pill-btn ${trainingMode ? 'active' : ''}`} onClick={() => setTrainingMode(true)}>
-                训练辅助（记牌/悔棋/胜率）
+                {t('训练辅助（记牌/悔棋/胜率）', 'Assists (Pool/Undo/Odds)')}
               </button>
               <button className={`pill-btn ${!trainingMode ? 'active' : ''}`} onClick={() => setTrainingMode(false)}>
-                纯真模拟
+                {t('纯真模拟', 'Pure Sim')}
               </button>
             </div>
           </div>
 
           <div className="setup-group">
-            <label>招揽回合倒计时{apmPracticeMode ? '（倒转模式最低 100 秒）' : ''}</label>
+            <label>{t('招揽回合倒计时', 'Recruit Turn Timer')}{apmPracticeMode ? t('（倒转模式最低 100 秒）', ' (min 100s in APM)') : ''}</label>
             <div className="pill-row">
               {(apmPracticeMode
                 ? ([
-                    [null, '无限'],
-                    [100, '100 秒'],
-                    [120, '120 秒'],
-                    [150, '150 秒'],
-                    [180, '180 秒'],
+                    [null, t('无限', 'Inf')],
+                    [100, t('100 秒', '100s')],
+                    [120, t('120 秒', '120s')],
+                    [150, t('150 秒', '150s')],
+                    [180, t('180 秒', '180s')],
                   ] as const)
                 : ([
-                    [null, '无限'],
-                    [60, '60 秒'],
-                    [90, '90 秒'],
-                    [120, '120 秒'],
+                    [null, t('无限', 'Inf')],
+                    [60, t('60 秒', '60s')],
+                    [90, t('90 秒', '90s')],
+                    [120, t('120 秒', '120s')],
                   ] as const)
               ).map(([val, lbl]) => (
                 <button
@@ -967,10 +1046,10 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
           </div>
 
           <div className="setup-group">
-            <label>可选随机种子（复盘同局发牌）</label>
+            <label>{t('可选随机种子（复盘同局发牌）', 'Optional RNG Seed')}</label>
             <input
               type="text"
-              placeholder="留空则每次随机"
+              placeholder={t('留空则每次随机', 'Leave blank for random')}
               value={seedInput}
               onChange={(e) => setSeedInput(e.target.value)}
               style={{ width: '100%' }}
@@ -981,7 +1060,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
         <div style={{ display: 'flex', gap: 12, justifyContent: 'flex-end', alignItems: 'center' }}>
           {hasAutosave && (
             <button style={{ padding: '10px 22px', fontSize: 14, borderRadius: 999 }} onClick={onResume}>
-              ▶ 继续上次对局
+              {t('▶ 继续上次对局', '▶ Resume Match')}
             </button>
           )}
           <button
@@ -990,7 +1069,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
             disabled={tribeMode === 'manual' && selectedTribes.length !== 5}
             onClick={handleStart}
           >
-            开始对局
+            {t('开始对局', 'Start Match')}
           </button>
         </div>
       </div>

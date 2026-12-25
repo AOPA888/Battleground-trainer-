@@ -3,6 +3,7 @@ import { TRIBE_LABELS_ZH } from '../engine/constants';
 import { createMinionInstance } from '../engine/enchantments';
 import { isTimewarpedCardLegalForLobby } from '../engine/timewarped';
 import type { ActiveCatalog, GameState, PlayerState, TimewarpedCardDef } from '../engine/types';
+import { locCardName, locCardText, locTribe, matchesCardSearch, useLanguage } from '../i18n';
 import { HearthstoneCard } from './HearthstoneCard';
 
 interface TimewarpModalProps {
@@ -22,6 +23,7 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
   onBuyFullPool,
   onClose,
 }) => {
+  const { lang, t } = useLanguage();
   const session = human.timewarpSession;
   const [minimized, setMinimized] = useState(false);
   const [fullPoolOpen, setFullPoolOpen] = useState(false);
@@ -41,13 +43,15 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
       .filter((c) => isTimewarpedCardLegalForLobby(c, state.activeTribes, Boolean(human.secondHeroPowerId), currentHpId))
       .filter((c) => kindFilter === 'ALL' || c.kind === kindFilter)
       .filter((c) => costFilter === 0 || c.cost === costFilter)
-      .filter((c) => !q || c.name.toLowerCase().includes(q) || c.text.toLowerCase().includes(q) || c.id.toLowerCase().includes(q))
-      .sort((a, b) => a.cost - b.cost || a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, 'zh-CN'));
-  }, [session, isMaxCap, isMinor, catalog, state.activeTribes, human.heroId, human.secondHeroPowerId, search, kindFilter, costFilter]);
+      .filter((c) => matchesCardSearch(search, c.id, c.name, c.text))
+      .sort((a, b) => a.cost - b.cost || a.kind.localeCompare(b.kind) || locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
+  }, [session, isMaxCap, isMinor, catalog, state.activeTribes, human.heroId, human.secondHeroPowerId, search, kindFilter, costFilter, lang]);
 
   if (!session) return null;
 
-  const title = isMinor ? '⏳ 小型时空扭曲酒馆（第6回合）' : '⏳ 大型时空扭曲酒馆（第9回合）';
+  const title = isMinor
+    ? t('⏳ 小型时空扭曲酒馆（第6回合）', '⏳ Minor Timewarped Tavern (Turn 6)')
+    : t('⏳ 大型时空扭曲酒馆（第9回合）', '⏳ Major Timewarped Tavern (Turn 9)');
 
   if (minimized) {
     return (
@@ -57,10 +61,10 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
           ⏳ {session.chronum} / {session.maxChronum}
         </span>
         <button className="btn-sm btn-primary" onClick={() => setMinimized(false)}>
-          回到时空酒馆
+          {t('回到时空酒馆', 'Return to Timewarp')}
         </button>
         <button className="btn-sm" onClick={onClose}>
-          离开
+          {t('离开', 'Leave')}
         </button>
       </div>
     );
@@ -74,27 +78,33 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
             <h2 className="tw-title">{title}</h2>
             <div className="tw-subtitle">
               {session.favoredTribes.length > 0
-                ? `偏爱种族（${isMinor ? '≥2' : '≥3'} 个在场）：${session.favoredTribes.map((t) => TRIBE_LABELS_ZH[t] ?? t).join(' / ')}`
-                : `本局种族：${state.activeTribes.map((t) => TRIBE_LABELS_ZH[t] ?? t).join(' / ')}`}
+                ? t(
+                    `偏爱种族（${isMinor ? '≥2' : '≥3'} 个在场）：${session.favoredTribes.map((tr) => TRIBE_LABELS_ZH[tr] ?? tr).join(' / ')}`,
+                    `Favored Tribes (${isMinor ? '≥2' : '≥3'} on board): ${session.favoredTribes.map((tr) => locTribe(tr, lang, TRIBE_LABELS_ZH)).join(' / ')}`,
+                  )
+                : t(
+                    `本局种族：${state.activeTribes.map((tr) => TRIBE_LABELS_ZH[tr] ?? tr).join(' / ')}`,
+                    `Lobby Tribes: ${state.activeTribes.map((tr) => locTribe(tr, lang, TRIBE_LABELS_ZH)).join(' / ')}`,
+                  )}
             </div>
           </div>
           <div className="tw-header-actions">
-            <div className="tw-chronum-pill lg" title="剩余时光标记">
-              ⏳ 时光标记：{session.chronum} / {session.maxChronum}
+            <div className="tw-chronum-pill lg" title={t('剩余时光标记', 'Chronum remaining')}>
+              {t(`⏳ 时光标记：${session.chronum} / ${session.maxChronum}`, `⏳ Chronum: ${session.chronum} / ${session.maxChronum}`)}
             </div>
             {isMaxCap && (
               <button
                 className={`btn-sm ${fullPoolOpen ? 'btn-primary' : 'tw-maxcap-btn'}`}
                 onClick={() => setFullPoolOpen((v) => !v)}
               >
-                {fullPoolOpen ? '返回随机 5 格' : '✨ 全池自选（按时光标记花费）'}
+                {fullPoolOpen ? t('返回随机 5 格', 'Back to 5 Offers') : t('✨ 全池自选（按时光标记花费）', '✨ Full Pool (Spend Chronum)')}
               </button>
             )}
             <button className="btn-sm" onClick={() => setMinimized(true)}>
-              👀 偷看场面
+              {t('👀 偷看场面', '👀 Peek Board')}
             </button>
             <button className="btn-sm btn-danger" onClick={onClose}>
-              离开时空酒馆
+              {t('离开时空酒馆', 'Leave Timewarp')}
             </button>
           </div>
         </div>
@@ -107,10 +117,10 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
               const canBuy = !offer.purchased && session.chronum >= offer.cost;
               const kindLabel =
                 def.kind === 'HERO_POWER_SPELL'
-                  ? '第二英雄技能'
+                  ? t('第二英雄技能', '2nd Hero Power')
                   : def.kind === 'SPELL'
-                    ? '时空法术'
-                    : '时空随从';
+                    ? t('时空法术', 'Timewarped Spell')
+                    : t('时空随从', 'Timewarped Minion');
               return (
                 <div
                   key={offer.uid}
@@ -124,8 +134,8 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
                     minion={def.kind === 'MINION' ? createMinionInstance(`tw_prev_${def.id}`, catalog, def.id, false) : undefined}
                     player={human}
                     size="discover"
-                    nameOverride={def.name}
-                    textOverride={def.kind === 'HERO_POWER_SPELL' ? def.text : undefined}
+                    nameOverride={locCardName(def.id, def.name, lang)}
+                    textOverride={def.kind === 'HERO_POWER_SPELL' ? locCardText(def.id, def.text, false, lang) : undefined}
                     playable={canBuy}
                   />
                   <div className="tw-offer-footer">
@@ -135,7 +145,7 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
                       disabled={!canBuy}
                       onClick={() => onBuyOffer(offer.uid)}
                     >
-                      {offer.purchased ? '已购买' : session.chronum < offer.cost ? '标记不足' : '兑换'}
+                      {offer.purchased ? t('已购买', 'Bought') : session.chronum < offer.cost ? t('标记不足', 'Need Chronum') : t('兑换', 'Buy')}
                     </button>
                   </div>
                 </div>
@@ -147,16 +157,16 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
             <div className="tw-fullpool-filters">
               <input
                 type="text"
-                placeholder="搜索时空卡牌名称 / 效果 / ID..."
+                placeholder={t('搜索时空卡牌名称 / 效果 / ID...', 'Search Timewarped card / text / ID...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="tw-search-input"
               />
               {([
-                ['ALL', '全部'],
-                ['MINION', '随从'],
-                ['SPELL', '法术'],
-                ...(isMinor ? [['HERO_POWER_SPELL', '英雄技能']] : []),
+                ['ALL', t('全部', 'All')],
+                ['MINION', t('随从', 'Minions')],
+                ['SPELL', t('法术', 'Spells')],
+                ...(isMinor ? [['HERO_POWER_SPELL', t('英雄技能', 'Hero Powers')]] : []),
               ] as Array<[typeof kindFilter, string]>).map(([k, lbl]) => (
                 <button
                   key={k}
@@ -172,10 +182,12 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
                   className={`btn-sm ${costFilter === c ? 'btn-primary' : ''}`}
                   onClick={() => setCostFilter(c)}
                 >
-                  {c === 0 ? '全部费用' : `⏳${c}`}
+                  {c === 0 ? t('全部费用', 'All Costs') : `⏳${c}`}
                 </button>
               ))}
-              <span className="tw-fullpool-count">共 {fullPoolCards.length} 张合法卡牌</span>
+              <span className="tw-fullpool-count">
+                {t(`共 ${fullPoolCards.length} 张合法卡牌`, `${fullPoolCards.length} legal cards`)}
+              </span>
             </div>
             <div className="tw-fullpool-grid">
               {fullPoolCards.map((def) => {
@@ -183,7 +195,7 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
                 return (
                   <div key={def.id} className="tw-offer-slot compact">
                     <div className="tw-offer-tag">
-                      {def.kind === 'HERO_POWER_SPELL' ? '第二技能' : def.kind === 'SPELL' ? '法术' : '随从'}
+                      {def.kind === 'HERO_POWER_SPELL' ? t('第二技能', '2nd HP') : def.kind === 'SPELL' ? t('法术', 'Spell') : t('随从', 'Minion')}
                     </div>
                     <HearthstoneCard
                       kind={def.kind === 'MINION' ? 'MINION' : 'SPELL'}
@@ -192,8 +204,8 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
                       minion={def.kind === 'MINION' ? createMinionInstance(`tw_prev_${def.id}`, catalog, def.id, false) : undefined}
                       player={human}
                       size="discover"
-                      nameOverride={def.name}
-                      textOverride={def.kind === 'HERO_POWER_SPELL' ? def.text : undefined}
+                      nameOverride={locCardName(def.id, def.name, lang)}
+                      textOverride={def.kind === 'HERO_POWER_SPELL' ? locCardText(def.id, def.text, false, lang) : undefined}
                       playable={canBuy}
                     />
                     <div className="tw-offer-footer">
@@ -203,7 +215,7 @@ export const TimewarpModal: React.FC<TimewarpModalProps> = ({
                         disabled={!canBuy}
                         onClick={() => onBuyFullPool(def.id)}
                       >
-                        {canBuy ? '兑换' : '标记不足'}
+                        {canBuy ? t('兑换', 'Buy') : t('标记不足', 'Need Chronum')}
                       </button>
                     </div>
                   </div>

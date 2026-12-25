@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { getActiveCatalog } from '../../data/catalogLoader';
 import artIdsRaw from '../../data/art-ids.json';
+import enCardsRaw from '../../data/en-cards.json';
+import { getDynamicHeroPowerText, getDynamicMinionText, getDynamicSpellText } from '../dynamicCardText';
+import { TRINKET_BY_ID } from '../trinkets';
 import { simulateCombat } from '../combat';
 import { createMinionInstance, hasKeyword } from '../enchantments';
 import { createMatch, finishCombatAndAdvanceTurn, reconstructGhostPlayer } from '../match';
@@ -358,5 +361,45 @@ describe('Comprehensive Audit Fixes Regression Suite', () => {
     }];
     expect(resolvePendingChoice(state, human, 'TB_BaconShop_HERO_58', catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
     expect(human.heroPowerUsesLeft).toBe(2);
+  });
+
+  it('ships complete official enUS translations and clean English dynamic card text', () => {
+    const enCards = enCardsRaw as Record<string, { n?: string; t?: string; hpn?: string; hpt?: string }>;
+    const assertHasEn = (id: string, kind: string) => {
+      const entry = enCards[id];
+      expect(entry, `missing enUS entry for ${kind} ${id}`).toBeDefined();
+      expect(entry?.n?.trim().length ?? 0, `empty enUS name for ${kind} ${id}`).toBeGreaterThan(0);
+    };
+
+    for (const h of catalog.heroes) assertHasEn(h.id, 'hero');
+    for (const m of catalog.minions) assertHasEn(m.id, 'minion');
+    for (const s of catalog.tavernSpells) assertHasEn(s.id, 'tavernSpell');
+    for (const m of catalog.tier7Minions) assertHasEn(m.id, 'tier7');
+    for (const c of catalog.timewarpedMinor) assertHasEn(c.id, 'twMinor');
+    for (const c of catalog.timewarpedMajor) assertHasEn(c.id, 'twMajor');
+    for (const tr of Object.values(TRINKET_BY_ID)) assertHasEn(tr.id, 'trinket');
+
+    const cjk = /[\u4e00-\u9fff]/;
+    const state = makeTestMatch();
+    const human = state.players.find((p) => p.isHuman)!;
+    human.persistentData.bloodGemBonusAtk = 3;
+    human.persistentData.bloodGemBonusHp = 2;
+
+    const gemText = getDynamicSpellText('BG20_GEM', human, catalog, enCards.BG20_GEM?.t ?? '', undefined, 'en');
+    expect(gemText).toContain('+4/+3');
+    expect(cjk.test(gemText)).toBe(false);
+
+    const balladist = createMinionInstance('bal_en', catalog, 'BG26_814', false);
+    const balText = getDynamicMinionText(balladist, human, catalog, enCards.BG26_814?.t ?? '', 'en');
+    expect(cjk.test(balText)).toBe(false);
+
+    const dgMinion = createMinionInstance('dg_en', catalog, 'BG_TTN_401', false);
+    dgMinion.customData.darkGiftLabel = '时空倒转';
+    dgMinion.customData.darkGiftDesc = '你的回合结束效果会触发两次。';
+    const dgText = getDynamicMinionText(dgMinion, human, catalog, enCards.BG_TTN_401?.t ?? '', 'en');
+    expect(cjk.test(dgText)).toBe(false);
+
+    const denText = getDynamicHeroPowerText('BG24_HERO_100', human, enCards.BG24_HERO_100?.hpt ?? '', 'en');
+    expect(cjk.test(denText)).toBe(false);
   });
 });

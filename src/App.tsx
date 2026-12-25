@@ -113,6 +113,7 @@ import {
   saveSettings,
   saveSnapshots,
 } from './utils/storage';
+import { locCardName, locCardText, locEngineMessage, locHeroName, locHeroPowerName, locKeyword, locTribe, useLanguage } from './i18n';
 import type { OddsWorkerRequest, OddsWorkerResponse } from './workers/oddsWorker';
 
 type DragBase = {
@@ -156,7 +157,17 @@ const BOB_QUOTES = [
   '好酒好菜，尽情招募吧！',
 ];
 
+const BOB_QUOTES_EN = [
+  'Welcome to the Tavern, friend!',
+  'Looks like luck is on your side!',
+  "Don't tell the others—I'm rooting for you!",
+  'That warband has real potential!',
+  'Refresh anytime if you need fresh faces.',
+  'Good drinks, good minions—recruit away!',
+];
+
 export default function App() {
+  const { lang, isEn, toggleLang, t } = useLanguage();
   const catalog = useMemo(() => getActiveCatalog(), []);
   const initialSettings = useMemo(() => loadSettings(), []);
 
@@ -318,22 +329,23 @@ export default function App() {
   useEffect(() => {
     if (!state) return;
     if (state.phase === 'RECRUIT') {
-      setPhaseBanner(`招揽阶段 · 第 ${state.turn} 回合`);
+      setPhaseBanner(t(`招揽阶段 · 第 ${state.turn} 回合`, `Recruit Phase · Turn ${state.turn}`));
       sfx.phaseRecruit();
       if (state.turn === 1) sfx.playBob('bobRecruit', { force: true });
-      const q = BOB_QUOTES[(state.turn - 1) % BOB_QUOTES.length];
+      const quotes = isEn ? BOB_QUOTES_EN : BOB_QUOTES;
+      const q = quotes[(state.turn - 1) % quotes.length];
       setBobSpeech(q);
       if (bobTimerRef.current) window.clearTimeout(bobTimerRef.current);
       bobTimerRef.current = window.setTimeout(() => setBobSpeech(null), 4200);
-      const t = window.setTimeout(() => setPhaseBanner(null), 1200);
-      return () => window.clearTimeout(t);
+      const timer = window.setTimeout(() => setPhaseBanner(null), 1200);
+      return () => window.clearTimeout(timer);
     }
     if (state.phase === 'COMBAT') {
-      setPhaseBanner('战斗阶段');
+      setPhaseBanner(t('战斗阶段', 'Combat Phase'));
       sfx.phaseCombat();
       setBobSpeech(null);
-      const t = window.setTimeout(() => setPhaseBanner(null), 1150);
-      return () => window.clearTimeout(t);
+      const timer = window.setTimeout(() => setPhaseBanner(null), 1150);
+      return () => window.clearTimeout(timer);
     }
     if (state.phase === 'GAME_OVER') {
       const h = state.players.find((p) => p.isHuman);
@@ -397,10 +409,10 @@ export default function App() {
   }, []);
 
   const showToast = useCallback((msg: string) => {
-    setToastMsg(msg);
+    setToastMsg(locEngineMessage(msg, lang));
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToastMsg(null), 2200);
-  }, []);
+  }, [lang]);
 
   const sayBob = useCallback((msg: string) => {
     setBobSpeech(msg);
@@ -581,7 +593,7 @@ export default function App() {
         const subtitle = String(nH.persistentData.lastHelpfulRefreshSubtitle ?? '智慧之球为你带来了惊喜酒馆！');
         setWisdomballVfx({ id, title, subtitle });
         sfx.triple();
-        sayBob(`智慧之球显灵：${title}！`);
+        sayBob(t(`智慧之球显灵：${title}！`, `Wisdomball shines: ${title}!`));
         window.setTimeout(() => {
           setWisdomballVfx((curr) => (curr && curr.id === id ? null : curr));
         }, 2200);
@@ -596,7 +608,7 @@ export default function App() {
             const spells = JSON.parse(rawSpells) as RandomSpellCastItem[];
             if (Array.isArray(spells) && spells.length > 0) {
               const id = vfxIdRef.current++;
-              setRandomSpellCastVfx({ id, sourceName: '剧烈生长', spells });
+              setRandomSpellCastVfx({ id, sourceName: t('剧烈生长', 'Vigorous Growth'), spells });
               sfx.playSpell();
               spells.forEach((_, idx) => {
                 if (idx > 0) {
@@ -644,7 +656,7 @@ export default function App() {
           buffedUids.push(nm.uid);
           pendingFloats.push({
             uid: nm.uid,
-            text: '☠ +附加亡语',
+            text: t('☠ +附加亡语', '☠ +Deathrattle'),
             tone: 'deathrattle',
             delayMs: dAtk > 0 || dHp > 0 ? 110 : 0,
           });
@@ -654,7 +666,7 @@ export default function App() {
           buffedUids.push(nm.uid);
           pendingFloats.push({
             uid: nm.uid,
-            text: `+${newKws.slice(0, 2).map((k) => KEYWORD_LABELS_ZH[k] ?? k).join('/')}`,
+            text: `+${newKws.slice(0, 2).map((k) => locKeyword(k, lang) || KEYWORD_LABELS_ZH[k] || k).join('/')}`,
             tone: 'keyword',
             delayMs: 90,
           });
@@ -1010,11 +1022,11 @@ export default function App() {
           if (human.triplesCount > prevTriples) {
             sfx.triple();
             sfx.playBob('bobTriple', { force: true });
-            sayBob('哇哦！金色三连！');
+            sayBob(t('哇哦！金色三连！', 'Whoa! A Golden Triple!'));
           } else {
             sfx.buy();
             sfx.playBob('bobBuy', { chance: 0.45 });
-            sayBob('明智的选择！');
+            sayBob(t('明智的选择！', 'Smart choice!'));
           }
         }
         return res;
@@ -1033,7 +1045,7 @@ export default function App() {
         () => {
           sfx.sell();
           sfx.playBob('bobSell', { chance: 0.45 });
-          sayBob('好吧，我帮你收着它。');
+          sayBob(t('好吧，我帮你收着它。', "I'll take it off your hands."));
         },
       );
     },
@@ -1048,7 +1060,7 @@ export default function App() {
       () => {
         setRefreshAnimKey((k) => k + 1);
         sfx.refresh();
-        sayBob('看看这批新随从！');
+        sayBob(t('看看这批新随从！', 'Check out these fresh recruits!'));
       },
     );
   };
@@ -1062,7 +1074,7 @@ export default function App() {
         setUpgradeFlashKey((k) => k + 1);
         sfx.upgrade();
         sfx.playBob('bobUpgrade', { force: true });
-        sayBob('升本啦！更多好货等着你！');
+        sayBob(t('升本啦！更多好货等着你！', 'Tavern upgraded! Better minions await!'));
       },
     );
   };
@@ -1610,13 +1622,13 @@ export default function App() {
     const savedHuman = saved?.players.find((p) => p.isHuman);
     const autosaveSummary = saved && savedHuman
       ? {
-          heroName: catalog.heroById[savedHuman.heroId]?.name ?? (saved.phase === 'HERO_SELECT' ? '选英雄中' : '英雄'),
+          heroName: locHeroName(savedHuman.heroId, catalog.heroById[savedHuman.heroId]?.name ?? (saved.phase === 'HERO_SELECT' ? t('选英雄中', 'Picking Hero') : t('英雄', 'Hero')), lang),
           turn: saved.turn,
           modeLabel: saved.config.apmPracticeMode
-            ? '倒转练习（1v1）'
+            ? t('倒转练习（1v1）', 'APM Practice (1v1)')
             : saved.config.maxCapMode
-              ? '上限模式'
-              : '标准对局',
+              ? t('上限模式', 'Max-Cap')
+              : t('标准对局', 'Standard'),
           health: savedHuman.health,
           armor: savedHuman.armor,
         }
@@ -1746,11 +1758,11 @@ export default function App() {
 
       {/* Top-Left minimal Turn, Cap, Active 5 Tribes & Live Spell/Gem Bonus Pills */}
       <div className="floating-turn-badge">
-        <span className="hud-pill" style={{ color: '#fde047' }}>第 {state.turn} 回合</span>
+        <span className="hud-pill" style={{ color: '#fde047' }}>{t(`第 ${state.turn} 回合`, `Turn ${state.turn}`)}</span>
         <span className="hud-pill">
-          {damageCap === null ? '🔥 无锁血' : `🛡 限伤 ${damageCap}`}
+          {damageCap === null ? t('🔥 无锁血', '🔥 No Cap') : t(`🛡 限伤 ${damageCap}`, `🛡 Cap ${damageCap}`)}
         </span>
-        <div className="hud-tribes-strip" title="本局 5 个种族">
+        <div className="hud-tribes-strip" title={t('本局 5 个种族', '5 Active Lobby Tribes')}>
           {state.activeTribes.map((tr) => (
             <span
               key={tr}
@@ -1758,7 +1770,7 @@ export default function App() {
               style={{ borderColor: TRIBE_COLORS[tr] ?? '#c59642' }}
             >
               <span className="hud-tribe-dot" style={{ background: TRIBE_COLORS[tr] ?? '#c59642' }} />
-              {TRIBE_LABELS_ZH[tr] ?? tr}
+              {locTribe(tr, lang, TRIBE_LABELS_ZH)}
             </span>
           ))}
         </div>
@@ -1775,24 +1787,30 @@ export default function App() {
             <div className="hud-buffs-strip">
               <span
                 className={`hud-buff-pill hud-buff-spell ${sb.attack > 0 || sb.health > 0 ? 'is-active' : ''}`}
-                title={`酒馆法术额外属性加成：+${sb.attack}/+${sb.health}（含光环）`}
+                title={t(`酒馆法术额外属性加成：+${sb.attack}/+${sb.health}（含光环）`, `Tavern Spell Bonus Stats: +${sb.attack}/+${sb.health} (incl. auras)`)}
               >
-                ✨ 法术 +{sb.attack}/+{sb.health}
+                {t(`✨ 法术 +${sb.attack}/+${sb.health}`, `✨ Spells +${sb.attack}/+${sb.health}`)}
               </span>
               {showGem && (
                 <span
                   className={`hud-buff-pill hud-buff-gem ${extraGemAtk > 0 || extraGemHp > 0 ? 'is-active' : ''}`}
-                  title={`鲜血宝石当前效果：+${gb.attack}/+${gb.health}（基础 +1/+1，额外加成 +${extraGemAtk}/+${extraGemHp}）`}
+                  title={t(
+                    `鲜血宝石当前效果：+${gb.attack}/+${gb.health}（基础 +1/+1，额外加成 +${extraGemAtk}/+${extraGemHp}）`,
+                    `Blood Gems: +${gb.attack}/+${gb.health} (base +1/+1, bonus +${extraGemAtk}/+${extraGemHp})`,
+                  )}
                 >
-                  💎 宝石 +{gb.attack}/+{gb.health}
+                  {t(`💎 宝石 +${gb.attack}/+${gb.health}`, `💎 Gems +${gb.attack}/+${gb.health}`)}
                 </span>
               )}
               {feedTotal > 0 && (
                 <span
                   className="hud-buff-pill hud-buff-feed is-active"
-                  title={`待触发恶魔饲料：共 ${feedTotal} 个（后续刷新依次：${feedQueue.map((n, idx) => `第${idx + 1}次×${n}`).join('，')}）`}
+                  title={t(
+                    `待触发恶魔饲料：共 ${feedTotal} 个（后续刷新依次：${feedQueue.map((n, idx) => `第${idx + 1}次×${n}`).join('，')}）`,
+                    `Pending Demon Feed: ${feedTotal} (${feedQueue.map((n, idx) => `Roll ${idx + 1}: ×${n}`).join(', ')})`,
+                  )}
                 >
-                  🍖 饲料 ×{feedTotal}（下刷 +{feedQueue[0]}）
+                  {t(`🍖 饲料 ×${feedTotal}（下刷 +${feedQueue[0]}）`, `🍖 Feed ×${feedTotal} (next +${feedQueue[0]})`)}
                 </span>
               )}
             </div>
@@ -1804,7 +1822,7 @@ export default function App() {
       <div className="floating-hud-bar">
         {targeting && (
           <button className="hud-pill-btn btn-danger" onClick={() => setTargeting(null)}>
-            取消：{targeting.label}
+            {t('取消：', 'Cancel: ')}{targeting.label}
           </button>
         )}
         {timerRemaining !== null && state.phase === 'RECRUIT' && (
@@ -1815,14 +1833,14 @@ export default function App() {
         {state.config.maxCapMode && (
           <>
             <span className="hud-pill" style={{ color: '#fde047', borderColor: '#f59e0b', background: 'rgba(120, 53, 15, 0.72)' }}>
-              ✨ 上限模式
+              {t('✨ 上限模式', '✨ Max-Cap')}
             </span>
             {state.phase === 'RECRUIT' && !human.timewarpSession && human.pendingChoices.length === 0 && (
               <>
                 <button
                   className="hud-pill-btn"
                   style={{ color: '#bae6fd', borderColor: '#38bdf8' }}
-                  title="打开小型时空扭曲酒馆（严格遵守本局种族规则）"
+                  title={t('打开小型时空扭曲酒馆（严格遵守本局种族规则）', 'Open Minor Timewarped Tavern')}
                   onClick={() => {
                     sfx.buttonClick();
                     mutateWithUndo((next) => {
@@ -1832,12 +1850,12 @@ export default function App() {
                     });
                   }}
                 >
-                  ⏳ 小时空
+                  {t('⏳ 小时空', '⏳ Minor TW')}
                 </button>
                 <button
                   className="hud-pill-btn"
                   style={{ color: '#fde68a', borderColor: '#f59e0b' }}
-                  title="打开大型时空扭曲酒馆（严格遵守本局种族规则）"
+                  title={t('打开大型时空扭曲酒馆（严格遵守本局种族规则）', 'Open Major Timewarped Tavern')}
                   onClick={() => {
                     sfx.buttonClick();
                     mutateWithUndo((next) => {
@@ -1847,7 +1865,7 @@ export default function App() {
                     });
                   }}
                 >
-                  ⏳ 大时空
+                  {t('⏳ 大时空', '⏳ Major TW')}
                 </button>
               </>
             )}
@@ -1862,7 +1880,7 @@ export default function App() {
               handleUndo();
             }}
           >
-            ↶ 撤销 ({undoStack.length})
+            {t(`↶ 撤销 (${undoStack.length})`, `↶ Undo (${undoStack.length})`)}
           </button>
         )}
         <button
@@ -1872,7 +1890,17 @@ export default function App() {
             setDrawerOpen((o) => !o);
           }}
         >
-          🛠 训练插件
+          {t('🛠 训练插件', '🛠 Tools')}
+        </button>
+        <button
+          className="hud-pill-btn"
+          title={t('切换语言 / Switch Language', 'Switch Language / 切换语言')}
+          onClick={() => {
+            sfx.buttonClick();
+            toggleLang();
+          }}
+        >
+          {isEn ? '中文' : 'EN'}
         </button>
         <div style={{ position: 'relative' }}>
           <button
@@ -1881,7 +1909,7 @@ export default function App() {
               sfx.buttonClick();
               setAudioMenuOpen((o) => !o);
             }}
-            title="原版音效 / BGM / 语音音量控制"
+            title={t('原版音效 / BGM / 语音音量控制', 'Audio / BGM / Voice Volume')}
           >
             {muted ? '🔇' : '🔊'}
           </button>
@@ -1891,7 +1919,7 @@ export default function App() {
                 position: 'absolute',
                 top: 34,
                 right: 0,
-                width: 214,
+                width: 224,
                 background: 'rgba(22, 14, 9, 0.96)',
                 border: '1.5px solid #c59642',
                 borderRadius: 10,
@@ -1905,41 +1933,43 @@ export default function App() {
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <b style={{ color: '#fde047' }}>原版音频控制</b>
+                <b style={{ color: '#fde047' }}>{t('原版音频控制', 'Audio Controls')}</b>
                 <button className="btn-sm" onClick={() => setMuted((m) => !m)}>
-                  {muted ? '取消静音' : '全部静音'}
+                  {muted ? t('取消静音', 'Unmute') : t('全部静音', 'Mute All')}
                 </button>
               </div>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <span>游戏音效：{Math.round(sfxVolume * 100)}%</span>
+                <span>{t('游戏音效', 'SFX')}: {Math.round(sfxVolume * 100)}%</span>
                 <input type="range" min={0} max={1} step={0.01} value={sfxVolume} onChange={(e) => setSfxVolume(Number(e.target.value))} />
               </label>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <span>背景音乐：{Math.round(bgmVolume * 100)}%</span>
+                <span>{t('背景音乐', 'BGM')}: {Math.round(bgmVolume * 100)}%</span>
                 <input type="range" min={0} max={1} step={0.01} value={bgmVolume} onChange={(e) => setBgmVolume(Number(e.target.value))} />
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <span>鲍勃中文语音：{Math.round(voiceVolume * 100)}%</span>
-                <input type="range" min={0} max={1} step={0.01} value={voiceVolume} onChange={(e) => setVoiceVolume(Number(e.target.value))} />
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 3, opacity: isEn ? 0.55 : 1 }}>
+                <span>
+                  {isEn ? 'Bob Voice (ZH only — muted)' : `鲍勃中文语音：${Math.round(voiceVolume * 100)}%`}
+                </span>
+                <input type="range" min={0} max={1} step={0.01} value={voiceVolume} disabled={isEn} onChange={(e) => setVoiceVolume(Number(e.target.value))} />
               </label>
             </div>
           )}
         </div>
         <button
           className="hud-pill-btn"
-          title="保存当前对局进度（返回菜单或刷新页面后可继续）"
+          title={t('保存当前对局进度（返回菜单或刷新页面后可继续）', 'Save current match progress')}
           onClick={() => {
             sfx.buttonClick();
             saveAutosave(state);
             setHasAutosave(state.phase !== 'GAME_OVER');
-            showToast('💾 已保存当前对局进度');
+            showToast(t('💾 已保存当前对局进度', '💾 Match progress saved'));
           }}
         >
-          保存
+          {t('保存', 'Save')}
         </button>
         <button
           className="hud-pill-btn"
-          title="保存并返回主菜单（可随时点击“继续上次对局”回来）"
+          title={t('保存并返回主菜单（可随时点击“继续上次对局”回来）', 'Save and return to main menu')}
           onClick={() => {
             sfx.buttonClick();
             saveAutosave(state);
@@ -1947,7 +1977,7 @@ export default function App() {
             setState(null);
           }}
         >
-          菜单
+          {t('菜单', 'Menu')}
         </button>
       </div>
 
@@ -1986,7 +2016,7 @@ export default function App() {
 
             <HeroPlaque
               cardId="TB_BaconShopBob"
-              name="鲍勃"
+              name={t('鲍勃', 'Bob')}
               tier={human.tavernTier}
               size="bob"
               speechText={bobSpeech}
@@ -2014,24 +2044,27 @@ export default function App() {
                     human.turnCounters.refreshes === 0 && (
                       <button
                         className="maxcap-pill-btn initial"
-                        title="每回合开始免费自选本页酒馆随从与法术（保留冻结）"
+                        title={t('每回合开始免费自选本页酒馆随从与法术（保留冻结）', 'Pick your starting tavern offers for free (keeps frozen)')}
                         onClick={() => {
                           sfx.buttonClick();
                           setCustomShopMode('INITIAL');
                         }}
                       >
-                        ✨ 自选本回合酒馆
+                        {t('✨ 自选本回合酒馆', '✨ Custom Shop')}
                       </button>
                     )}
                   <button
                     className="maxcap-pill-btn"
-                    title="消耗与普通刷新相同的铸币/免费刷新次数，自选本页刷出的卡牌"
+                    title={t('消耗与普通刷新相同的铸币/免费刷新次数，自选本页刷出的卡牌', 'Choose the cards rolled on refresh (normal cost)')}
                     onClick={() => {
                       sfx.buttonClick();
                       setCustomShopMode('REFRESH');
                     }}
                   >
-                    ✨ 自选刷新（{healthRefreshes > 0 ? '1血' : refreshCost === 0 ? '免费' : `${refreshCost}费`}）
+                    {t(
+                      `✨ 自选刷新（${healthRefreshes > 0 ? '1血' : refreshCost === 0 ? '免费' : `${refreshCost}费`}）`,
+                      `✨ Custom Roll (${healthRefreshes > 0 ? '1 HP' : refreshCost === 0 ? 'Free' : `${refreshCost}g`})`,
+                    )}
                   </button>
                 </div>
               )}
@@ -2044,7 +2077,7 @@ export default function App() {
             className={`hs-shop-zone ${hoverSellZone ? 'sell-drop-active' : ''} ${human.shopFrozen ? 'frozen-glow' : ''}`}
           >
             {hoverSellZone && (
-              <div className="hs-sell-drop-banner">松开出售随从（+1 铸币）</div>
+              <div className="hs-sell-drop-banner">{t('松开出售随从（+1 铸币）', 'Release to Sell (+1 Gold)')}</div>
             )}
             {(() => {
               const isDoubleSpeedShop =
@@ -2167,13 +2200,13 @@ export default function App() {
                   <TavernStarBadge tier={spDef?.techLevel ?? 1} size="sm" className="hs-token-star-pos" />
                   <CardCoinBadge cost={effCost} size="sm" className="hs-token-coin-pos" />
                   <div className="hs-shop-spell-art">
-                    <CardArt cardId={offer.cardId} name={spDef?.name ?? offer.cardId} tribe="NAGA" />
+                    <CardArt cardId={offer.cardId} name={locCardName(offer.cardId, spDef?.name ?? offer.cardId, lang)} tribe="NAGA" />
                     <div className="hs-card-art-gloss" />
                   </div>
                   <div className="hs-shop-spell-ribbon">
-                    <span>{spDef?.name ?? offer.cardId}</span>
+                    <span>{locCardName(offer.cardId, spDef?.name ?? offer.cardId, lang)}</span>
                   </div>
-                  <div className="hs-shop-spell-tag">酒馆法术</div>
+                  <div className="hs-shop-spell-tag">{t('酒馆法术', 'Tavern Spell')}</div>
                   {offer.frozen && (
                     <svg className="hs-ice-overlay" viewBox="0 0 100 130" aria-hidden="true">
                       <rect x="3" y="3" width="94" height="124" rx="14" fill="rgba(96,165,250,0.2)" stroke="#bae6fd" strokeWidth="3" />
@@ -2200,7 +2233,7 @@ export default function App() {
           {/* LOWER MIDDLE: PLAYER BOARD (Oval Minion Tokens) */}
           <div ref={boardZoneRef} className="hs-board-zone">
             {human.board.length === 0 && (
-              <div className="hs-zone-hint">拖拽或点击手牌中的随从上场（上限 {MAX_BOARD_SIZE}）</div>
+              <div className="hs-zone-hint">{t(`拖拽或点击手牌中的随从上场（上限 ${MAX_BOARD_SIZE}）`, `Drag or click a minion from hand to play (max ${MAX_BOARD_SIZE})`)}</div>
             )}
             {human.board.map((m, idx) => {
               const isSelfExcluded =
@@ -2271,7 +2304,7 @@ export default function App() {
                     {isSelected && (
                       <div className="hs-selected-actions">
                         <button className="btn-danger btn-sm" onClick={() => doSellMinion(m.uid)}>
-                          出售 +{sellVal}费
+                          {t(`出售 +${sellVal}费`, `Sell +${sellVal}g`)}
                         </button>
                         {mSc?.onActivate && (
                           <button
@@ -2286,7 +2319,7 @@ export default function App() {
                                   (o) => o.kind === 'MINION' && o.minion && isValidTarget(human, mSc.needsTarget!, o.minion.uid, catalog),
                                 );
                                 if (!hasTarget) {
-                                  showToast('场上没有符合条件的发动目标');
+                                  showToast(t('场上没有符合条件的发动目标', 'No valid target to activate'));
                                   return;
                                 }
                                 setSelectedBoardUid(null);
@@ -2294,7 +2327,7 @@ export default function App() {
                                   sourceKind: 'MINION_ACTIVATE',
                                   sourceUid: m.uid,
                                   req: mSc.needsTarget,
-                                  label: `${getMinionName(m, catalog)}·发动`,
+                                  label: `${locCardName(m.cardId, getMinionName(m, catalog), lang)}·${t('发动', 'Activate')}`,
                                   startX: e.clientX,
                                   startY: e.clientY,
                                   x: e.clientX,
@@ -2310,7 +2343,7 @@ export default function App() {
                               );
                             }}
                           >
-                            ⚡发动({mSc.activateCost ?? 0}费)
+                            {t(`⚡发动(${mSc.activateCost ?? 0}费)`, `⚡Activate (${mSc.activateCost ?? 0}g)`)}
                           </button>
                         )}
                       </div>
@@ -2346,7 +2379,7 @@ export default function App() {
                 })()}
                 <HeroPlaque
                   cardId={human.heroId}
-                  name={heroDef?.name ?? '你'}
+                  name={locHeroName(human.heroId, heroDef?.name ?? t('你', 'You'), lang)}
                   health={human.health}
                   armor={human.armor}
                   size="lg"
@@ -2365,11 +2398,11 @@ export default function App() {
                 name={
                   effectiveHeroId === 'BG31_HERO_811'
                     ? Number(human.heroPowerCustomData.zergTier ?? 1) >= 3
-                      ? '雷兽窟'
+                      ? t('雷兽窟', 'Ultralisk Cavern')
                       : Number(human.heroPowerCustomData.zergTier ?? 1) === 2
-                        ? '进化腔'
-                        : '孵化池'
-                    : (heroHpDef?.heroPowerName ?? '技能')
+                        ? t('进化腔', 'Evolution Chamber')
+                        : t('孵化池', 'Spawning Pool')
+                    : locHeroPowerName(effectiveHeroId, heroHpDef?.heroPowerName ?? t('技能', 'Hero Power'), lang)
                 }
                 cost={hpEffCost}
                 isPassive={!!heroSc?.isPassive || (effectiveHeroId === 'BG31_HERO_811' && Number(human.heroPowerCustomData.zergTier ?? 1) >= 3)}
@@ -2378,10 +2411,10 @@ export default function App() {
                 badgeText={
                   effectiveHeroId === 'TB_BaconShop_HERO_43'
                     ? human.heroPowerCustomData.brannDone
-                      ? '已完成'
-                      : `还剩${Math.max(0, 4 - Number(human.heroPowerCustomData.bcCnt ?? 0))}个`
+                      ? t('已完成', 'Done')
+                      : t(`还剩${Math.max(0, 4 - Number(human.heroPowerCustomData.bcCnt ?? 0))}个`, `${Math.max(0, 4 - Number(human.heroPowerCustomData.bcCnt ?? 0))} left`)
                     : effectiveHeroId === 'BG37_HERO_300'
-                      ? `等级${Math.min(6, 1 + (human.turnCounters.minionsBought ?? 0))}`
+                      ? t(`等级${Math.min(6, 1 + (human.turnCounters.minionsBought ?? 0))}`, `T${Math.min(6, 1 + (human.turnCounters.minionsBought ?? 0))}`)
                       : null
                 }
                 onClick={handleHeroPowerClick}
@@ -2433,17 +2466,17 @@ export default function App() {
                   );
                 };
                 return (
-                  <div className="tw-second-hp-wrap" title={`${hp2Def.name}：${hp2Def.text}${hp2Cd > 0 ? `（冷却 ${hp2Cd} 回合）` : ''}`}>
+                  <div className="tw-second-hp-wrap" title={`${locCardName(hp2Def.spellId || hp2Id, hp2Def.name, lang)}: ${locCardText(hp2Def.spellId || hp2Id, hp2Def.text, false, lang)}${hp2Cd > 0 ? t(`（冷却 ${hp2Cd} 回合）`, ` (Cooldown ${hp2Cd})`) : ''}`}>
                     <HeroPowerCoin
                       cardId={hp2Def.spellId || hp2Id}
-                      name={hp2Def.name}
+                      name={locCardName(hp2Def.spellId || hp2Id, hp2Def.name, lang)}
                       cost={hp2Cost}
                       isPassive={hp2Passive}
                       usable={hp2Usable}
                       used={hp2Used}
                       onClick={handleSecondHpClick}
                     />
-                    <span className="tw-second-hp-tag">⏳二技</span>
+                    <span className="tw-second-hp-tag">{t('⏳二技', '⏳2nd')}</span>
                   </div>
                 );
               })()}
@@ -2454,15 +2487,15 @@ export default function App() {
                 return (
                   <>
                     {lesser && (
-                      <div className="tw-trinket-badge" title={`${lesser.name}（${lesser.cost}铸币）：${lesser.text}`}>
-                        <div className="tw-trinket-title">🔮 {lesser.name}</div>
-                        <div className="tw-trinket-sub">小型饰品</div>
+                      <div className="tw-trinket-badge" title={`${locCardName(lesser.id, lesser.name, lang)} (${lesser.cost}g): ${locCardText(lesser.id, lesser.text, false, lang)}`}>
+                        <div className="tw-trinket-title">🔮 {locCardName(lesser.id, lesser.name, lang)}</div>
+                        <div className="tw-trinket-sub">{t('小型饰品', 'Lesser Trinket')}</div>
                       </div>
                     )}
                     {greater && (
-                      <div className="tw-trinket-badge" title={`${greater.name}（${greater.cost}铸币）：${greater.text}`}>
-                        <div className="tw-trinket-title">💎 {greater.name}</div>
-                        <div className="tw-trinket-sub">大型饰品</div>
+                      <div className="tw-trinket-badge" title={`${locCardName(greater.id, greater.name, lang)} (${greater.cost}g): ${locCardText(greater.id, greater.text, false, lang)}`}>
+                        <div className="tw-trinket-title">💎 {locCardName(greater.id, greater.name, lang)}</div>
+                        <div className="tw-trinket-sub">{t('大型饰品', 'Greater Trinket')}</div>
                       </div>
                     )}
                   </>
@@ -2472,20 +2505,29 @@ export default function App() {
                 const ogId = typeof human.persistentData.oldGodId === 'string' ? human.persistentData.oldGodId : '';
                 if (!ogId) return null;
                 const ogName =
-                  ogId === 'BGFYM_000' ? '克苏恩' : ogId === 'BGFYM_009' ? '恩佐斯' : ogId === 'BGFYM_011' ? '亚煞极' : '古神';
+                  ogId === 'BGFYM_000'
+                    ? t('克苏恩', "C'Thun")
+                    : ogId === 'BGFYM_009'
+                      ? t('恩佐斯', "N'Zoth")
+                      : ogId === 'BGFYM_011'
+                        ? t('亚煞极', "Y'Shaarj")
+                        : t('古神', 'Old God');
                 const ogWake = ogId === 'BGFYM_009' ? 3 : 4;
                 const ogAtk = Number(human.persistentData.oldGodAtk ?? 10);
                 const ogHp = Number(human.persistentData.oldGodHp ?? 10);
                 return (
                   <div
                     className="old-god-badge"
-                    title={`${ogName}：本场战斗中每有 ${ogWake} 个友方畸变怪死亡后苏醒登场（当前身材 ${ogAtk}/${ogHp}）`}
+                    title={t(
+                      `${ogName}：本场战斗中每有 ${ogWake} 个友方畸变怪死亡后苏醒登场（当前身材 ${ogAtk}/${ogHp}）`,
+                      `${ogName}: Awakens after ${ogWake} friendly Aberrations die in combat (${ogAtk}/${ogHp})`,
+                    )}
                   >
                     <div className="old-god-name">✦ {ogName}</div>
                     <div className="old-god-stats">
                       <span className="og-atk">{ogAtk}</span> / <span className="og-hp">{ogHp}</span>
                     </div>
-                    <div className="old-god-sub">沉睡（死{ogWake}醒）</div>
+                    <div className="old-god-sub">{t(`沉睡（死${ogWake}醒）`, `Dormant (${ogWake} deaths)`)}</div>
                   </div>
                 );
               })()}
@@ -2520,7 +2562,7 @@ export default function App() {
                     if (!drag?.moved) sfx.cardHover();
                   }}
                 >
-                  {isLocked && <div className="hand-lock-badge">🔒 {hc.lockedTurns}回合</div>}
+                  {isLocked && <div className="hand-lock-badge">{t(`🔒 ${hc.lockedTurns}回合`, `🔒 ${hc.lockedTurns}T`)}</div>}
                   <HearthstoneCard
                     kind={hc.kind === 'CUSTOM_SPELL' ? 'SPELL' : hc.kind}
                     cardId={hc.cardId}
@@ -2592,7 +2634,7 @@ export default function App() {
                 onMouseEnter={() => !isEndingTurn && !isModalLocked && sfx.hover()}
                 onClick={handleEndTurn}
               >
-                {isEndingTurn ? '结算中...' : '准备就绪'}
+                {isEndingTurn ? t('结算中...', 'Resolving...') : t('准备就绪', 'Ready')}
               </button>
             </div>
           </div>
@@ -2767,12 +2809,12 @@ export default function App() {
                   <TavernStarBadge tier={catalog.spellById[drag.offer.cardId]?.techLevel ?? 1} size="sm" className="hs-token-star-pos" />
                   <CardCoinBadge cost={getOfferEffectiveCost(human, drag.offer, M1_SCRIPT_REGISTRY, catalog)} size="sm" className="hs-token-coin-pos" />
                   <div className="hs-shop-spell-art">
-                    <CardArt cardId={drag.offer.cardId} name={catalog.spellById[drag.offer.cardId]?.name ?? drag.offer.cardId} tribe="NAGA" />
+                    <CardArt cardId={drag.offer.cardId} name={locCardName(drag.offer.cardId, catalog.spellById[drag.offer.cardId]?.name ?? drag.offer.cardId, lang)} tribe="NAGA" />
                   </div>
                   <div className="hs-shop-spell-ribbon">
-                    <span>{catalog.spellById[drag.offer.cardId]?.name ?? drag.offer.cardId}</span>
+                    <span>{locCardName(drag.offer.cardId, catalog.spellById[drag.offer.cardId]?.name ?? drag.offer.cardId, lang)}</span>
                   </div>
-                  <div className="hs-shop-spell-tag">酒馆法术</div>
+                  <div className="hs-shop-spell-tag">{t('酒馆法术', 'Tavern Spell')}</div>
                 </div>
               )
             ) : drag.kind === 'BOARD_MINION' ? (
@@ -2806,13 +2848,13 @@ export default function App() {
 
             {hoverBuyZone && drag.kind === 'SHOP_OFFER' && (
               <div className="drag-action-pill buy">
-                招募 -{getOfferEffectiveCost(human, drag.offer, M1_SCRIPT_REGISTRY, catalog)}费
+                {t('招募', 'Buy')} -{getOfferEffectiveCost(human, drag.offer, M1_SCRIPT_REGISTRY, catalog)}{t('费', 'g')}
               </div>
             )}
             {hoverSellZone && drag.kind === 'BOARD_MINION' && (
-              <div className="drag-action-pill sell">出售 +1费</div>
+              <div className="drag-action-pill sell">{t('出售 +1费', 'Sell +1g')}</div>
             )}
-            {magneticHostUid && <div className="drag-action-pill mag">⚡ 磁力融合</div>}
+            {magneticHostUid && <div className="drag-action-pill mag">{t('⚡ 磁力融合', '⚡ Magnetize')}</div>}
           </div>
         </>
       )}
@@ -2934,12 +2976,12 @@ export default function App() {
           catalog={catalog}
           refreshCostLabel={
             customShopMode === 'INITIAL'
-              ? '免费'
+              ? t('免费', 'Free')
               : healthRefreshes > 0
-                ? '1 生命值'
+                ? t('1 生命值', '1 Health')
                 : refreshCost === 0
-                  ? '免费'
-                  : `${refreshCost} 铸币`
+                  ? t('免费', 'Free')
+                  : t(`${refreshCost} 铸币`, `${refreshCost} Gold`)
           }
           onCancel={() => {
             sfx.buttonClick();

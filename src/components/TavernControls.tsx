@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../i18n';
 import { sfx } from '../utils/sfx';
 
 interface TavernUpgradeButtonProps {
@@ -16,6 +17,7 @@ export const TavernUpgradeButton: React.FC<TavernUpgradeButtonProps> = ({
   flashKey,
   onClick,
 }) => {
+  const { t } = useLanguage();
   const maxed = currentTier >= 6;
   const affordable = !maxed && gold >= upgradeCost;
   const nextTier = Math.min(6, currentTier + 1);
@@ -30,8 +32,8 @@ export const TavernUpgradeButton: React.FC<TavernUpgradeButtonProps> = ({
       onMouseEnter={() => {
         if (affordable) sfx.hover();
       }}
-      title={maxed ? '酒馆已满级（6星）' : `升级酒馆至 ${nextTier} 星（消耗 ${upgradeCost} 铸币）`}
-      aria-label={maxed ? '酒馆已满级' : `升级酒馆至${nextTier}星`}
+      title={maxed ? t('酒馆已满级（6星）', 'Tavern at Max Tier (6)') : t(`升级酒馆至 ${nextTier} 星（消耗 ${upgradeCost} 铸币）`, `Upgrade Tavern to Tier ${nextTier} (${upgradeCost} Gold)`)}
+      aria-label={maxed ? t('酒馆已满级', 'Tavern Max Tier') : t(`升级酒馆至${nextTier}星`, `Upgrade Tavern to Tier ${nextTier}`)}
     >
       {/* Sculpted hexagonal mahogany & hammered gold shield plaque */}
       <svg className="hs-upgrade-svg" viewBox="0 0 88 92" aria-hidden="true">
@@ -122,10 +124,10 @@ export const TavernUpgradeButton: React.FC<TavernUpgradeButtonProps> = ({
         </text>
       </svg>
 
-      <span className="hs-plaque-caption">{maxed ? '已满级' : `升本 ${nextTier}★`}</span>
+      <span className="hs-plaque-caption">{maxed ? t('已满级', 'MAX') : t(`升本 ${nextTier}★`, `Tier ${nextTier}★`)}</span>
 
       {!maxed && (
-        <span className="hs-tavern-coin-orb" aria-label={`消耗 ${upgradeCost} 铸币`}>
+        <span className="hs-tavern-coin-orb" aria-label={t(`消耗 ${upgradeCost} 铸币`, `Cost ${upgradeCost} Gold`)}>
           <span className="hs-orb-num">{upgradeCost}</span>
         </span>
       )}
@@ -148,6 +150,7 @@ export const TavernRefreshButton: React.FC<TavernRefreshButtonProps> = ({
   spinKey,
   onClick,
 }) => {
+  const { t } = useLanguage();
   const affordable = gold >= refreshCost || healthRefreshes > 0;
   const usesHealth = healthRefreshes > 0;
 
@@ -160,8 +163,8 @@ export const TavernRefreshButton: React.FC<TavernRefreshButtonProps> = ({
       onMouseEnter={() => {
         if (affordable) sfx.hover();
       }}
-      title={usesHealth ? '刷新酒馆（消耗 1 生命值）' : `刷新酒馆（消耗 ${refreshCost} 铸币）`}
-      aria-label="刷新酒馆"
+      title={usesHealth ? t('刷新酒馆（消耗 1 生命值）', 'Refresh Tavern (Costs 1 Health)') : t(`刷新酒馆（消耗 ${refreshCost} 铸币）`, `Refresh Tavern (${refreshCost} Gold)`)}
+      aria-label={t('刷新酒馆', 'Refresh Tavern')}
     >
       <div className="hs-medallion-socket">
         <div key={spinKey} className={`hs-refresh-rotor ${spinKey > 0 ? 'do-spin' : ''}`}>
@@ -194,14 +197,14 @@ export const TavernRefreshButton: React.FC<TavernRefreshButtonProps> = ({
         </div>
       </div>
 
-      <span className="hs-plaque-caption">刷新</span>
+      <span className="hs-plaque-caption">{t('刷新', 'Refresh')}</span>
 
       {usesHealth ? (
-        <span className="hs-tavern-coin-orb is-health" aria-label="消耗 1 点生命值">
+        <span className="hs-tavern-coin-orb is-health" aria-label={t('消耗 1 点生命值', 'Costs 1 Health')}>
           <span className="hs-orb-num is-light">1</span>
         </span>
       ) : (
-        <span className="hs-tavern-coin-orb" aria-label={`消耗 ${refreshCost} 铸币`}>
+        <span className="hs-tavern-coin-orb" aria-label={t(`消耗 ${refreshCost} 铸币`, `Cost ${refreshCost} Gold`)}>
           <span className="hs-orb-num">{refreshCost}</span>
         </span>
       )}
@@ -215,14 +218,15 @@ interface TavernFreezeButtonProps {
 }
 
 export const TavernFreezeButton: React.FC<TavernFreezeButtonProps> = ({ frozen, onClick }) => {
+  const { t } = useLanguage();
   return (
     <button
       type="button"
       className={`hs-tavern-freeze-medallion ${frozen ? 'is-frozen' : ''}`}
       onClick={onClick}
       onMouseEnter={() => sfx.hover()}
-      title={frozen ? '解冻酒馆' : '冻结酒馆（保留本回合商店）'}
-      aria-label={frozen ? '解冻酒馆' : '冻结酒馆'}
+      title={frozen ? t('解冻酒馆', 'Unfreeze Tavern') : t('冻结酒馆（保留本回合商店）', 'Freeze Tavern (Keep offers next turn)')}
+      aria-label={frozen ? t('解冻酒馆', 'Unfreeze Tavern') : t('冻结酒馆', 'Freeze Tavern')}
     >
       <div className="hs-medallion-socket freeze">
         <svg viewBox="0 0 64 64" className="hs-medallion-svg" aria-hidden="true">
@@ -255,7 +259,7 @@ export const TavernFreezeButton: React.FC<TavernFreezeButtonProps> = ({ frozen, 
         </svg>
       </div>
 
-      <span className="hs-plaque-caption">{frozen ? '解冻' : '冻结'}</span>
+      <span className="hs-plaque-caption">{frozen ? t('解冻', 'Unfreeze') : t('冻结', 'Freeze')}</span>
     </button>
   );
 };

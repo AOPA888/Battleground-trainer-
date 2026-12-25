@@ -1,4 +1,5 @@
 import React, { forwardRef, useId } from 'react';
+import { useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 
 interface HeroPlaqueProps {
@@ -38,6 +39,7 @@ export const HeroPlaque = forwardRef<HTMLDivElement, HeroPlaqueProps>(
     },
     ref,
   ) => {
+    const { t } = useLanguage();
     const uid = useId();
     const armorId = `armorMetal_${uid}`;
     const dropId = `heroDropGrad_${uid}`;
@@ -56,7 +58,7 @@ export const HeroPlaque = forwardRef<HTMLDivElement, HeroPlaqueProps>(
 
         {/* Tavern Tier crest badge (top-center) */}
         {tier !== undefined && (
-          <div className="hs-hero-tier-crown" title={`酒馆等级 ${tier} 星`}>
+          <div className="hs-hero-tier-crown" title={t(`酒馆等级 ${tier} 星`, `Tavern Tier ${tier}`)}>
             <span className="hs-tier-crest-stars" aria-hidden="true">
               {Array.from({ length: Math.min(6, tier) }, (_, idx) => (
                 <svg key={idx} viewBox="0 0 16 16" className="hs-tier-star-svg">
@@ -175,6 +177,7 @@ export const HeroPowerCoin: React.FC<HeroPowerCoinProps> = ({
   onMouseMove,
   onMouseLeave,
 }) => {
+  const { t } = useLanguage();
   return (
     <button
       type="button"
@@ -191,7 +194,7 @@ export const HeroPowerCoin: React.FC<HeroPowerCoinProps> = ({
             <CardArt cardId={cardId} name={name} />
           </div>
           <div className="hs-hp-coin-ring" />
-          <div className="hs-hp-coin-cost">{isPassive ? '被' : cost}</div>
+          <div className="hs-hp-coin-cost">{isPassive ? t('被', 'P') : cost}</div>
           {badgeText && <div className="hs-hp-coin-badge">{badgeText}</div>}
         </div>
         <div className="hs-hp-coin-back">

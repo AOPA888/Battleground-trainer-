@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sync-cards": "node scripts/sync-cards.mjs",
+    "sync-en": "node scripts/sync-en-cards.mjs",
     "extract-audio": ".venv-audio\\Scripts\\python.exe scripts/extract-hs-audio.py --extract"
   },
   "dependencies": {

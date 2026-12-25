@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createMinionInstance } from '../engine/enchantments';
 import type { ActiveCatalog, CombatResult, MinionInstance, OddsSimulationResult, PlayerState } from '../engine/types';
+import { locHeroName, useLanguage } from '../i18n';
 import { sfx } from '../utils/sfx';
 import { HeroPlaque } from './HeroPlaque';
 import { MinionToken } from './MinionToken';
@@ -53,6 +54,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
   onLeaveMinion,
   onFinish,
 }) => {
+  const { lang, t } = useLanguage();
   const buildInspectMinion = (
     snap: CombatResult['events'][number]['boardA'][number],
     owner: PlayerState | null,
@@ -104,8 +106,8 @@ export const CombatStage: React.FC<CombatStageProps> = ({
           count === 1
             ? events[i].textZh
             : srcLabel
-              ? `同时强化：${srcLabel}（×${count}）`
-              : `同时强化生效（×${count}）`;
+              ? t(`同时强化：${srcLabel}（×${count}）`, `Simultaneous Buffs: ${srcLabel} (×${count})`)
+              : t(`同时强化生效（×${count}）`, `Simultaneous Buffs (×${count})`);
         steps.push({ startIdx: i, endIdx, buffedUids, textZh });
         i = j;
       } else {
@@ -211,7 +213,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
 
   const humanHeroDef = catalog.heroById[human.heroId];
   const enemyHeroId = enemyPlayer?.heroId ?? '';
-  const enemyHeroName = enemyName;
+  const enemyHeroName = enemyPlayer ? locHeroName(enemyPlayer.heroId, enemyName, lang) : enemyName;
 
   const setTokenRef = (uid: string) => (el: HTMLDivElement | null) => {
     if (el) tokenRefs.current.set(uid, el);
@@ -279,7 +281,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
             );
           })
         ) : (
-          <div className="hs-zone-hint">敌方已空场</div>
+          <div className="hs-zone-hint">{t('敌方已空场', 'Enemy Board Empty')}</div>
         )}
       </div>
 
@@ -287,7 +289,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
       <div className="bg-board-divider">
         <div className="bg-board-divider-line" />
         <div className="hs-combat-event-toast" style={{ position: 'absolute' }}>
-          {currentStep?.textZh ?? '战斗进行中...'}
+          {currentStep?.textZh ?? t('战斗进行中...', 'Combat in progress...')}
         </div>
       </div>
 
@@ -331,7 +333,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
             );
           })
         ) : (
-          <div className="hs-zone-hint">我方已空场</div>
+          <div className="hs-zone-hint">{t('我方已空场', 'Your Board Empty')}</div>
         )}
       </div>
 
@@ -341,7 +343,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
           <HeroPlaque
             ref={heroARef}
             cardId={human.heroId}
-            name={humanHeroDef?.name ?? '你'}
+            name={locHeroName(human.heroId, humanHeroDef?.name ?? t('你', 'You'), lang)}
             health={human.health}
             armor={human.armor}
             tier={human.tavernTier}
@@ -364,7 +366,7 @@ export const CombatStage: React.FC<CombatStageProps> = ({
               else setVisualIdx(Math.max(0, visualSteps.length - 1));
             }}
           >
-            {done ? '继续招揽' : '跳过战斗'}
+            {done ? t('继续招揽', 'Continue') : t('跳过战斗', 'Skip Combat')}
           </button>
         </div>
         <div className="hs-speed-stack">

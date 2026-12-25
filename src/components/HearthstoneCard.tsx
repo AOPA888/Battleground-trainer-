@@ -3,6 +3,7 @@ import { TRIBE_LABELS_ZH } from '../engine/constants';
 import { getDynamicMinionText, getDynamicSpellText } from '../engine/dynamicCardText';
 import { computeEffectiveStats, getMinionName, getMinionRaces, getMinionTechLevel, lookupMinionDef, lookupSpellDef } from '../engine/enchantments';
 import type { ActiveCatalog, HandCard, Keyword, MinionInstance, PlayerState } from '../engine/types';
+import { locCardName, locCardText, locTribe, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 
 /* ================================================================
@@ -15,10 +16,11 @@ export const TavernStarBadge: React.FC<{ tier: number; size?: 'sm' | 'md' | 'lg'
   className = '',
 }) => {
   const uid = useId();
+  const { t } = useLanguage();
   const rimId = `hsStarRim_${uid}`;
   const coreId = `hsStarCore_${uid}`;
   return (
-    <div className={`hs-emblem-star hs-emblem-star-${size} ${className}`} title={`酒馆等级 ${tier}`}>
+    <div className={`hs-emblem-star hs-emblem-star-${size} ${className}`} title={t(`酒馆等级 ${tier}`, `Tavern Tier ${tier}`)}>
       <svg viewBox="0 0 40 40" className="hs-emblem-svg" aria-hidden="true">
         <defs>
           <linearGradient id={rimId} x1="0" y1="0" x2="0" y2="1">
@@ -56,9 +58,10 @@ export const CardCoinBadge: React.FC<{ cost: number; size?: 'sm' | 'md' | 'lg'; 
   className = '',
 }) => {
   const uid = useId();
+  const { t } = useLanguage();
   const coinId = `hsCardCoin_${uid}`;
   return (
-    <div className={`hs-emblem-coin hs-emblem-coin-${size} ${className}`} title={`花费 ${cost} 铸币`}>
+    <div className={`hs-emblem-coin hs-emblem-coin-${size} ${className}`} title={t(`花费 ${cost} 铸币`, `Cost ${cost} Gold`)}>
       <svg viewBox="0 0 36 36" className="hs-emblem-svg" aria-hidden="true">
         <defs>
           <radialGradient id={coinId} cx="35%" cy="28%" r="70%">
@@ -256,6 +259,24 @@ const HIGHLIGHT_KEYWORDS = [
   '潜行',
   '磁力',
   '顺劈',
+  'Battlecry:',
+  'Deathrattle:',
+  'Start of Combat:',
+  'Rally:',
+  'Choose One:',
+  'Spellcraft:',
+  'Avenge',
+  'Divine Shield',
+  'Taunt',
+  'Mega-Windfury',
+  'Windfury',
+  'Reborn',
+  'Venomous',
+  'Poisonous',
+  'Resilient',
+  'Stealth',
+  'Magnetic',
+  'Cleave',
 ];
 
 function renderHighlightedText(text: string): React.ReactNode {
@@ -289,6 +310,7 @@ export const HearthstoneCard: React.FC<HearthstoneCardProps> = ({
   onMouseMove,
   onMouseLeave,
 }) => {
+  const { lang, t } = useLanguage();
   const badgeSize = size === 'hand' ? 'sm' : 'lg';
 
   if (kind === 'TRIPLE_REWARD') {
@@ -310,21 +332,29 @@ export const HearthstoneCard: React.FC<HearthstoneCardProps> = ({
           <TripleChestArt />
         </div>
         <div className="hs-card-ribbon golden-ribbon">
-          <span>三连奖励</span>
+          <span>{t('三连奖励', 'Triple Reward')}</span>
         </div>
         <div className="hs-card-textbox">
-          <strong>发现</strong>一个等级 <strong>{tier}</strong> 的随从。
+          {lang === 'en' ? (
+            <>
+              <strong>Discover</strong> a Tier <strong>{tier}</strong> minion.
+            </>
+          ) : (
+            <>
+              <strong>发现</strong>一个等级 <strong>{tier}</strong> 的随从。
+            </>
+          )}
         </div>
-        <div className="hs-card-tribe-plate golden-plate">特殊奖励</div>
+        <div className="hs-card-tribe-plate golden-plate">{t('特殊奖励', 'Special Reward')}</div>
       </div>
     );
   }
 
   if (kind === 'SPELL') {
     const def = lookupSpellDef(catalog, cardId);
-    const name = nameOverride ?? def?.name ?? cardId;
-    const rawText = textOverride ?? def?.text ?? '';
-    const text = getDynamicSpellText(cardId, player, catalog, rawText, handCard);
+    const name = nameOverride ? locCardName(cardId, nameOverride, lang) : locCardName(cardId, def?.name ?? cardId, lang);
+    const rawText = textOverride ? locCardText(cardId, textOverride, false, lang) : locCardText(cardId, def?.text ?? '', false, lang);
+    const text = getDynamicSpellText(cardId, player, catalog, rawText, handCard, lang);
     const tier = def?.techLevel ?? 1;
     const effCost = cost ?? def?.cost ?? 0;
 
@@ -349,7 +379,7 @@ export const HearthstoneCard: React.FC<HearthstoneCardProps> = ({
           <span>{name}</span>
         </div>
         <div className="hs-card-textbox">{renderHighlightedText(text)}</div>
-        <div className="hs-card-tribe-plate spell-plate">酒馆法术</div>
+        <div className="hs-card-tribe-plate spell-plate">{t('酒馆法术', 'Tavern Spell')}</div>
       </div>
     );
   }
@@ -357,16 +387,18 @@ export const HearthstoneCard: React.FC<HearthstoneCardProps> = ({
   // MINION
   const def = lookupMinionDef(catalog, cardId);
   const isGolden = minion?.isGolden ?? false;
-  const name = nameOverride ?? (minion ? getMinionName(minion, catalog) : def?.name ?? cardId);
+  const zhName = nameOverride ?? (minion ? getMinionName(minion, catalog) : def?.name ?? cardId);
+  const name = locCardName(cardId, zhName, lang);
   const races = minion ? getMinionRaces(minion, catalog) : (def && 'races' in def && Array.isArray(def.races) ? def.races : []);
   const tier = minion ? getMinionTechLevel(minion, catalog) : def?.techLevel ?? 1;
   const st = minion
     ? computeEffectiveStats(minion, player, player?.board, false, catalog)
     : { attack: (def && 'attack' in def ? def.attack : 0) ?? 0, maxHealth: (def && 'health' in def ? def.health : 0) ?? 0, keywords: [] as Keyword[] };
   const goldenText = def && 'goldenText' in def ? def.goldenText : '';
-  const rawText = textOverride ?? minion?.textOverride ?? (isGolden ? goldenText || def?.text : def?.text) ?? '';
-  const text = minion ? getDynamicMinionText(minion, player, catalog, rawText) : rawText;
-  const raceLabel = races.length > 0 ? races.map((r) => TRIBE_LABELS_ZH[r] ?? r).join(' / ') : '';
+  const zhRawText = textOverride ?? minion?.textOverride ?? (isGolden ? goldenText || def?.text : def?.text) ?? '';
+  const rawText = lang === 'en' ? locCardText(cardId, zhRawText, isGolden, lang) : zhRawText;
+  const text = minion ? getDynamicMinionText(minion, player, catalog, rawText, lang) : rawText;
+  const raceLabel = races.length > 0 ? races.map((r) => locTribe(r, lang, TRIBE_LABELS_ZH)).join(' / ') : '';
 
   const kwSet = new Set<Keyword>(st.keywords ?? []);
   const hasDS = kwSet.has('DIVINE_SHIELD');

@@ -7,6 +7,7 @@ import {
   getMinionTechLevel,
 } from '../engine/enchantments';
 import type { ActiveCatalog, Keyword, MinionInstance, PlayerState } from '../engine/types';
+import { locCardName, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 import {
   AttackSwordBadge,
@@ -109,12 +110,14 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     },
     ref,
   ) => {
+    const { lang, t } = useLanguage();
     const svgUid = useId();
     const tauntStoneId = `tauntStone_${svgUid}`;
     const tauntRimId = `tauntRim_${svgUid}`;
     const cardId = snapshot?.cardId ?? minion?.cardId ?? '';
     const isGolden = snapshot?.isGolden ?? minion?.isGolden ?? false;
-    const name = snapshot?.name ?? (minion ? getMinionName(minion, catalog) : cardId);
+    const rawName = snapshot?.name ?? (minion ? getMinionName(minion, catalog) : cardId);
+    const name = locCardName(cardId, rawName, lang);
     const races = snapshot?.races ?? (minion ? getMinionRaces(minion, catalog) : []);
     const tier = snapshot?.techLevel ?? (minion ? getMinionTechLevel(minion, catalog) : 1);
 
@@ -185,8 +188,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     const medallions: React.ReactNode[] = [];
     if (hasVenomous) {
       medallions.push(
-        <div key="venom" className="hs-token-medallion med-venom" title="烈毒：首次造成伤害时消灭目标">
-          <svg viewBox="0 0 24 24" className="med-svg" aria-label="烈毒">
+        <div key="venom" className="hs-token-medallion med-venom" title={t('烈毒：首次造成伤害时消灭目标', 'Venomous: Destroy the first minion this deals damage to')}>
+          <svg viewBox="0 0 24 24" className="med-svg" aria-label={t('烈毒', 'Venomous')}>
             <path d="M9 3h6v3l4 8a6 6 0 0 1-5.4 8.6h-3.2A6 6 0 0 1 5 14l4-8V3z" fill="#a855f7" stroke="#2e1065" strokeWidth="1.8" />
             <path d="M7.2 14.5 Q12 12 16.8 14.5 A4.6 4.6 0 0 1 13.4 20.8 h-2.8 A4.6 4.6 0 0 1 7.2 14.5 Z" fill="#4ade80" />
             <circle cx="10.5" cy="16" r="1.4" fill="#dcfce7" />
@@ -195,8 +198,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
       );
     } else if (hasPoisonous) {
       medallions.push(
-        <div key="poison" className="hs-token-medallion med-poison" title="剧毒：消灭任何受到其伤害的随从">
-          <svg viewBox="0 0 24 24" className="med-svg" aria-label="剧毒">
+        <div key="poison" className="hs-token-medallion med-poison" title={t('剧毒：消灭任何受到其伤害的随从', 'Poisonous: Destroy any minion damaged by this')}>
+          <svg viewBox="0 0 24 24" className="med-svg" aria-label={t('剧毒', 'Poisonous')}>
             <path d="M9 3h6v3l4 8a6 6 0 0 1-5.4 8.6h-3.2A6 6 0 0 1 5 14l4-8V3z" fill="#22c55e" stroke="#052e16" strokeWidth="1.8" />
             <circle cx="10" cy="14" r="1.8" fill="#bbf7d0" />
             <circle cx="14.5" cy="17" r="1.2" fill="#dcfce7" />
@@ -205,10 +208,11 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
       );
     }
     if (hasDeathrattle) {
-      const drTitle = attachedDRs.length > 0 ? `亡语\n${attachedDRs.join('\n')}` : '亡语';
+      const drLabel = t('亡语', 'Deathrattle');
+      const drTitle = attachedDRs.length > 0 ? `${drLabel}\n${attachedDRs.join('\n')}` : drLabel;
       medallions.push(
         <div key="dr" className="hs-token-medallion med-deathrattle" title={drTitle}>
-          <svg viewBox="0 0 24 24" className="med-svg" aria-label="亡语">
+          <svg viewBox="0 0 24 24" className="med-svg" aria-label={drLabel}>
             <path d="M12 2a8 8 0 0 0-8 8c0 3 1.5 5 3 6v4h10v-4c1.5-1 3-3 3-6a8 8 0 0 0-8-8z" fill="#f1f5f9" stroke="#1e1b4b" strokeWidth="1.8" />
             <circle cx="9" cy="10" r="1.8" fill="#1e1b4b" />
             <circle cx="15" cy="10" r="1.8" fill="#1e1b4b" />
@@ -219,8 +223,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     }
     if (hasMagnetic) {
       medallions.push(
-        <div key="mag" className="hs-token-medallion med-magnetic" title="磁力：可融合至友方机械左侧">
-          <svg viewBox="0 0 24 24" className="med-svg" aria-label="磁力">
+        <div key="mag" className="hs-token-medallion med-magnetic" title={t('磁力：可融合至友方机械左侧', 'Magnetic: Fuse to the left of a friendly Mech')}>
+          <svg viewBox="0 0 24 24" className="med-svg" aria-label={t('磁力', 'Magnetic')}>
             <path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4H6z" fill="#38bdf8" stroke="#082f49" strokeWidth="1.8" />
             <rect x="6" y="3" width="4" height="3" fill="#e0f2fe" />
             <rect x="14" y="3" width="4" height="3" fill="#e0f2fe" />
@@ -230,8 +234,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     }
     if (hasCleave) {
       medallions.push(
-        <div key="cleave" className="hs-token-medallion med-cleave" title="顺劈：同时对目标相邻随从造成伤害">
-          <svg viewBox="0 0 24 24" className="med-svg" aria-label="顺劈">
+        <div key="cleave" className="hs-token-medallion med-cleave" title={t('顺劈：同时对目标相邻随从造成伤害', 'Cleave: Also damages minions adjacent to the target')}>
+          <svg viewBox="0 0 24 24" className="med-svg" aria-label={t('顺劈', 'Cleave')}>
             <path d="M4 18 L18 4 L20 6 L6 20 Z" fill="#fef08a" stroke="#78350f" strokeWidth="1.4" />
             <path d="M20 18 L6 4 L4 6 L18 20 Z" fill="#e2e8f0" stroke="#334155" strokeWidth="1.4" />
           </svg>
@@ -240,8 +244,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     }
     if (hasTrigger && medallions.length < 3) {
       medallions.push(
-        <div key="trig" className="hs-token-medallion med-trigger" title="触发效果 / 光环">
-          <svg viewBox="0 0 24 24" className="med-svg" aria-label="效果">
+        <div key="trig" className="hs-token-medallion med-trigger" title={t('触发效果 / 光环', 'Triggered / Aura Effect')}>
+          <svg viewBox="0 0 24 24" className="med-svg" aria-label={t('效果', 'Effect')}>
             <polygon points="13,2 4,14 11,14 10,22 20,10 13,10" fill="#fde047" stroke="#713f12" strokeWidth="1.6" />
           </svg>
         </div>,
@@ -307,8 +311,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
 
         {/* Shop triple-ready golden aura + badge */}
         {tripleReady && <div className="hs-triple-ready-ring" />}
-        {tripleReady && <div className="hs-triple-ready-badge">★ 三连</div>}
-        {darkmoonTicket && <div className="hs-darkmoon-ticket-badge">🎟️ 奖券</div>}
+        {tripleReady && <div className="hs-triple-ready-badge">{t('★ 三连', '★ Triple')}</div>}
+        {darkmoonTicket && <div className="hs-darkmoon-ticket-badge">{t('🎟️ 奖券', '🎟️ Prize')}</div>}
 
         {/* Conditional trigger glow (e.g. 蓝壳始祖龟 lost last combat -> 5 gold) */}
         {!tripleReady && conditionGlow && <div className="hs-condition-glow-ring" />}
@@ -411,11 +415,11 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
 
         {/* Subtle Resilient jade hexagon crest top-left if not showing tier */}
         {hasResilient && !showTierBadge && (
-          <div className="hs-token-resilient-badge" title="坚韧：受攻击伤害减半（向上取整）">
+          <div className="hs-token-resilient-badge" title={t('坚韧：受攻击伤害减半（向上取整）', 'Resilient: Takes half damage from attacks (rounded up)')}>
             <svg viewBox="0 0 24 24" className="hs-emblem-svg" aria-hidden="true">
               <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#0d9488" stroke="#99f6e4" strokeWidth="2" />
             </svg>
-            <span>韧</span>
+            <span>{t('韧', 'Rs')}</span>
           </div>
         )}
 

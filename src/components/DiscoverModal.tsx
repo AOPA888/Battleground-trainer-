@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { TRIBE_LABELS_ZH } from '../engine/constants';
 import { createMinionInstance } from '../engine/enchantments';
 import type { ActiveCatalog, PendingChoice, PlayerState } from '../engine/types';
+import { locCardName, locCardText, locDarkGift, locHeroPowerName, locHeroPowerText, locTribe, matchesCardSearch, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 import { HearthstoneCard } from './HearthstoneCard';
 
@@ -24,6 +25,7 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
   activeTribes,
   onSelect,
 }) => {
+  const { lang, t } = useLanguage();
   const [hidden, setHidden] = useState(false);
   const [fullPoolMode, setFullPoolMode] = useState(false);
   const [search, setSearch] = useState('');
@@ -34,9 +36,8 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
 
   const filteredEligible = useMemo(() => {
     if (!choice.allEligibleOptions) return [];
-    const q = search.trim().toLowerCase();
     return choice.allEligibleOptions.filter((opt) => {
-      if (q && !opt.label.toLowerCase().includes(q) && !opt.description.toLowerCase().includes(q)) {
+      if (!matchesCardSearch(search, opt.cardId ?? opt.id, opt.label, opt.description)) {
         return false;
       }
       if (tribeFilter !== 'ALL_FILTER' && opt.kind === 'MINION' && opt.cardId) {
@@ -52,7 +53,7 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
     return (
       <div style={{ position: 'fixed', bottom: 166, right: 20, zIndex: 160 }}>
         <button className="btn-primary" style={{ padding: '8px 20px', borderRadius: 999 }} onClick={() => setHidden(false)}>
-          显示：{choice.title}
+          {t(`显示：${choice.title}`, `Show: ${choice.title}`)}
         </button>
       </div>
     );
@@ -81,8 +82,11 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
               onClick={() => setFullPoolMode((v) => !v)}
             >
               {fullPoolMode
-                ? '返回 3 选 1'
-                : `✨ 切换为全池自选（共 ${choice.allEligibleOptions!.length} 张可选）`}
+                ? t('返回 3 选 1', 'Back to 3-Choice')
+                : t(
+                    `✨ 切换为全池自选（共 ${choice.allEligibleOptions!.length} 张可选）`,
+                    `✨ Switch to Full Pool (${choice.allEligibleOptions!.length} cards)`,
+                  )}
             </button>
           </div>
         )}
@@ -92,15 +96,15 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
             <div className="custom-shop-filters">
               {choice.kind === 'DISCOVER_MINION' && (
                 <select value={tribeFilter} onChange={(e) => setTribeFilter(e.target.value)}>
-                  <option value="ALL_FILTER">全部合法种族</option>
+                  <option value="ALL_FILTER">{t('全部合法种族', 'All Legal Tribes')}</option>
                   {(activeTribes ?? catalog.activeTribes).map((tr) => (
-                    <option key={tr} value={tr}>{TRIBE_LABELS_ZH[tr] ?? tr}</option>
+                    <option key={tr} value={tr}>{locTribe(tr, lang, TRIBE_LABELS_ZH)}</option>
                   ))}
-                  <option value="NEUTRAL">中立</option>
+                  <option value="NEUTRAL">{t('中立', 'Neutral')}</option>
                 </select>
               )}
               <input
-                placeholder="搜索卡名 / 效果..."
+                placeholder={t('搜索卡名 / 效果...', 'Search card name / text...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 style={{ flex: 1, minWidth: 160 }}
@@ -113,31 +117,33 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                 const drawnCount = choice.options.some((o) => o.cardId === cid) ? 1 : 0;
                 const rem = isMinion && minionPool ? (minionPool[cid] ?? 0) + drawnCount : null;
                 const def = isMinion ? catalog.minionById[cid] : undefined;
+                const optName = locCardName(cid, opt.label, lang);
+                const optDesc = locCardText(cid, opt.description, false, lang);
                 return (
                   <button
                     key={opt.id}
                     type="button"
                     className={`custom-pick-card ${isMinion ? '' : 'spell'}`}
                     onClick={() => onSelect(opt.id)}
-                    title={opt.description}
+                    title={optDesc}
                   >
                     <div className="custom-pick-art">
-                      <CardArt cardId={cid} name={opt.label} tribe={isMinion ? (def?.races[0] ?? 'NEUTRAL') : 'NAGA'} />
+                      <CardArt cardId={cid} name={optName} tribe={isMinion ? (def?.races[0] ?? 'NEUTRAL') : 'NAGA'} />
                       <span className="custom-pick-tier">★{opt.techLevel ?? 1}</span>
-                      {rem !== null && <span className={`custom-pick-rem ${rem <= 2 ? 'low' : ''}`}>余 {rem}</span>}
+                      {rem !== null && <span className={`custom-pick-rem ${rem <= 2 ? 'low' : ''}`}>{t('余', 'Left')} {rem}</span>}
                     </div>
-                    <div className="custom-pick-name">{opt.label}</div>
+                    <div className="custom-pick-name">{optName}</div>
                     <div className="custom-pick-meta">
                       {isMinion ? (
                         <>
                           <span style={{ color: '#fde047' }}>{opt.attack}</span>/<span style={{ color: '#fca5a5' }}>{opt.health}</span>
                         </>
                       ) : (
-                        <span style={{ color: '#fde047' }}>费用 {opt.cost ?? 0}</span>
+                        <span style={{ color: '#fde047' }}>{t(`费用 ${opt.cost ?? 0}`, `Cost ${opt.cost ?? 0}`)}</span>
                       )}
                     </div>
-                    {opt.sublabel && <div className="custom-pick-sublabel">🌑 {opt.sublabel}</div>}
-                    <div className="custom-pick-text">{opt.description}</div>
+                    {opt.sublabel && <div className="custom-pick-sublabel">🌑 {locDarkGift(opt.sublabel, '', lang).label}</div>}
+                    <div className="custom-pick-text">{optDesc}</div>
                   </button>
                 );
               })}
@@ -145,9 +151,9 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
           </div>
         ) : choice.options.length === 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '18px 24px', color: '#e2e8f0' }}>
-            <div style={{ fontSize: 15, opacity: 0.9 }}>当前没有可选项。</div>
+            <div style={{ fontSize: 15, opacity: 0.9 }}>{t('当前没有可选项。', 'No options available.')}</div>
             <button className="btn-primary" style={{ padding: '8px 28px', borderRadius: 999 }} onClick={() => onSelect('')}>
-              跳过 / 关闭
+              {t('跳过 / 关闭', 'Skip / Close')}
             </button>
           </div>
         ) : (
@@ -157,26 +163,28 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
               const dgDesc = typeof opt.customPayload?.darkGiftDesc === 'string' ? opt.customPayload.darkGiftDesc : undefined;
               const extraNotes: Array<{ text: string; desc?: string; tone: 'darkgift' | 'bonus' | 'warn' }> = [];
               if (dgLabel) {
-                extraNotes.push({ text: `🌑 ${dgLabel}`, desc: dgDesc, tone: 'darkgift' });
+                const dg = locDarkGift(dgLabel, dgDesc ?? '', lang);
+                extraNotes.push({ text: `🌑 ${dg.label}`, desc: dg.desc || undefined, tone: 'darkgift' });
               } else if (opt.sublabel) {
-                extraNotes.push({ text: opt.sublabel, tone: 'bonus' });
+                extraNotes.push({ text: locDarkGift(opt.sublabel, '', lang).label, tone: 'bonus' });
               }
               if (choice.effectKey === 'TW_DISCOVER_DR_REBORN') {
-                extraNotes.push({ text: '✨ 附加效果：复生', tone: 'bonus' });
+                extraNotes.push({ text: t('✨ 附加效果：复生', '✨ Bonus: Reborn'), tone: 'bonus' });
               } else if (choice.effectKey === 'TW_EVOLVE_T6') {
-                extraNotes.push({ text: '⚡ 变身并设为 40/40', tone: 'bonus' });
+                extraNotes.push({ text: t('⚡ 变身并设为 40/40', '⚡ Transform & set to 40/40'), tone: 'bonus' });
               } else if (choice.effectKey === 'BG34_330_DISCOVER') {
-                extraNotes.push({ text: '🔒 锁定 1 回合后可用', tone: 'warn' });
+                extraNotes.push({ text: t('🔒 锁定 1 回合后可用', '🔒 Locked for 1 turn'), tone: 'warn' });
               } else if (choice.effectKey === 'BG34_888_DISCOVER') {
-                extraNotes.push({ text: '☠ 打出当回合结束时死亡', tone: 'warn' });
+                extraNotes.push({ text: t('☠ 打出当回合结束时死亡', '☠ Dies at end of turn played'), tone: 'warn' });
               } else if (choice.effectKey === 'BG26_525_DISCOVER') {
-                extraNotes.push({ text: `🩸 英雄受到 ${opt.techLevel ?? '?'} 点伤害`, tone: 'warn' });
+                extraNotes.push({ text: t(`🩸 英雄受到 ${opt.techLevel ?? '?'} 点伤害`, `🩸 Deal ${opt.techLevel ?? '?'} damage to your Hero`), tone: 'warn' });
               } else if (choice.effectKey === 'extra_hero_discover_locked') {
-                extraNotes.push({ text: `🔒 锁定 ${choice.effectData?.lockedTurns ?? 2} 回合后解锁`, tone: 'warn' });
+                const turns = choice.effectData?.lockedTurns ?? 2;
+                extraNotes.push({ text: t(`🔒 锁定 ${turns} 回合后解锁`, `🔒 Unlocks in ${turns} turn(s)`), tone: 'warn' });
               } else if (choice.effectKey === 'extra_hero_thorim_pick') {
-                extraNotes.push({ text: '🔒 花费 60 铸币后解锁', tone: 'warn' });
+                extraNotes.push({ text: t('🔒 花费 60 铸币后解锁', '🔒 Unlocks after spending 60 Gold'), tone: 'warn' });
               } else if (choice.effectKey === 'extra_hero_telestras') {
-                extraNotes.push({ text: '🔒 第 7 回合解锁', tone: 'warn' });
+                extraNotes.push({ text: t('🔒 第 7 回合解锁', '🔒 Unlocks on Turn 7'), tone: 'warn' });
               }
 
               if ((opt.kind === 'MINION' || opt.kind === 'SPELL') && opt.cardId) {
@@ -244,10 +252,16 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                 const matchedHero =
                   directHero ?? catalog.heroes.find((h) => h.heroPowerId === hpArtId || h.id === hpArtId);
                 const hpCost = opt.cost ?? matchedHero?.heroPowerCost;
-                const descText =
+                const zhDescText =
                   twDef && matchedHero?.heroPowerText ? matchedHero.heroPowerText : opt.description;
+                const hpLabel = matchedHero
+                  ? locHeroPowerName(matchedHero.id, opt.label, lang)
+                  : locCardName(opt.cardId ?? opt.id, opt.label, lang);
+                const descText = matchedHero
+                  ? locHeroPowerText(matchedHero.id, zhDescText, lang)
+                  : locCardText(opt.cardId ?? opt.id, zhDescText, false, lang);
                 const isPassive =
-                  descText.includes('被动') || (hpCost === 0 && matchedHero?.heroPowerText?.includes('被动'));
+                  zhDescText.includes('被动') || /passive/i.test(descText) || (hpCost === 0 && matchedHero?.heroPowerText?.includes('被动'));
                 return (
                   <div
                     key={opt.id}
@@ -256,20 +270,20 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                   >
                     <div className="hs-discover-hp-coin">
                       <div className="hs-discover-hp-art">
-                        <CardArt cardId={hpArtId} name={opt.label} tribe="NEUTRAL" />
+                        <CardArt cardId={hpArtId} name={hpLabel} tribe="NEUTRAL" />
                       </div>
                       <div className="hs-discover-hp-ring" />
                       {hpCost !== undefined && (
-                        <div className="hs-discover-hp-cost">{isPassive ? '被' : hpCost}</div>
+                        <div className="hs-discover-hp-cost">{isPassive ? t('被', 'P') : hpCost}</div>
                       )}
                     </div>
                     <div className="hs-card-ribbon spell-ribbon" style={{ marginTop: 2 }}>
-                      <span>{opt.label}</span>
+                      <span>{hpLabel}</span>
                     </div>
                     <div className="hs-card-textbox">{descText}</div>
                     {hpCost !== undefined && (
                       <div className="hs-card-tribe-plate spell-plate">
-                        {isPassive ? '被动英雄技能' : `消耗 ${hpCost} 铸币`}
+                        {isPassive ? t('被动英雄技能', 'Passive Hero Power') : t(`消耗 ${hpCost} 铸币`, `Cost ${hpCost} Gold`)}
                       </div>
                     )}
                   </div>
@@ -280,6 +294,8 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                 choice.effectKey === 'LESSER_TRINKET_PICK' || choice.effectKey === 'MAJOR_TRINKET_PICK';
               const trCost = isTrinketChoice ? Math.max(0, Number(opt.cost ?? 0)) : 0;
               const cannotAfford = isTrinketChoice && !!player && player.gold < trCost;
+              const fbName = locCardName(opt.cardId ?? opt.id, opt.label, lang);
+              const fbDesc = locCardText(opt.cardId ?? opt.id, opt.description, false, lang);
               return (
                 <div
                   key={opt.id}
@@ -292,21 +308,21 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                 >
                   {fallbackArtId ? (
                     <div className="hs-discover-choice-medallion">
-                      <CardArt cardId={fallbackArtId} name={opt.label} tribe="NEUTRAL" />
+                      <CardArt cardId={fallbackArtId} name={fbName} tribe="NEUTRAL" />
                     </div>
                   ) : (
                     <div style={{ fontSize: 32 }}>✦</div>
                   )}
                   <div className="hs-card-ribbon" style={{ marginTop: 2 }}>
-                    <span>{opt.label}</span>
+                    <span>{fbName}</span>
                   </div>
-                  <div className="hs-card-textbox">{opt.description}</div>
+                  <div className="hs-card-textbox">{fbDesc}</div>
                   {isTrinketChoice && (
                     <div
                       className="hs-card-tribe-plate spell-plate"
                       style={cannotAfford ? { background: '#7f1d1d', color: '#fecaca' } : undefined}
                     >
-                      {cannotAfford ? `铸币不足（${trCost}）` : `消耗 ${trCost} 铸币`}
+                      {cannotAfford ? t(`铸币不足（${trCost}）`, `Need ${trCost} Gold`) : t(`消耗 ${trCost} 铸币`, `Cost ${trCost} Gold`)}
                     </div>
                   )}
                 </div>
@@ -320,12 +336,12 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
           choice.options.length > 0 &&
           choice.options.every((o) => player.gold < Math.max(0, Number(o.cost ?? 0))) && (
             <button className="btn-primary" style={{ padding: '7px 24px', borderRadius: 999 }} onClick={() => onSelect('__SKIP__')}>
-              铸币不足，跳过饰品
+              {t('铸币不足，跳过饰品', 'Not enough Gold — Skip Trinket')}
             </button>
           )}
 
         <button style={{ padding: '7px 26px', borderRadius: 999 }} onClick={() => setHidden(true)}>
-          隐藏
+          {t('隐藏', 'Hide')}
         </button>
       </div>
     </div>

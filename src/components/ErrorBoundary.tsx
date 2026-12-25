@@ -1,4 +1,5 @@
 import React from 'react';
+import { getCurrentLanguage } from '../i18n';
 import { clearAutosave } from '../utils/storage';
 
 interface ErrorBoundaryState {
@@ -28,14 +29,17 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
       return this.props.children;
     }
 
+    const isEn = getCurrentLanguage() === 'en';
     return (
       <div className="setup-screen">
         <div className="setup-card" style={{ maxWidth: 620, textAlign: 'center' }}>
           <div className="setup-title" style={{ color: '#fca5a5', marginBottom: 10 }}>
-            ⚠ 发生运行时异常
+            {isEn ? '⚠ Runtime Error Occurred' : '⚠ 发生运行时异常'}
           </div>
           <div style={{ fontSize: 13, color: '#e5e7eb', marginBottom: 12 }}>
-            很抱歉，对局结算或渲染时遇到了未捕获的错误。你可以直接重载页面恢复自动存档，或清除存档返回主菜单。
+            {isEn
+              ? 'Sorry, an uncaught error occurred while resolving or rendering the match. Reload to restore your autosave, or clear it to return to the menu.'
+              : '很抱歉，对局结算或渲染时遇到了未捕获的错误。你可以直接重载页面恢复自动存档，或清除存档返回主菜单。'}
           </div>
           <pre
             style={{
@@ -55,7 +59,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             {this.state.message}
           </pre>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
-            <button onClick={() => window.location.reload()}>重载页面</button>
+            <button onClick={() => window.location.reload()}>{isEn ? 'Reload Page' : '重载页面'}</button>
             <button
               className="btn-primary"
               onClick={() => {
@@ -63,7 +67,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
                 window.location.reload();
               }}
             >
-              清除坏档并返回主菜单
+              {isEn ? 'Clear Save & Return to Menu' : '清除坏档并返回主菜单'}
             </button>
           </div>
         </div>

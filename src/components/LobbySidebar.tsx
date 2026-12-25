@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { TRIBE_LABELS_ZH } from '../engine/constants';
 import { computeEffectiveStats, getMinionName, getMinionRaces, getMinionTechLevel } from '../engine/enchantments';
 import type { ActiveCatalog, BoardSnapshotSummary, GameState, Keyword, PlayerState } from '../engine/types';
+import { locCardName, locHeroName, locKeyword, locTribe, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 
 interface LobbySidebarProps {
@@ -46,6 +47,7 @@ function getVisibleBoardForPlayer(state: GameState, p: PlayerState, catalog: Act
 }
 
 export const LobbySidebar: React.FC<LobbySidebarProps> = ({ state, catalog, nextOpponentId }) => {
+  const { lang, t } = useLanguage();
   const [hovered, setHovered] = useState<{ playerId: string; y: number } | null>(null);
 
   // Immediately dismiss floating scout popup on pointer release or window blur ("手松就关闭")
@@ -78,7 +80,7 @@ export const LobbySidebar: React.FC<LobbySidebarProps> = ({ state, catalog, next
   return (
     <aside
       className="hs-lobby-strip"
-      aria-label="大厅8人排行"
+      aria-label={t('大厅8人排行', 'Lobby Leaderboard')}
       onMouseLeave={() => setHovered(null)}
     >
       {sorted.map((p) => {
@@ -112,7 +114,7 @@ export const LobbySidebar: React.FC<LobbySidebarProps> = ({ state, catalog, next
                 <div className="hs-lobby-tier-pip">★{p.tavernTier}</div>
                 {p.armor > 0 && <div className="hs-lobby-armor-pip">{p.armor}</div>}
                 <div className="hs-lobby-hp-pip">{p.infiniteHealth || p.health >= 9999 ? '∞' : p.health}</div>
-                {isNext && <div className="hs-lobby-swords" title="下一场对手">⚔</div>}
+                {isNext && <div className="hs-lobby-swords" title={t('下一场对手', 'Next Opponent')}>⚔</div>}
               </>
             )}
           </div>
@@ -128,16 +130,16 @@ export const LobbySidebar: React.FC<LobbySidebarProps> = ({ state, catalog, next
         >
           <div className="hs-scout-header">
             <div className="hs-scout-hero-thumb">
-              <CardArt cardId={hoveredPlayer.heroId} name={catalog.heroById[hoveredPlayer.heroId]?.name ?? hoveredPlayer.name} />
+              <CardArt cardId={hoveredPlayer.heroId} name={locHeroName(hoveredPlayer.heroId, catalog.heroById[hoveredPlayer.heroId]?.name ?? hoveredPlayer.name, lang)} />
             </div>
             <div className="hs-scout-hero-meta">
               <div className="hs-scout-hero-name">
-                {catalog.heroById[hoveredPlayer.heroId]?.name ?? hoveredPlayer.name}
-                {hoveredPlayer.isHuman ? '（你）' : ''}
+                {locHeroName(hoveredPlayer.heroId, catalog.heroById[hoveredPlayer.heroId]?.name ?? hoveredPlayer.name, lang)}
+                {hoveredPlayer.isHuman ? t('（你）', ' (You)') : ''}
               </div>
               <div className="hs-scout-hero-stats">
-                ❤ {hoveredPlayer.infiniteHealth || hoveredPlayer.health >= 9999 ? '∞' : hoveredPlayer.health} · 🛡 {hoveredPlayer.armor} · ★{hoveredPlayer.tavernTier} · 三连 {hoveredPlayer.triplesCount}
-                {hoveredPlayer.winStreak > 1 ? ` · 🔥${hoveredPlayer.winStreak}连胜` : ''}
+                ❤ {hoveredPlayer.infiniteHealth || hoveredPlayer.health >= 9999 ? '∞' : hoveredPlayer.health} · 🛡 {hoveredPlayer.armor} · ★{hoveredPlayer.tavernTier} · {t('三连', 'Triples')} {hoveredPlayer.triplesCount}
+                {hoveredPlayer.winStreak > 1 ? t(` · 🔥${hoveredPlayer.winStreak}连胜`, ` · 🔥${hoveredPlayer.winStreak} Win Streak`) : ''}
               </div>
             </div>
           </div>
@@ -145,30 +147,31 @@ export const LobbySidebar: React.FC<LobbySidebarProps> = ({ state, catalog, next
           {visibleBoard ? (
             <div className="hs-scout-board-wrap">
               <div className="hs-scout-board-caption">
-                {hoveredPlayer.isHuman ? '当前己方阵容' : `第 ${visibleBoard.turn} 回合交手侦查`}
+                {hoveredPlayer.isHuman ? t('当前己方阵容', 'Your Current Warband') : t(`第 ${visibleBoard.turn} 回合交手侦查`, `Scouted Turn ${visibleBoard.turn}`)}
                 {visibleBoard.primaryTribe
-                  ? ` · 主力 ${TRIBE_LABELS_ZH[visibleBoard.primaryTribe] ?? visibleBoard.primaryTribe}`
+                  ? ` · ${t('主力', 'Main')} ${locTribe(visibleBoard.primaryTribe, lang, TRIBE_LABELS_ZH)}`
                   : ''}
               </div>
               {visibleBoard.minions.length === 0 ? (
-                <div className="hs-scout-empty">空场</div>
+                <div className="hs-scout-empty">{t('空场', 'Empty Board')}</div>
               ) : (
                 <div className="hs-scout-board-grid">
                   {visibleBoard.minions.map((m, i) => {
                     const pips = m.keywords
-                      .map((kw) => KW_PIP[kw])
-                      .filter((x): x is NonNullable<typeof x> => !!x)
+                      .map((kw) => ({ kw, pip: KW_PIP[kw] }))
+                      .filter((x): x is { kw: Keyword; pip: NonNullable<typeof KW_PIP[Keyword]> } => !!x.pip)
                       .slice(0, 3);
+                    const mName = locCardName(m.cardId, m.name, lang);
                     return (
                       <div key={i} className={`hs-scout-minion ${m.isGolden ? 'is-golden' : ''}`}>
                         <div className="hs-scout-minion-art">
-                          <CardArt cardId={m.cardId} name={m.name} />
+                          <CardArt cardId={m.cardId} name={mName} />
                           {m.isGolden && <span className="hs-scout-gold-star">✦</span>}
                           {pips.length > 0 && (
                             <div className="hs-scout-kw-row">
-                              {pips.map((p, pi) => (
-                                <span key={pi} className={`hs-scout-kw ${p.cls}`} title={p.title}>
-                                  {p.icon}
+                              {pips.map(({ kw, pip }, pi) => (
+                                <span key={pi} className={`hs-scout-kw ${pip.cls}`} title={locKeyword(kw, lang)}>
+                                  {pip.icon}
                                 </span>
                               ))}
                             </div>
@@ -176,7 +179,7 @@ export const LobbySidebar: React.FC<LobbySidebarProps> = ({ state, catalog, next
                           <span className="hs-scout-stat hs-scout-atk">{m.attack}</span>
                           <span className="hs-scout-stat hs-scout-hp">{m.health}</span>
                         </div>
-                        <div className="hs-scout-minion-name">{m.name}</div>
+                        <div className="hs-scout-minion-name">{mName}</div>
                       </div>
                     );
                   })}
@@ -186,7 +189,7 @@ export const LobbySidebar: React.FC<LobbySidebarProps> = ({ state, catalog, next
           ) : (
             <div className="hs-scout-unknown">
               <span className="hs-scout-unknown-icon">?</span>
-              <span>尚未交手 · 未知阵容</span>
+              <span>{t('尚未交手 · 未知阵容', 'Not fought yet · Unknown warband')}</span>
             </div>
           )}
         </div>

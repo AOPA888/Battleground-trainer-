@@ -1,7 +1,8 @@
 import React from 'react';
-import { KEYWORD_LABELS_ZH, TRIBE_LABELS_ZH } from '../engine/constants';
+import { TRIBE_LABELS_ZH } from '../engine/constants';
 import { computeEffectiveStats, getMinionName, getMinionRaces, getMinionTechLevel } from '../engine/enchantments';
 import type { ActiveCatalog, Keyword, MinionInstance, PlayerState } from '../engine/types';
+import { locCardName, locKeyword, locTribe, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 
 interface MinionCardProps {
@@ -25,16 +26,16 @@ interface MinionCardProps {
   extraAttributes?: Record<string, string>;
 }
 
-const KW_BADGE_MAP: Partial<Record<Keyword, { text: string; bg: string }>> = {
-  DIVINE_SHIELD: { text: '盾', bg: '#fde047' },
-  REBORN: { text: '复', bg: '#38bdf8' },
-  VENOMOUS: { text: '烈', bg: '#22c55e' },
-  POISONOUS: { text: '毒', bg: '#16a34a' },
-  RESILIENT: { text: '韧', bg: '#2dd4bf' },
-  WINDFURY: { text: '风', bg: '#fb923c' },
-  STEALTH: { text: '潜', bg: '#94a3b8' },
-  MAGNETIC: { text: '磁', bg: '#60a5fa' },
-  CLEAVE: { text: '顺', bg: '#f87171' },
+const KW_BADGE_MAP: Partial<Record<Keyword, { text: string; en: string; bg: string }>> = {
+  DIVINE_SHIELD: { text: '盾', en: 'DS', bg: '#fde047' },
+  REBORN: { text: '复', en: 'Rb', bg: '#38bdf8' },
+  VENOMOUS: { text: '烈', en: 'Vn', bg: '#22c55e' },
+  POISONOUS: { text: '毒', en: 'Po', bg: '#16a34a' },
+  RESILIENT: { text: '韧', en: 'Rs', bg: '#2dd4bf' },
+  WINDFURY: { text: '风', en: 'Wf', bg: '#fb923c' },
+  STEALTH: { text: '潜', en: 'St', bg: '#94a3b8' },
+  MAGNETIC: { text: '磁', en: 'Mg', bg: '#60a5fa' },
+  CLEAVE: { text: '顺', en: 'Cl', bg: '#f87171' },
 };
 
 export const MinionCard: React.FC<MinionCardProps> = ({
@@ -57,7 +58,8 @@ export const MinionCard: React.FC<MinionCardProps> = ({
   onMouseLeave,
   extraAttributes,
 }) => {
-  const name = getMinionName(minion, catalog);
+  const { lang, t } = useLanguage();
+  const name = locCardName(minion.cardId, getMinionName(minion, catalog), lang);
   const races = getMinionRaces(minion, catalog);
   const tier = getMinionTechLevel(minion, catalog);
   const stats = computeEffectiveStats(minion, player, board, inCombat, catalog);
@@ -84,10 +86,10 @@ export const MinionCard: React.FC<MinionCardProps> = ({
   const hpBuffed = stats.health > minion.baseHealth;
   const hpDamaged = inCombat && stats.health < stats.maxHealth;
 
-  const raceLabel = races.length > 0 ? races.map((r) => TRIBE_LABELS_ZH[r] ?? r).join('/') : '中立';
+  const raceLabel = races.length > 0 ? races.map((r) => locTribe(r, lang, TRIBE_LABELS_ZH)).join('/') : t('中立', 'Neutral');
   const badges = stats.keywords
     .map((k) => ({ k, cfg: KW_BADGE_MAP[k] }))
-    .filter((x): x is { k: Keyword; cfg: { text: string; bg: string } } => !!x.cfg)
+    .filter((x): x is { k: Keyword; cfg: { text: string; en: string; bg: string } } => !!x.cfg)
     .slice(0, 4);
 
   return (
@@ -109,8 +111,8 @@ export const MinionCard: React.FC<MinionCardProps> = ({
         {badges.length > 0 && (
           <div className="card-kw-icons">
             {badges.map((b) => (
-              <span key={b.k} className="kw-dot" style={{ background: b.cfg.bg }} title={KEYWORD_LABELS_ZH[b.k]}>
-                {b.cfg.text}
+              <span key={b.k} className="kw-dot" style={{ background: b.cfg.bg }} title={locKeyword(b.k, lang)}>
+                {lang === 'en' ? b.cfg.en : b.cfg.text}
               </span>
             ))}
           </div>

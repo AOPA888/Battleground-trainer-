@@ -1,4 +1,6 @@
+import enCardsRaw from '../data/en-cards.json';
 import { computeEffectiveStats, getEffectiveHeroId } from './enchantments';
+const EN_CARDS = enCardsRaw as Record<string, { n: string; t?: string; gt?: string; hpn?: string; hpt?: string }>;
 import { isSpellLegalForLobby } from './pool';
 import { pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffTavernCurrent } from './scripts/helpers';
@@ -381,17 +383,29 @@ export function runDenathriusRewardStartOfCombat(ctx: CombatContext): void {
   }
 }
 
-export function formatDenathriusHeroPowerText(player?: PlayerState): string {
-  if (!player) return '对战开始时，从两个任务中选择一个。';
+export function formatDenathriusHeroPowerText(player?: PlayerState, lang: 'zh' | 'en' = 'zh'): string {
+  const isEn = lang === 'en';
+  if (!player) {
+    return isEn
+      ? 'Start of Game: Choose between two Quests.'
+      : '对战开始时，从两个任务中选择一个。';
+  }
   const rewardId = String(player.persistentData.denathriusRewardId ?? '');
   if (rewardId) {
     const r = DENATHRIUS_REWARD_BY_ID[rewardId];
+    if (isEn) {
+      const enR = EN_CARDS[rewardId];
+      return enR
+        ? `[Reward Active: ${enR.n}] ${enR.t ?? r?.description ?? ''}`
+        : 'Quest completed.';
+    }
     return r ? `【奖励已激活：${r.name}】${r.description}` : '任务已完成。';
   }
   const qId = String(player.persistentData.denathriusQuestId ?? '');
   if (qId) {
     const q = DENATHRIUS_QUEST_BY_ID[qId];
-    const r = DENATHRIUS_REWARD_BY_ID[String(player.persistentData.denathriusPendingRewardId ?? '')];
+    const rId = String(player.persistentData.denathriusPendingRewardId ?? '');
+    const r = DENATHRIUS_REWARD_BY_ID[rId];
     const target = Number(player.persistentData.denathriusQuestTarget ?? q?.baseTarget ?? 5);
     const baseProg = Number(player.persistentData.denathriusQuestProgress ?? 0);
     const pendingCombat =
@@ -402,9 +416,16 @@ export function formatDenathriusHeroPowerText(player?: PlayerState): string {
           : 0;
     const prog = baseProg + pendingCombat;
     const rem = Math.max(0, target - prog);
+    if (isEn) {
+      const enQ = EN_CARDS[qId];
+      const enR = EN_CARDS[rId];
+      return `Quest [${enQ?.n ?? q?.name ?? 'Quest'}]: ${enQ?.t ?? ''} (${rem} left)\nReward [${enR?.n ?? r?.name ?? ''}]: ${enR?.t ?? r?.description ?? ''}`;
+    }
     return `任务【${q?.name ?? '悬案'}】：${q?.descTemplate(target) ?? ''}（还剩 ${rem}）\n奖励【${r?.name ?? ''}】：${r?.description ?? ''}`;
   }
-  return '对战开始时，从两个任务中选择一个。';
+  return isEn
+    ? 'Start of Game: Choose between two Quests.'
+    : '对战开始时，从两个任务中选择一个。';
 }
 
 export function hasGhastlyMask(player: PlayerState): boolean {

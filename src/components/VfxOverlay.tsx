@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
 
 export interface DiceRollVfx {
@@ -145,6 +146,7 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
   battlecries = [],
   endOfTurnBolts = [],
 }) => {
+  const { t } = useLanguage();
   const finalRot = diceRoll ? DICE_FINAL_ROTATION[Math.min(6, Math.max(1, diceRoll.roll))] ?? DICE_FINAL_ROTATION[1] : null;
 
   return (
@@ -182,9 +184,9 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
             ))}
           </div>
           <div className="hs-dice-callout">
-            <div className="hs-dice-callout-main">🎲 掷出 {diceRoll.roll} 点！</div>
+            <div className="hs-dice-callout-main">{t(`🎲 掷出 ${diceRoll.roll} 点！`, `🎲 Rolled a ${diceRoll.roll}!`)}</div>
             <div className="hs-dice-callout-sub">
-              +{diceRoll.roll} 铸币 · 冷却 {diceRoll.roll} 回合
+              {t(`+${diceRoll.roll} 铸币 · 冷却 ${diceRoll.roll} 回合`, `+${diceRoll.roll} Gold · Cooldown ${diceRoll.roll} Turn(s)`)}
             </div>
           </div>
         </div>
@@ -205,7 +207,7 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
               />
             ))}
           </div>
-          <div className="hs-triple-vfx-banner">✦ 金色三连！✦</div>
+          <div className="hs-triple-vfx-banner">{t('✦ 金色三连！✦', '✦ GOLDEN TRIPLE! ✦')}</div>
         </div>
       )}
 
@@ -213,7 +215,7 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
       {upgradeBurst && (
         <div key={upgradeBurst.id} className="hs-upgrade-vfx-stage">
           <div className="hs-upgrade-vfx-ring" />
-          <div className="hs-upgrade-vfx-banner">★ 升至 {upgradeBurst.tier} 级酒馆 ★</div>
+          <div className="hs-upgrade-vfx-banner">{t(`★ 升至 ${upgradeBurst.tier} 级酒馆 ★`, `★ TAVERN TIER ${upgradeBurst.tier} ★`)}</div>
         </div>
       )}
 
@@ -238,7 +240,7 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
             </div>
           </div>
           <div className="hs-wb-banner">
-            <div className="hs-wb-banner-title">🔮 神奇的智慧之球 · {wisdomball.title}</div>
+            <div className="hs-wb-banner-title">{t(`🔮 神奇的智慧之球 · ${wisdomball.title}`, `🔮 Wondrous Wisdomball · ${wisdomball.title}`)}</div>
             <div className="hs-wb-banner-sub">{wisdomball.subtitle}</div>
           </div>
         </div>
@@ -323,7 +325,7 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
                 ))}
               </div>
               <div className="hs-bc-banner">
-                📣 战吼{bc.multiplier > 1 ? ` ×${bc.multiplier}` : ''}
+                {t('📣 战吼', '📣 Battlecry')}{bc.multiplier > 1 ? ` ×${bc.multiplier}` : ''}
                 {bc.label ? ` · ${bc.label}` : ''}
               </div>
             </div>
@@ -400,7 +402,10 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
       {randomSpellCast && randomSpellCast.spells.length > 0 && (
         <div key={randomSpellCast.id} className="hs-random-spell-vfx-stage">
           <div className="hs-random-spell-header">
-            ✨ {randomSpellCast.sourceName} · 随机施放 {randomSpellCast.spells.length} 个酒馆法术
+            {t(
+              `✨ ${randomSpellCast.sourceName} · 随机施放 ${randomSpellCast.spells.length} 个酒馆法术`,
+              `✨ ${randomSpellCast.sourceName} · Cast ${randomSpellCast.spells.length} Random Tavern Spell(s)`,
+            )}
           </div>
           <div className="hs-random-spell-row">
             {randomSpellCast.spells.map((sp, idx) => (
@@ -412,7 +417,7 @@ export const VfxOverlay: React.FC<VfxOverlayProps> = ({
                 <div className="hs-random-spell-art-wrap">
                   <CardArt cardId={sp.cardId} name={sp.name} className="hs-random-spell-art" />
                   <div className="hs-random-spell-cost">{sp.cost}</div>
-                  {sp.repeat > 1 && <div className="hs-random-spell-repeat">巴琳达 ×{sp.repeat}</div>}
+                  {sp.repeat > 1 && <div className="hs-random-spell-repeat">{t(`巴琳达 ×${sp.repeat}`, `Balinda ×${sp.repeat}`)}</div>}
                 </div>
                 <div className="hs-random-spell-body">
                   <div className="hs-random-spell-name">{sp.name}</div>

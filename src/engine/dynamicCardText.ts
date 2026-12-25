@@ -1,8 +1,22 @@
+import enCardsRaw from '../data/en-cards.json';
 import { countDistinctBonusKeywords, lookupMinionDef, lookupSpellDef } from './enchantments';
 import { formatDenathriusHeroPowerText } from './quests';
 import { formatSpecial6HeroPowerText } from './scripts/heroesSpecial6';
 import { getSpellStatBonus } from './scripts/helpers';
 import type { ActiveCatalog, HandCard, MinionInstance, PlayerState } from './types';
+
+const EN_CARDS = enCardsRaw as Record<string, { n: string; t?: string; gt?: string; hpn?: string; hpt?: string }>;
+const DG_LABEL_EN: Record<string, string> = {
+  '时空倒转': 'Time Turning',
+  '正在孵化': 'Incubating',
+  '进攻献祭': 'Offensive Sacrifice',
+  '防御献祭': 'Defensive Sacrifice',
+  '刷新眼界': 'Fresh Perspective',
+  '神秘精华': 'Mystic Essence',
+  '魔像制作': 'Golemancy',
+  '死亡之拥': "Death's Embrace",
+  '泰蕾苟萨': 'Persistent',
+};
 
 function sc(base: number, isGolden?: boolean): number {
   return isGolden ? base * 2 : base;
@@ -17,14 +31,114 @@ export function getDynamicMinionText(
   player: PlayerState | undefined,
   catalog: ActiveCatalog,
   baseText: string,
+  lang: 'zh' | 'en' = 'zh',
 ): string {
-  const core = getDynamicMinionCoreText(minion, player, catalog, baseText);
+  const enDef = EN_CARDS[minion.cardId];
+  const resolvedBase = lang === 'en' && enDef ? ((minion.isGolden && enDef.gt) ? enDef.gt : (enDef.t ?? baseText)) : baseText;
+  const core = lang === 'en'
+    ? getDynamicMinionEnglishText(minion, player, catalog, resolvedBase)
+    : getDynamicMinionCoreText(minion, player, catalog, baseText);
   const dgLabel = typeof minion.customData.darkGiftLabel === 'string' ? minion.customData.darkGiftLabel : '';
   const dgDesc = typeof minion.customData.darkGiftDesc === 'string' ? minion.customData.darkGiftDesc : '';
-  if (dgLabel && !core.includes('黑暗之赐·')) {
+  if (dgLabel && !core.includes('黑暗之赐·') && !core.includes('Dark Gift ·')) {
+    if (lang === 'en') {
+      const enLbl = DG_LABEL_EN[dgLabel] ?? dgLabel;
+      return `${core}\n🌑 Dark Gift · ${enLbl}`;
+    }
     return `${core}\n🌑 黑暗之赐·${dgLabel}：${dgDesc}`;
   }
   return core;
+}
+
+function getDynamicMinionEnglishText(
+  minion: MinionInstance,
+  player: PlayerState | undefined,
+  catalog: ActiveCatalog,
+  baseText: string,
+): string {
+  const g = minion.isGolden;
+  const cd = minion.customData;
+  const pd = player?.persistentData ?? {};
+  const tc = player?.turnCounters;
+
+  switch (minion.cardId) {
+    case 'BG26_814': {
+      const spent = tc?.goldSpent ?? 0;
+      const hp = (2 + spent) * sc(1, g);
+      return `Battlecry: Give a Pirate +${hp} Health. (${spent} Gold spent this turn)`;
+    }
+    case 'BG33_823': {
+      const rem = Math.max(1, 10 - (Number(cd.goldSpent ?? 0) % 10));
+      return `${baseText.replace(/\([^)]*left!?\)/i, '').trim()} (${rem} left!)`;
+    }
+    case 'BG26_810': {
+      const rem = Math.max(1, 5 - (Number(cd.goldSpent ?? 0) % 5));
+      return `${baseText.replace(/\([^)]*left!?\)/i, '').trim()} (${rem} left!)`;
+    }
+    case 'BG31_818': {
+      const hp = Number(pd.ballerHp ?? 1) * sc(1, g);
+      return `When you sell this, give your minions +${hp} Health. Improve your future Ballers.`;
+    }
+    case 'BG31_816': {
+      const atk = Number(pd.ballerAtk ?? 1) * sc(1, g);
+      return `When you sell this, give your minions +${atk} Attack. Improve your future Ballers.`;
+    }
+    case 'BG36_181': {
+      const atk = (Number(pd.ballerAtk ?? 1) + 1) * sc(1, g);
+      const hp = (Number(pd.ballerHp ?? 1) + 1) * sc(1, g);
+      return `When you sell this, give your minions +${atk}/+${hp}. Improve your future Ballers.`;
+    }
+    case 'BG24_715': {
+      const tier = Math.min(6, Number(cd.scoutTier ?? 1));
+      return `When you sell this, Discover a Tier ${tier} minion. (Upgrades each turn!)`;
+    }
+    case 'BG37_001': {
+      if (minion.missionCompleted) return 'Quest completed: Discovered a Tier 4 minion!';
+      const rem = Math.max(0, 5 - (minion.missionProgress ?? 0));
+      return `Buy 5 cards to Discover a Tier 4 minion. (${rem} left!)`;
+    }
+    case 'BG37_863': {
+      if (minion.missionCompleted) return 'Quest completed!';
+      const rem = Math.max(0, 15 - (minion.missionProgress ?? 0));
+      return `${baseText.replace(/\([^)]*left!?\)/i, '').trim()} (${rem} left!)`;
+    }
+    case 'BG37_042': {
+      if (minion.missionCompleted) return 'Quest completed: Your Undead have bonus Attack this game!';
+      const rem = Math.max(0, 15 - (minion.missionProgress ?? 0));
+      return `${baseText.replace(/\([^)]*left!?\)/i, '').trim()} (${rem} left!)`;
+    }
+    case 'BG37_516': {
+      if (minion.missionCompleted) return 'Quest completed: Your Tavern spells give bonus stats!';
+      const rem = Math.max(0, 15 - (minion.missionProgress ?? 0));
+      return `${baseText.replace(/\([^)]*left!?\)/i, '').trim()} (${rem} left!)`;
+    }
+    case 'BG37_Giant_805t': {
+      let ids: string[] = [];
+      if (typeof cd.taughtSpellIdsJson === 'string') {
+        try {
+          const parsed = JSON.parse(cd.taughtSpellIdsJson);
+          if (Array.isArray(parsed)) ids = parsed.map(String);
+        } catch {}
+      }
+      if (ids.length === 0) return baseText;
+      const names = ids.map((id) => EN_CARDS[id]?.n ?? lookupSpellDef(catalog, id)?.name ?? id);
+      return `Battlecry: Cast ${names.join(', ')} on a friendly minion.`;
+    }
+    case 'BG34_Giant_074t': {
+      let ids: string[] = [];
+      if (typeof cd.nellyCrewJson === 'string') {
+        try {
+          const parsed = JSON.parse(cd.nellyCrewJson);
+          if (Array.isArray(parsed)) ids = parsed.map(String);
+        } catch {}
+      }
+      if (ids.length === 0) return baseText;
+      const names = ids.map((id) => EN_CARDS[id]?.n ?? lookupMinionDef(catalog, id)?.name ?? id);
+      return `${baseText}\nCrew: ${names.join(', ')}`;
+    }
+    default:
+      return baseText;
+  }
 }
 
 function getDynamicMinionCoreText(
@@ -375,15 +489,37 @@ export function getDynamicSpellText(
   catalog: ActiveCatalog,
   baseText: string,
   handCard?: HandCard,
+  lang: 'zh' | 'en' = 'zh',
 ): string {
   const pd = player?.persistentData ?? {};
   const liveSpell = player ? getSpellStatBonus(player) : { attack: 0, health: 0 };
   const bonusAtk = liveSpell.attack + (handCard?.spellBonusAtk ?? 0);
   const bonusHp = liveSpell.health + (handCard?.spellBonusHp ?? 0);
+  const isEn = lang === 'en';
+  const enDef = EN_CARDS[cardId];
+  const resolvedBase = isEn && enDef?.t ? enDef.t : baseText;
+
+  if (cardId === 'BG36_520t') {
+    const left = Number(handCard?.customData?.turnsLeft ?? 5);
+    return isEn
+      ? `Unplayable. Opens in ${left} turn(s) to get a random Golden minion with a type!`
+      : `无法使用。${left}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+  }
 
   if (cardId.startsWith('BG20_GEM')) {
     const ga = 1 + Number(pd.bloodGemBonusAtk ?? 0);
     const gh = 1 + Number(pd.bloodGemBonusHp ?? 0);
+    if (isEn) {
+      const kwNote =
+        cardId === 'BG20_GEM_Taunt'
+          ? ' Also gives Quilboar Taunt.'
+          : cardId === 'BG20_GEM_Reborn'
+            ? ' Also gives Quilboar Reborn.'
+            : cardId === 'BG20_GEM_DivineShield'
+              ? ' Also gives Quilboar Divine Shield.'
+              : '';
+      return `Give a minion +${ga}/+${gh}.${kwNote}`;
+    }
     const kwNote =
       cardId === 'BG20_GEM_Taunt'
         ? '对野猪人还会赋予嘲讽。'
@@ -397,36 +533,76 @@ export function getDynamicSpellText(
 
   if (cardId === 'BG37_Giant_880') { // 时空扭曲招财小猪
     const gold = 2 + Number(pd.twPiggyBonus ?? 0);
-    return `获得 ${gold} 枚铸币。（每回合都会提升！）`;
+    return isEn
+      ? `Gain ${gold} Gold. (Improves each turn!)`
+      : `获得 ${gold} 枚铸币。（每回合都会提升！）`;
   }
 
   if (cardId === 'BG37_311' || cardId === 'BG34_Treasure_905') {
-    return baseText;
+    return resolvedBase;
   }
 
   if ((bonusAtk > 0 || bonusHp > 0) && (catalog.spellById[cardId] || catalog.timewarpedSpellById[cardId])) {
+    if (isEn) {
+      return `${resolvedBase} (+${bonusAtk}/+${bonusHp} spell bonus)`;
+    }
     if (handCard?.spellBonusAtk || handCard?.spellBonusHp) {
       return `${baseText}（额外 +${bonusAtk}/+${bonusHp}）`;
     }
     return `${baseText}（法术加成 +${bonusAtk}/+${bonusHp}）`;
   }
 
-  return baseText;
+  return resolvedBase;
 }
 
 export function getDynamicHeroPowerText(
   heroId: string,
   player: PlayerState | undefined,
   baseText: string,
+  lang: 'zh' | 'en' = 'zh',
 ): string {
   const hpData = player?.heroPowerCustomData ?? {};
   const pd = player?.persistentData ?? {};
+  const isEn = lang === 'en';
+  const enBase = isEn ? (EN_CARDS[heroId]?.hpt ?? EN_CARDS[heroId]?.t ?? baseText) : baseText;
 
   if (heroId === 'BG24_HERO_100') {
-    return formatDenathriusHeroPowerText(player);
+    return formatDenathriusHeroPowerText(player, lang);
   }
   const sp6Text = formatSpecial6HeroPowerText(heroId, player);
-  if (sp6Text) return sp6Text;
+  if (sp6Text && !isEn) return sp6Text;
+  if (isEn) {
+    if (heroId === 'TB_BaconShop_HERO_43') {
+      return hpData.brannDone ? `${enBase} (Done!)` : `${enBase} (${Math.max(0, 4 - Number(hpData.bcCnt ?? 0))} left!)`;
+    }
+    if (heroId === 'BG27_HERO_801') {
+      return hpData.thorimUnlocked ? 'Passive: Tier 7 minion unlocked!' : `${enBase} (${Math.max(0, 60 - Number(hpData.thorimSpent ?? 0))} Gold left!)`;
+    }
+    if (heroId === 'BG37_HERO_301') {
+      return hpData.eternusUnlocked ? 'Timewarped cards unlocked!' : `${enBase} (${Math.max(0, 45 - Number(hpData.eternusSpent ?? 0))} Gold left!)`;
+    }
+    if (heroId === 'TB_BaconShop_HERO_91') {
+      return `If you have two copies of a minion, find the third. (${Math.max(0, 3 - Number(hpData.zephUsed ?? 0))} wishes left)`;
+    }
+    if (heroId === 'BG21_HERO_020') {
+      const cnt = String(hpData.cookiePot ?? '').split(',').filter(Boolean).length;
+      return `${enBase} (${Math.max(1, 3 - cnt)} left!)`;
+    }
+    if (heroId === 'BG28_HERO_400') {
+      const cd = Number(hpData.cooldown ?? 0);
+      return cd > 0 ? `${enBase} (Cooldown: ${cd} turn(s))` : enBase;
+    }
+    if (heroId === 'BG37_HERO_300') {
+      const bought = player?.turnCounters?.minionsBought ?? 0;
+      const tier = Math.min(6, 1 + bought);
+      return `Discover a Tier ${tier} minion. (${bought} bought this turn)`;
+    }
+    if (heroId === 'TB_BaconShop_HERO_29') {
+      const reps = Number(hpData.cthunReps ?? 0);
+      return `At end of turn, give a random friendly minion +1/+1. Repeat ${reps + 1} time(s).`;
+    }
+    return enBase;
+  }
   if (heroId === 'TB_BaconShop_HERO_43') {
     if (hpData.brannDone) return `${baseText}（已完成！）`;
     const rem = Math.max(0, 4 - Number(hpData.bcCnt ?? 0));
