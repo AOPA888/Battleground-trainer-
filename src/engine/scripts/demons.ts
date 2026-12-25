@@ -133,7 +133,10 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
   BG34_500: {
     id: 'BG34_500',
     onEndOfTurn: (ctx, self) => {
-      ctx.consumeTavernMinion(ctx.player, self, 'highest_hp', self.isGolden, '魔焰执行者');
+      const times = self.isGolden ? 2 : 1;
+      for (let i = 0; i < times; i++) {
+        ctx.consumeTavernMinion(ctx.player, self, 'highest_hp', false, '魔焰执行者');
+      }
     },
   },
   // T4: 奇瑰打击乐手 (4/4) 战吼：发现一张恶魔牌，对你的英雄造成等同于其等级的伤害。
@@ -229,7 +232,10 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
       const demons = ctx.player.board.filter((m) => m.uid !== self.uid && hasTribe(m, 'DEMON', ctx.catalog));
       const consumer = pickRandom(ctx.rng, demons);
       if (!consumer) return;
-      ctx.consumeTavernMinion(ctx.player, consumer, 'random', self.isGolden, '狂蝠恐惧卫士');
+      const times = self.isGolden ? 2 : 1;
+      for (let i = 0; i < times; i++) {
+        ctx.consumeTavernMinion(ctx.player, consumer, 'random', false, '狂蝠恐惧卫士');
+      }
     },
   },
   // T6: 扭曲的愤怒卫士 (8/8) 在你出售一个随从后，在你的下一次刷新中添加一个恶魔饲料（金色两个）。

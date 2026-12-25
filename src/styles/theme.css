@@ -4423,7 +4423,7 @@ select:focus {
   .hs-hand-card-slot {
     margin-left: -10px;
     flex-shrink: 0;
-    touch-action: none;
+    touch-action: pan-x;
   }
 
   .hs-hand-card-slot:first-child {

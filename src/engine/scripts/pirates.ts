@@ -111,6 +111,14 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
         buffRandomFriendly(ctx, ctx.player, 2, 2, '佩吉·斯特迪伯', (m) => hasTribe(m, 'PIRATE', ctx.catalog), self.uid);
       }
     },
+    onCardAddedToHandInCombat: (ctx, self) => {
+      const pirates = ctx.friendlyBoard.filter((m) => m.uid !== self.uid && hasTribe(m, 'PIRATE', ctx.catalog));
+      const times = scale(1, self.isGolden);
+      for (let i = 0; i < times; i++) {
+        const pick = pickRandom(ctx.rng, pirates);
+        if (pick) ctx.addCombatBuff(ctx.side, pick, 2, 2, '佩吉·斯特迪伯');
+      }
+    },
   },
   // T3: 时空船长钩尾 (1/4 DRAGON/PIRATE) 每当你施放一个酒馆法术，使你的随从获得+1攻击力。
   BG27_005: {
@@ -196,6 +204,11 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self) => {
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         ctx.queueHandCard(ctx.side, { kind: 'SPELL', cardId: pickRandomBountyId(ctx.rng) });
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      for (let i = 0; i < scale(1, self.isGolden); i++) {
+        ctx.addSpellToHand(ctx.player, pickRandomBountyId(ctx.rng));
       }
     },
   },

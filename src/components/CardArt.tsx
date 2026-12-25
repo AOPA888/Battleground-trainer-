@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { TRIBE_COLORS } from '../engine/constants';
+import artIdsRaw from '../data/art-ids.json';
+
+const EXISTING_ART_IDS = new Set<string>(artIdsRaw as string[]);
+const FAILED_ART_IDS = new Set<string>();
 
 interface CardArtProps {
   cardId: string;
@@ -15,7 +19,7 @@ export const CardArt: React.FC<CardArtProps> = ({ cardId, name, tribe = 'NEUTRAL
     setFailed(false);
   }, [cardId]);
 
-  if (failed || !cardId) {
+  if (failed || !cardId || !EXISTING_ART_IDS.has(cardId) || FAILED_ART_IDS.has(cardId)) {
     const color = TRIBE_COLORS[tribe] ?? '#64748b';
     const initial = (name || '?').slice(0, 2);
     return (
@@ -45,7 +49,12 @@ export const CardArt: React.FC<CardArtProps> = ({ cardId, name, tribe = 'NEUTRAL
       alt={name}
       className={className}
       draggable={false}
-      onError={() => setFailed(true)}
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        FAILED_ART_IDS.add(cardId);
+        setFailed(true);
+      }}
       style={{
         width: '100%',
         height: '100%',

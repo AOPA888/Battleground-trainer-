@@ -7,7 +7,7 @@ import {
   hasTribe,
 } from '../enchantments';
 import { getHumanOpponent } from '../match';
-import { drawMinionFromPool, isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
+import { drawMinionFromPool, isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
 import { applyTavernBuffsToMinion, buildDiscoverMinionOptions, sellMinion } from '../recruit';
 import { nextFloat, nextInt, pickRandom, sampleWithoutReplacement } from '../rng';
 import {
@@ -1203,25 +1203,25 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       if (ctx.state.turn === 1) {
         enqueueDenathriusQuestChoice(ctx);
       }
-      const pendingDeaths = Number(ctx.player.persistentData._denathriusCombatDeaths ?? 0);
+      const pendingDeaths = Number(ctx.player.persistentData.denathriusCombatDeaths ?? 0);
       if (pendingDeaths > 0) {
-        ctx.player.persistentData._denathriusCombatDeaths = 0;
+        ctx.player.persistentData.denathriusCombatDeaths = 0;
         advanceDenathriusQuest(ctx, ctx.player, 'FRIENDLY_DEATH', pendingDeaths);
       }
-      const pendingAttacks = Number(ctx.player.persistentData._denathriusCombatAttacks ?? 0);
+      const pendingAttacks = Number(ctx.player.persistentData.denathriusCombatAttacks ?? 0);
       if (pendingAttacks > 0) {
-        ctx.player.persistentData._denathriusCombatAttacks = 0;
+        ctx.player.persistentData.denathriusCombatAttacks = 0;
         advanceDenathriusQuest(ctx, ctx.player, 'ATTACK', pendingAttacks);
       }
       runDenathriusRewardStartOfTurn(ctx);
     },
     onFriendlyAttackInCombat: (ctx) => {
-      ctx.friendlyPlayer.persistentData._denathriusCombatAttacks =
-        Number(ctx.friendlyPlayer.persistentData._denathriusCombatAttacks ?? 0) + 1;
+      ctx.friendlyPlayer.persistentData.denathriusCombatAttacks =
+        Number(ctx.friendlyPlayer.persistentData.denathriusCombatAttacks ?? 0) + 1;
     },
     onFriendlyDiedInCombat: (ctx) => {
-      ctx.friendlyPlayer.persistentData._denathriusCombatDeaths =
-        Number(ctx.friendlyPlayer.persistentData._denathriusCombatDeaths ?? 0) + 1;
+      ctx.friendlyPlayer.persistentData.denathriusCombatDeaths =
+        Number(ctx.friendlyPlayer.persistentData.denathriusCombatDeaths ?? 0) + 1;
     },
   },
 };
@@ -1230,6 +1230,7 @@ export function resolveExtraHeroChoiceB(
   ctx: RecruitContext,
   effectKey: string,
   option: ChoiceOption,
+  allOptions?: ChoiceOption[],
 ): boolean {
   if (effectKey === 'DENATHRIUS_QUEST_PICK') {
     applyDenathriusQuestPick(ctx, option.id);
@@ -1245,12 +1246,21 @@ export function resolveExtraHeroChoiceB(
     return true;
   }
   if (effectKey === 'extra_hero_telestras') {
+    if (allOptions) {
+      for (const other of allOptions) {
+        if (other.id !== option.id && other.cardId && other.kind === 'MINION') {
+          returnMinionToPool(ctx.state, other.cardId, 1);
+        }
+      }
+    }
     const cardId = option.cardId ?? option.id;
     const m = ctx.addMinionToHand(ctx.player, cardId, false, { lockedTurns: 6 });
     if (m) {
       const giftId = typeof option.customPayload?.darkGiftId === 'string' ? option.customPayload.darkGiftId : undefined;
       const label = applyDarkGiftToMinion(ctx, m, giftId);
       ctx.log(`特莱斯塔斯：发现了 ${cardNameByIdB(ctx.catalog, cardId)}（${label}），第7回合解锁！`);
+    } else {
+      returnMinionToPool(ctx.state, cardId, 1);
     }
     return true;
   }

@@ -377,8 +377,13 @@ export function buildRecruitContext(
       const hp = eaten.baseHealth + eaten.permanentEnchantments.reduce((s, e) => s + e.health, 0);
       const kws: Keyword[] = [];
       if (withKeywords) {
-        const bonusSet = new Set<Keyword>(['TAUNT', 'DIVINE_SHIELD', 'WINDFURY', 'VENOMOUS', 'REBORN', 'RESILIENT']);
-        for (const kw of eaten.baseKeywords) {
+        const bonusSet = new Set<Keyword>(['TAUNT', 'DIVINE_SHIELD', 'WINDFURY', 'VENOMOUS', 'REBORN', 'RESILIENT', 'STEALTH']);
+        const allEatenKws = new Set<Keyword>(eaten.baseKeywords);
+        for (const enc of eaten.permanentEnchantments) {
+          if (enc.keywords) for (const k of enc.keywords) allEatenKws.add(k);
+        }
+        for (const kw of eaten.tempKeywordsUntilNextTurn ?? []) allEatenKws.add(kw);
+        for (const kw of allEatenKws) {
           if (bonusSet.has(kw) && !hasKeyword(consumer, kw)) kws.push(kw);
         }
       }
@@ -479,6 +484,7 @@ export function buildRecruitContext(
         }
       }
       logRecruit(state, p, `${sourceName}：消灭了 ${getMinionName(dead, catalog)}`);
+      ctx.checkMissions(p, 'FRIENDLY_DEATH', 1);
       const drMult = getDeathrattleMultiplier(p.board);
       const sc = registry.minions[dead.cardId];
       const extraDrIds: string[] = [];
@@ -681,7 +687,22 @@ export function buildRecruitContext(
           const best = Math.max(0, ...collected.map((c) => Number(c.customData[k] ?? 0)));
           if (best > 0) golden.customData[k] = best;
         }
-        // 2b) Preserve Dark Gifts, racesOverride, divineShieldLayers, rebornFullHealth & temp keywords
+        // 2b) Preserve Dark Gifts, racesOverride, divineShieldLayers, rebornFullHealth, temp keywords & taught/crew JSON arrays
+        for (const arrKey of ['taughtSpellIdsJson', 'nellyCrewJson']) {
+          const merged: string[] = [];
+          for (const c of collected) {
+            const raw = c.customData[arrKey];
+            if (typeof raw === 'string' && raw.length > 0) {
+              try {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) merged.push(...parsed.map(String).filter(Boolean));
+              } catch {
+                // ignore malformed JSON
+              }
+            }
+          }
+          if (merged.length > 0) golden.customData[arrKey] = JSON.stringify(merged);
+        }
         for (const c of collected) {
           if (c.racesOverride && !golden.racesOverride) golden.racesOverride = [...c.racesOverride];
           if (c.divineShieldLayers) golden.divineShieldLayers = Math.max(golden.divineShieldLayers ?? 0, c.divineShieldLayers);
@@ -1176,7 +1197,7 @@ export function getOfferEffectiveCost(
     }
     // 时空扭曲前台礼宾 (BG37_Giant_231): stat-buff Tavern Spells cost (1) less per normal (2 golden)
     const spText = catalog?.spellById[offer.cardId]?.text ?? '';
-    if (spText.includes('获得') || spText.includes('+')) {
+    if (!registry.spells[offer.cardId]?.buyWithHealth && (spText.includes('获得') || spText.includes('+'))) {
       const concierge = player.board.reduce((s, m) => s + (m.cardId === 'BG37_Giant_231' ? (m.isGolden ? 2 : 1) : 0), 0);
       cost -= concierge;
     }
@@ -1555,6 +1576,28 @@ export function hasAnyValidTarget(
   return false;
 }
 
+export function getBattlecryTargetRequirement(
+  minion: MinionInstance,
+  registry: CardScriptRegistry,
+): TargetRequirement | undefined {
+  const sc = registry.minions[minion.cardId];
+  if (sc?.needsTarget && sc.needsTarget !== 'none') return sc.needsTarget;
+  if (minion.cardId === 'BG37_Giant_805t' && typeof minion.customData.taughtSpellIdsJson === 'string') {
+    try {
+      const ids = JSON.parse(minion.customData.taughtSpellIdsJson);
+      if (Array.isArray(ids)) {
+        for (const spId of ids) {
+          const req = registry.spells[String(spId)]?.needsTarget;
+          if (req && req !== 'none') return req;
+        }
+      }
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
 export function playHandCard(
   state: GameState,
   player: PlayerState,
@@ -1586,7 +1629,7 @@ export function playHandCard(
   }
 
   if (card.lockedTurns && card.lockedTurns > 0) {
-    if (player.heroId === 'BG37_HERO_301' && !player.heroPowerCustomData.eternusUnlocked && card.lockedTurns >= 50) {
+    if (getEffectiveHeroId(player) === 'BG37_HERO_301' && !player.heroPowerCustomData.eternusUnlocked && card.lockedTurns >= 50) {
       const rem = Math.max(0, 45 - Number(player.heroPowerCustomData.eternusSpent ?? 0));
       return { ok: false, error: `该卡牌已锁定，还需花费 ${rem} 枚铸币解锁` };
     }
@@ -1761,6 +1804,9 @@ export function playHandCard(
           });
         }
       }
+      player.turnCounters.mechsPlayed += 1;
+      player.turnCounters.playedCardsThisTurn = Number(player.turnCounters.playedCardsThisTurn ?? 0) + 1;
+      ctx.checkMissions(player, 'PLAY_MINION', 1);
       return { ok: true };
     }
   }
@@ -1845,8 +1891,9 @@ export function playHandCard(
   // Battlecry (multiplied by Brann Bronzebeard + 布莱恩的好戏!)
   if (sc?.onBattlecry) {
     const mult = getBattlecryMultiplier(player.board, player);
+    const bcTargetReq = getBattlecryTargetRequirement(minion, registry);
     const validTarget =
-      sc.needsTarget && sc.needsTarget !== 'none' && isValidTarget(player, sc.needsTarget, opts?.targetUid, catalog)
+      bcTargetReq && bcTargetReq !== 'none' && isValidTarget(player, bcTargetReq, opts?.targetUid, catalog)
         ? opts?.targetUid
         : undefined;
     for (let i = 0; i < mult; i++) {
@@ -2122,6 +2169,8 @@ export function applyCustomShop(
   if (!state.config.maxCapMode) {
     return { ok: false, error: '当前不是上限模式' };
   }
+  const modalErr = getModalBlockError(player);
+  if (modalErr) return { ok: false, error: modalErr };
   const { mode, minionIds, spellId } = opts;
   const maxMinionSlots = TAVERN_MINION_SLOTS[player.tavernTier] ?? 4;
 
@@ -2193,12 +2242,14 @@ export function applyCustomShop(
       const cost = getRefreshEffectiveCost(player, registry);
       if (player.gold < cost) return { ok: false, error: '铸币不足' };
       player.gold -= cost;
-      player.turnCounters.goldSpent += cost;
-      for (const ally of player.board.slice()) {
-        registry.minions[ally.cardId]?.onGoldSpent?.(ctx, ally, cost);
+      if (cost > 0) {
+        player.turnCounters.goldSpent += cost;
+        for (const ally of player.board.slice()) {
+          registry.minions[ally.cardId]?.onGoldSpent?.(ctx, ally, cost);
+        }
+        registry.heroes[getEffectiveHeroId(player)]?.onGoldSpent?.(ctx, cost);
+        runTrinketsOnGoldSpent(ctx, cost);
       }
-      registry.heroes[getEffectiveHeroId(player)]?.onGoldSpent?.(ctx, cost);
-      runTrinketsOnGoldSpent(ctx, cost);
       ctx.checkMissions(player, 'SPEND_GOLD', cost);
       wasFreeRefresh = cost === 0;
     }
@@ -2269,6 +2320,19 @@ export function resolvePendingChoice(
 ): ActionResult {
   if (player.pendingChoices.length === 0) return { ok: false, error: '没有待处理的选项' };
   const choice = player.pendingChoices[0];
+  if (choice.options.length === 0) {
+    player.pendingChoices.shift();
+    return { ok: true };
+  }
+
+  const isTrinketChoice = choice.effectKey === 'LESSER_TRINKET_PICK' || choice.effectKey === 'MAJOR_TRINKET_PICK';
+  if (isTrinketChoice && optionId === '__SKIP__') {
+    const anyAffordable = choice.options.some((o) => player.gold >= Math.max(0, Number(o.cost ?? 0)));
+    if (anyAffordable) return { ok: false, error: '当前有可购买的饰品，请选择一个' };
+    player.pendingChoices.shift();
+    return { ok: true };
+  }
+
   let opt = choice.options.find((o) => o.id === optionId);
   let fromEligible = false;
   if (!opt && state.config.maxCapMode && choice.allEligibleOptions) {
@@ -2276,6 +2340,13 @@ export function resolvePendingChoice(
     fromEligible = !!opt;
   }
   if (!opt) return { ok: false, error: '无效选项' };
+
+  if (isTrinketChoice) {
+    const trCost = Math.max(0, Number(opt.cost ?? 0));
+    if (player.gold < trCost) {
+      return { ok: false, error: `铸币不足（需要 ${trCost} 枚）` };
+    }
+  }
 
   player.pendingChoices.shift();
   const ctx = buildRecruitContext(state, player, catalog, registry);
@@ -2312,7 +2383,10 @@ export function resolvePendingChoice(
         }
       }
     }
-    ctx.addMinionToHand(player, opt.cardId, false, { checkTriple: true });
+    const added = ctx.addMinionToHand(player, opt.cardId, false, { checkTriple: true });
+    if (!added) {
+      returnMinionToPool(state, opt.cardId, 1);
+    }
     for (const ally of player.board.slice()) {
       registry.minions[ally.cardId]?.onDiscover?.(ctx, ally);
     }
@@ -2320,7 +2394,7 @@ export function resolvePendingChoice(
   }
 
   if (choice.effectKey === 'DISCOVER_SPELL_KEEP' && opt.cardId) {
-    ctx.addSpellToHand(player, opt.cardId);
+    ctx.addSpellToHand(player, opt.cardId, undefined, { allowOverflow: true });
     for (const ally of player.board.slice()) {
       registry.minions[ally.cardId]?.onDiscover?.(ctx, ally);
     }
@@ -2329,7 +2403,8 @@ export function resolvePendingChoice(
 
   if (registry.resolveChoice) {
     registry.resolveChoice(ctx, choice.effectKey, opt, choice.effectData, optionsForResolver);
-    if (choice.kind !== 'CHOOSE_ONE') {
+    const isRealDiscover = choice.kind === 'DISCOVER_MINION' || choice.kind === 'DISCOVER_SPELL';
+    if (isRealDiscover) {
       for (const ally of player.board.slice()) {
         registry.minions[ally.cardId]?.onDiscover?.(ctx, ally);
       }

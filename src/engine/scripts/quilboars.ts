@@ -122,6 +122,25 @@ export const QUILBOAR_SCRIPTS: Record<string, MinionScript> = {
         ctx.log(`使命完成：顽强的棘刺女巫使鲜血宝石永久 +${b}/+${b}！`);
       }
     },
+    onBloodGemAppliedInCombat: (ctx, self, recipient) => {
+      if (recipient.uid !== self.uid || self.missionCompleted) return;
+      self.missionProgress += 1;
+      if (self.originUid) {
+        ctx.addPermanentDelta(ctx.side, {
+          originUid: self.originUid,
+          addAttack: 0,
+          addHealth: 0,
+          sourceName: '顽强的棘刺女巫',
+          addMissionProgress: 1,
+        });
+      }
+      if (self.missionProgress >= 8) {
+        self.missionCompleted = true;
+        const b = scale(2, self.isGolden);
+        ctx.friendlyPlayer.persistentData.bloodGemBonusAtk = Number(ctx.friendlyPlayer.persistentData.bloodGemBonusAtk ?? 0) + b;
+        ctx.friendlyPlayer.persistentData.bloodGemBonusHp = Number(ctx.friendlyPlayer.persistentData.bloodGemBonusHp ?? 0) + b;
+      }
+    },
   },
 
   // === TIER 4 ===

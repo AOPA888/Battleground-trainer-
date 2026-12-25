@@ -116,6 +116,8 @@ export function buildActiveCatalog(): ActiveCatalog {
 
     // 普崔塞德教授自定义亡灵
     { id: 'BG25_HERO_100pt', dbfId: 119100, type: 'MINION', name: '普崔塞德的作品', text: '由普崔塞德教授构造的自定义亡灵。', attack: 1, health: 1, techLevel: 1, races: ['UNDEAD'], mechanics: [] },
+    // 时空扭曲真菌学家教会的 1/1 鱼人学徒
+    { id: 'BG37_Giant_805t', dbfId: 119305, type: 'MINION', name: '真菌学徒', text: '战吼：施放被教会的酒馆法术。', attack: 1, health: 1, techLevel: 1, races: ['MURLOC'], mechanics: ['BATTLECRY'] },
 
     // 官方酒馆战棋奥秘（伟大的阿卡扎曼扎拉克）
     { id: 'TB_Bacon_Secrets_01', dbfId: 119201, type: 'SPELL', name: '眼镜蛇陷阱', text: '奥秘：当你的随从受到攻击时，召唤一条2/3并具有剧毒的眼镜蛇。', cost: 0, techLevel: 1, mechanics: ['SECRET'] },
@@ -129,6 +131,20 @@ export function buildActiveCatalog(): ActiveCatalog {
   for (const et of extraTokens) {
     if (!tokenById[et.id]) {
       tokenById[et.id] = et;
+      tokens.push(et);
+    } else {
+      const existing = tokenById[et.id];
+      const merged: SyncedTokenDef = {
+        ...existing,
+        name: et.name || existing.name,
+        text: et.text || existing.text,
+        mechanics: et.mechanics?.length
+          ? Array.from(new Set([...(existing.mechanics ?? []), ...et.mechanics]))
+          : existing.mechanics,
+      };
+      tokenById[et.id] = merged;
+      const idx = tokens.findIndex((t) => t.id === et.id);
+      if (idx >= 0) tokens[idx] = merged;
     }
   }
 

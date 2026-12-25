@@ -107,8 +107,15 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
       const cands = ctx.player.board.filter((m) => m.uid !== self.uid && hasTribe(m, 'UNDEAD', ctx.catalog) && !hasKeyword(m, 'REBORN'));
-      const pick = pickRandom(ctx.rng, cands);
-      if (pick) ctx.addBonusKeywordToMinion(ctx.player, pick, 'REBORN', false, '木乃伊工匠');
+      const times = scale(1, self.isGolden);
+      for (let i = 0; i < times && cands.length > 0; i++) {
+        const pick = pickRandom(ctx.rng, cands);
+        if (pick) {
+          ctx.addBonusKeywordToMinion(ctx.player, pick, 'REBORN', false, '木乃伊工匠');
+          const idx = cands.indexOf(pick);
+          if (idx >= 0) cands.splice(idx, 1);
+        }
+      }
     },
   },
 
@@ -128,13 +135,11 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG32_340',
     needsTarget: 'other_friendly_undead',
     onBattlecry: (ctx, self, targetUid) => {
-      const target =
-        (targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null) ??
-        ctx.player.board.find((m) => m.uid !== self.uid && hasTribe(m, 'UNDEAD', ctx.catalog));
+      const target = targetUid && targetUid !== self.uid ? findMinionByUid(ctx.player, targetUid) : null;
       if (!target || !hasTribe(target, 'UNDEAD', ctx.catalog)) return;
       ctx.destroyFriendlyMinionInRecruit(ctx.player, target.uid, '噬渊施法者');
       for (let i = 0; i < scale(1, self.isGolden); i++) {
-        const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, ctx.player.tavernTier, 3, (d) => d.races.includes('UNDEAD'));
+        const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, ctx.player.tavernTier, 3, (d) => d.races.includes('UNDEAD') || d.races.includes('ALL'));
         if (opts.length === 0) break;
         ctx.enqueueChoice(ctx.player, {
           kind: 'DISCOVER_MINION',
@@ -273,7 +278,7 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG31_835',
     avengeThreshold: 4,
     onAvenge: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.races.includes('UNDEAD') && m.techLevel <= ctx.friendlyPlayer.tavernTier);
+      const pool = ctx.catalog.minions.filter((m) => (m.races.includes('UNDEAD') || m.races.includes('ALL')) && m.techLevel <= ctx.friendlyPlayer.tavernTier);
       let list: string[] = [];
       try {
         list = JSON.parse(String(self.customData.lastAvengeUndeadJson ?? '[]'));
@@ -297,7 +302,7 @@ export const UNDEAD_SCRIPTS: Record<string, MinionScript> = {
         list = [];
       }
       list.forEach((cid, i) => {
-        if (cid) ctx.summonAt(ctx.side, cid, idx + i, self.isGolden);
+        if (cid) ctx.summonAt(ctx.side, cid, idx + i, false);
       });
     },
   },

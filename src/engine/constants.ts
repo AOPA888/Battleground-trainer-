@@ -172,7 +172,6 @@ export const ALL_KNOWN_TRIBES = [
   'DRAGON',
   'ELEMENTAL',
   'MECHANICAL',
-  'MECH',
   'MURLOC',
   'NAGA',
   'PIRATE',

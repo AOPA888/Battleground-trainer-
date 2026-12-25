@@ -12,13 +12,18 @@ export function sandboxSetPlayerStats(
   const p = state.players.find((x) => x.id === playerId);
   if (!p) return { ok: false, error: '未找到玩家' };
   if (updates.gold !== undefined) p.gold = Math.max(0, Math.min(99, Math.floor(updates.gold)));
-  if (updates.maxGold !== undefined) p.maxGold = Math.max(1, Math.min(99, Math.floor(updates.maxGold)));
+  if (updates.maxGold !== undefined) {
+    const nextMax = Math.max(1, Math.min(99, Math.floor(updates.maxGold)));
+    const delta = nextMax - p.maxGold;
+    p.maxGold = nextMax;
+    p.bonusMaxGold = Math.max(0, (p.bonusMaxGold ?? 0) + delta);
+  }
   if (updates.health !== undefined) p.health = Math.max(1, Math.min(99, Math.floor(updates.health)));
   if (updates.armor !== undefined) p.armor = Math.max(0, Math.min(99, Math.floor(updates.armor)));
   if (updates.tavernTier !== undefined) {
     const newTier = Math.max(1, Math.min(6, Math.floor(updates.tavernTier)));
     p.tavernTier = newTier;
-    p.upgradeCost = newTier >= 6 ? 0 : (TAVERN_UPGRADE_BASE_COST[newTier + 1] ?? 10);
+    p.upgradeCost = newTier >= 6 ? 0 : (TAVERN_UPGRADE_BASE_COST[newTier] ?? 10);
   }
   return { ok: true };
 }
@@ -68,7 +73,7 @@ export function sandboxSpawnSpell(
 ): ActionResult {
   const p = state.players.find((x) => x.id === playerId);
   if (!p) return { ok: false, error: '未找到玩家' };
-  const def = catalog.spellById[cardId] ?? catalog.tokenById[cardId];
+  const def = catalog.spellById[cardId] ?? catalog.tokenById[cardId] ?? catalog.timewarpedSpellById[cardId];
   if (!def) return { ok: false, error: '未知法术ID' };
 
   if (destination === 'hand') {
@@ -95,10 +100,15 @@ export function sandboxSpawnSpell(
 
 export function sandboxRemoveOpponentMinion(state: GameState, opponentId: string, minionUid: string): ActionResult {
   const p = state.players.find((x) => x.id === opponentId);
-  if (!p) return { ok: false, error: '未找到对手' };
+  if (!p) return { ok: false, error: '未找到玩家' };
   const removed = p.board.find((m) => m.uid === minionUid);
   if (removed) {
-    returnMinionToPool(state, removed.cardId, removed.isGolden ? 3 : 1);
+    if (!removed.isToken) returnMinionToPool(state, removed.cardId, removed.isGolden ? 3 : 1);
+    if (removed.magneticAttachments) {
+      for (const att of removed.magneticAttachments) {
+        returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+      }
+    }
   }
   p.board = p.board.filter((m) => m.uid !== minionUid);
   return { ok: true };
@@ -108,7 +118,12 @@ export function sandboxClearBoard(state: GameState, playerId: string): ActionRes
   const p = state.players.find((x) => x.id === playerId);
   if (!p) return { ok: false, error: '未找到玩家' };
   for (const m of p.board) {
-    returnMinionToPool(state, m.cardId, m.isGolden ? 3 : 1);
+    if (!m.isToken) returnMinionToPool(state, m.cardId, m.isGolden ? 3 : 1);
+    if (m.magneticAttachments) {
+      for (const att of m.magneticAttachments) {
+        returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+      }
+    }
   }
   p.board = [];
   return { ok: true };

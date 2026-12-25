@@ -475,6 +475,14 @@ export interface CombatResult {
   persistentDataPatchB?: Record<string, number | string | boolean>;
   tavernBuffDeltaA?: { attack: number; health: number };
   tavernBuffDeltaB?: { attack: number; health: number };
+  bonusGoldNextTurnDeltaA?: number;
+  bonusGoldNextTurnDeltaB?: number;
+  bonusMaxGoldDeltaA?: number;
+  bonusMaxGoldDeltaB?: number;
+  heroPowerCustomDataPatchA?: Record<string, number | string | boolean>;
+  heroPowerCustomDataPatchB?: Record<string, number | string | boolean>;
+  secondHeroPowerCustomDataPatchA?: Record<string, number | string | boolean>;
+  secondHeroPowerCustomDataPatchB?: Record<string, number | string | boolean>;
   generatedCardsA?: Array<{ kind: 'MINION' | 'SPELL'; cardId: string; isGolden?: boolean }>;
   generatedCardsB?: Array<{ kind: 'MINION' | 'SPELL'; cardId: string; isGolden?: boolean }>;
   turnsSimulated: number;

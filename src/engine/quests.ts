@@ -1,3 +1,4 @@
+import { computeEffectiveStats, getEffectiveHeroId } from './enchantments';
 import { isSpellLegalForLobby } from './pool';
 import { pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffTavernCurrent } from './scripts/helpers';
@@ -316,15 +317,24 @@ export function runDenathriusRewardEndOfTurn(ctx: RecruitContext): void {
   const p = ctx.player;
   const rid = String(p.persistentData.denathriusRewardId ?? '');
   if (!rid || p.board.length === 0) return;
+  const drakkariMult = p.board.reduce((max, m) => (m.cardId === 'BG26_ICC_901' ? Math.max(max, m.isGolden ? 3 : 2) : max), 1);
   if (rid === 'BG24_Reward_309') {
     const left = p.board[0];
     const right = p.board[p.board.length - 1];
-    if (left) ctx.consumeTavernMinion(p, left, 'random', true, '细节中的恶魔');
-    if (right && right.uid !== left?.uid) ctx.consumeTavernMinion(p, right, 'random', true, '细节中的恶魔');
+    for (let r = 0; r < drakkariMult; r++) {
+      if (left) ctx.consumeTavernMinion(p, left, 'random', true, '细节中的恶魔');
+      if (right && right.uid !== left?.uid) ctx.consumeTavernMinion(p, right, 'random', true, '细节中的恶魔');
+    }
   } else if (rid === 'BG24_Reward_107') {
     const bcMinions = p.board.filter((m) => !!ctx.registry.minions[m.cardId]?.onBattlecry);
-    for (const m of bcMinions.slice(0, 2)) {
-      ctx.registry.minions[m.cardId]?.onBattlecry?.(ctx, m);
+    const brannMult = p.board.reduce((max, m) => (m.cardId === 'BG_LOE_077' ? Math.max(max, m.isGolden ? 3 : 2) : max), 1);
+    for (let r = 0; r < drakkariMult; r++) {
+      const picked = sampleWithoutReplacement(ctx.rng, bcMinions, Math.min(2, bcMinions.length));
+      for (const m of picked) {
+        for (let b = 0; b < brannMult; b++) {
+          ctx.registry.minions[m.cardId]?.onBattlecry?.(ctx, m);
+        }
+      }
     }
   }
 }
@@ -348,11 +358,24 @@ export function runDenathriusRewardStartOfCombat(ctx: CombatContext): void {
       }
     }
   } else if (rid === 'BG24_Reward_111' && ctx.friendlyBoard.length < 7) {
-    const highest = [...ctx.friendlyBoard].sort((a, b) => b.baseHealth - a.baseHealth)[0];
+    const highest = [...ctx.friendlyBoard].sort(
+      (a, b) =>
+        computeEffectiveStats(b, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog).maxHealth -
+        computeEffectiveStats(a, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog).maxHealth,
+    )[0];
     if (highest) {
       ctx.summonAt(ctx.side, highest.cardId, ctx.friendlyBoard.length, highest.isGolden, {
         baseAttack: highest.baseAttack,
         baseHealth: highest.baseHealth,
+        baseKeywords: [...highest.baseKeywords],
+        permanentEnchantments: highest.permanentEnchantments.map((e) => ({ ...e, keywords: e.keywords ? [...e.keywords] : undefined })),
+        combatEnchantments: highest.combatEnchantments.map((e) => ({ ...e, keywords: e.keywords ? [...e.keywords] : undefined })),
+        magneticAttachments: highest.magneticAttachments?.map((a) => ({ ...a, keywords: [...a.keywords] })),
+        customData: { ...highest.customData },
+        divineShieldLayers: highest.divineShieldLayers,
+        rebornFullHealth: highest.rebornFullHealth,
+        racesOverride: highest.racesOverride ? [...highest.racesOverride] : undefined,
+        nameOverride: highest.nameOverride,
       });
     }
   }
@@ -370,7 +393,14 @@ export function formatDenathriusHeroPowerText(player?: PlayerState): string {
     const q = DENATHRIUS_QUEST_BY_ID[qId];
     const r = DENATHRIUS_REWARD_BY_ID[String(player.persistentData.denathriusPendingRewardId ?? '')];
     const target = Number(player.persistentData.denathriusQuestTarget ?? q?.baseTarget ?? 5);
-    const prog = Number(player.persistentData.denathriusQuestProgress ?? 0);
+    const baseProg = Number(player.persistentData.denathriusQuestProgress ?? 0);
+    const pendingCombat =
+      q?.event === 'FRIENDLY_DEATH'
+        ? Number(player.persistentData.denathriusCombatDeaths ?? 0)
+        : q?.event === 'ATTACK'
+          ? Number(player.persistentData.denathriusCombatAttacks ?? 0)
+          : 0;
+    const prog = baseProg + pendingCombat;
     const rem = Math.max(0, target - prog);
     return `任务【${q?.name ?? '悬案'}】：${q?.descTemplate(target) ?? ''}（还剩 ${rem}）\n奖励【${r?.name ?? ''}】：${r?.description ?? ''}`;
   }
@@ -390,5 +420,5 @@ export function hasBloodSoakedTome(player: PlayerState): boolean {
 }
 
 export function isDenathriusHero(state: GameState, player: PlayerState): boolean {
-  return player.heroId === 'BG24_HERO_100' && state.turn >= 1;
+  return getEffectiveHeroId(player) === 'BG24_HERO_100' && state.turn >= 1;
 }

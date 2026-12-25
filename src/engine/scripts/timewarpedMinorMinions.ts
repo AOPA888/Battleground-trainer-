@@ -7,7 +7,7 @@ import {
   hasTribe,
 } from '../enchantments';
 import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
-import { buildDiscoverMinionOptions } from '../recruit';
+import { buildDiscoverMinionOptions, buildDiscoverSpellOptions, hasAnyValidTarget, isValidTarget } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { attachDarkGiftsToOptions, isTimewarpedCardLegalForLobby } from '../timewarped';
 import {
@@ -231,16 +231,59 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       if (self.originUid) ctx.addPermanentDelta(ctx.side, { originUid: self.originUid, addAttack: a, addHealth: h, sourceName: '时空扭曲巨蜥' });
     },
   },
-  BG34_Giant_074t: { // 时空扭曲奈利的船 (BEAST/PIRATE): 亡语召唤并获取3个海盗
+  BG34_Giant_074t: { // 时空扭曲奈利的船 (BEAST/PIRATE): 回合开始发现一位海盗船员；亡语召唤并获取船上的海盗
     id: 'BG34_Giant_074t',
-    onDeathrattle: (ctx, self, idx) => {
-      const pool = ctx.catalog.minions.filter((m) => m.races.includes('PIRATE') && m.techLevel <= ctx.friendlyPlayer.tavernTier);
-      for (let i = 0; i < scale(3, self.isGolden); i++) {
-        const p = pickRandom(ctx.rng, pool);
-        if (p) {
-          ctx.summonAt(ctx.side, p.id, idx + i, false);
-          ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: p.id });
+    onStartOfTurn: (ctx, self) => {
+      const picks = scale(1, self.isGolden);
+      for (let i = 0; i < picks; i++) {
+        const opts = buildDiscoverMinionOptions(
+          ctx.state,
+          ctx.catalog,
+          ctx.player.tavernTier,
+          3,
+          (d) => d.races.includes('PIRATE') || d.races.includes('ALL'),
+        );
+        if (opts.length > 0) {
+          ctx.enqueueChoice(ctx.player, {
+            kind: 'DISCOVER_MINION',
+            title: '时空扭曲奈利的船：发现一位海盗船员',
+            sourceCardId: self.cardId,
+            sourceName: '时空扭曲奈利的船',
+            options: opts,
+            effectKey: 'TW_NELLY_CREW',
+            effectData: { shipUid: self.uid },
+          });
         }
+      }
+    },
+    onDeathrattle: (ctx, self, idx) => {
+      let crew: string[] = [];
+      if (typeof self.customData.nellyCrewJson === 'string') {
+        try {
+          const parsed = JSON.parse(self.customData.nellyCrewJson);
+          if (Array.isArray(parsed)) crew = parsed.map(String).filter(Boolean);
+        } catch {
+          crew = [];
+        }
+      }
+      for (let i = 0; i < crew.length; i++) {
+        ctx.summonAt(ctx.side, crew[i], idx + i, false);
+        ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: crew[i] });
+      }
+    },
+    onOutOfCombatDeathrattle: (ctx, self) => {
+      let crew: string[] = [];
+      if (typeof self.customData.nellyCrewJson === 'string') {
+        try {
+          const parsed = JSON.parse(self.customData.nellyCrewJson);
+          if (Array.isArray(parsed)) crew = parsed.map(String).filter(Boolean);
+        } catch {
+          crew = [];
+        }
+      }
+      for (let i = 0; i < crew.length; i++) {
+        ctx.summonMinionInRecruit(ctx.player, crew[i], false);
+        ctx.addMinionToHand(ctx.player, crew[i], false, { allowOverflow: true });
       }
     },
   },
@@ -600,14 +643,61 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_805',
     activateCost: 2,
     onActivate: (ctx, self) => {
-      const spells = ctx.catalog.tavernSpells.filter((s) => s.techLevel <= ctx.player.tavernTier && isSpellLegalForLobby(s.id, ctx.state.activeTribes));
-      const sp = pickRandom(ctx.rng, spells);
-      for (let i = 0; i < scale(1, self.isGolden); i++) {
-        const m = ctx.createMinion('BG22_403', false, { baseAttack: 1, baseHealth: 1 });
-        ctx.addCardToHand(ctx.player, { uid: ctx.nextUid('h'), kind: 'MINION', cardId: m.cardId, cost: 3, minion: m });
-        if (sp) ctx.addSpellToHand(ctx.player, sp.id);
+      const count = scale(1, self.isGolden);
+      let queued = 0;
+      for (let i = 0; i < count; i++) {
+        const opts = buildDiscoverSpellOptions(ctx.state, ctx.catalog, ctx.player.tavernTier, 3);
+        if (opts.length > 0) {
+          ctx.enqueueChoice(ctx.player, {
+            kind: 'DISCOVER_SPELL',
+            title: '时空扭曲真菌学家：发现一张酒馆法术教给 1/1 鱼人',
+            sourceCardId: self.cardId,
+            sourceName: '时空扭曲真菌学家',
+            options: opts,
+            effectKey: 'TW_MYCOLOGIST_TEACH',
+          });
+          queued++;
+        }
       }
-      return true;
+      return queued > 0;
+    },
+  },
+  BG37_Giant_805t: { // 真菌学徒 (1/1 鱼人): 战吼：施放被教会的酒馆法术
+    id: 'BG37_Giant_805t',
+    onBattlecry: (ctx, self, targetUid) => {
+      let ids: string[] = [];
+      if (typeof self.customData.taughtSpellIdsJson === 'string') {
+        try {
+          const parsed = JSON.parse(self.customData.taughtSpellIdsJson);
+          if (Array.isArray(parsed)) ids = parsed.map(String).filter(Boolean);
+        } catch {
+          ids = [];
+        }
+      } else if (typeof self.customData.taughtSpellId === 'string' && self.customData.taughtSpellId) {
+        ids = [self.customData.taughtSpellId];
+      }
+      if (ids.length === 0) return;
+      const times = self.isGolden && ids.length === 1 ? 2 : 1;
+      for (let t = 0; t < times; t++) {
+        for (const spId of ids) {
+          const req = ctx.registry.spells[spId]?.needsTarget;
+          let resolvedTarget: string | undefined = targetUid;
+          if (req && req !== 'none') {
+            if (!isValidTarget(ctx.player, req, resolvedTarget, ctx.catalog)) {
+              if (hasAnyValidTarget(ctx.player, req, ctx.catalog)) {
+                const boardHit = ctx.player.board.find((m) => isValidTarget(ctx.player, req, m.uid, ctx.catalog));
+                const shopHit = ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion && isValidTarget(ctx.player, req, o.minion.uid, ctx.catalog));
+                resolvedTarget = boardHit?.uid ?? shopHit?.minion?.uid;
+              } else {
+                resolvedTarget = undefined;
+              }
+            }
+          } else {
+            resolvedTarget = undefined;
+          }
+          ctx.castSpellEffect(ctx.player, spId, resolvedTarget, false);
+        }
+      }
     },
   },
   BG34_Giant_017: { // 时空扭曲寻宝鱼人: 嘲讽，亡语随机使手牌随从+10/+10并召唤

@@ -256,8 +256,15 @@ export function returnEliminatedPlayerToPools(state: GameState, player: PlayerSt
     }
   }
   for (const h of player.hand) {
-    if (h.kind === 'MINION' && h.minion && !h.minion.isToken) {
-      returnMinionToPool(state, h.minion.cardId, h.minion.isGolden ? 3 : 1);
+    if (h.kind === 'MINION' && h.minion) {
+      if (!h.minion.isToken) {
+        returnMinionToPool(state, h.minion.cardId, h.minion.isGolden ? 3 : 1);
+      }
+      if (h.minion.magneticAttachments) {
+        for (const att of h.minion.magneticAttachments) {
+          returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+        }
+      }
     }
   }
   for (const offer of player.shop) {

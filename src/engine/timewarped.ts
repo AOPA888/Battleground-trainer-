@@ -13,6 +13,7 @@ import type {
   TimewarpOffer,
   TimewarpedCardDef,
 } from './types';
+import { returnMinionToPool } from './pool';
 import { buildDiscoverMinionOptions, buildRecruitContext, isValidTarget, makeUid } from './recruit';
 import { applyTrinketOnPurchase, enqueueTrinketChoice } from './trinkets';
 
@@ -852,7 +853,7 @@ export function buyTimewarpOffer(
     }
   } else if (cardDef.kind === 'MINION') {
     const isEternusLocked =
-      player.heroId === 'BG37_HERO_301' && state.turn === 1 && !player.heroPowerCustomData.eternusUnlocked;
+      getEffectiveHeroId(player) === 'BG37_HERO_301' && state.turn === 1 && !player.heroPowerCustomData.eternusUnlocked;
     // Official rule: Timewarped purchases temporarily bypass the 10-card hand limit!
     ctx.addMinionToHand(player, cardDef.id, false, {
       checkTriple: true,
@@ -862,7 +863,7 @@ export function buyTimewarpOffer(
     ctx.log(`⏳ 时空购买随从：${cardDef.name}（-${cost} 时光标记${isEternusLocked ? '，已锁定至花费45铸币' : ''}）`);
   } else {
     const isEternusLocked =
-      player.heroId === 'BG37_HERO_301' && state.turn === 1 && !player.heroPowerCustomData.eternusUnlocked;
+      getEffectiveHeroId(player) === 'BG37_HERO_301' && state.turn === 1 && !player.heroPowerCustomData.eternusUnlocked;
     // Cast-on-purchase spells vs hand spells
     if (cardDef.id === 'BG34_Treasure_300') {
       player.persistentData.bonusNextTimewarpChronum =
@@ -1182,7 +1183,16 @@ export function resolveTimewarpChoice(
   effectKey: string,
   option: ChoiceOption,
   effectData?: Record<string, number | string | boolean>,
+  allOptions?: ChoiceOption[],
 ): boolean {
+  const returnUnchosen = () => {
+    if (!allOptions) return;
+    for (const other of allOptions) {
+      if (other.id !== option.id && other.cardId && other.kind === 'MINION') {
+        returnMinionToPool(ctx.state, other.cardId, 1);
+      }
+    }
+  };
   if (effectKey === 'LESSER_TRINKET_PICK' || effectKey === 'MAJOR_TRINKET_PICK') {
     applyTrinketOnPurchase(ctx, option.id, Number(effectData?.discount ?? 0));
     return true;
@@ -1277,18 +1287,26 @@ export function resolveTimewarpChoice(
   }
 
   if (effectKey === 'TW_DISCOVER_DARK_GIFT' && option.cardId) {
-    const m = ctx.addMinionToHand(ctx.player, option.cardId, false, { checkTriple: true, allowOverflow: true });
+    returnUnchosen();
+    const isGoldenNoReward = Boolean(effectData?.goldenNoReward);
+    const m = ctx.addMinionToHand(ctx.player, option.cardId, isGoldenNoReward, {
+      checkTriple: !isGoldenNoReward,
+      allowOverflow: true,
+      overrides: isGoldenNoReward ? { grantsTripleReward: false } : undefined,
+    });
     const giftId = typeof option.customPayload?.darkGiftId === 'string' ? option.customPayload.darkGiftId : undefined;
     if (m) applyDarkGiftToMinion(ctx, m, giftId);
     return true;
   }
 
   if (effectKey === 'TW_DISCOVER_T7' && option.cardId) {
+    returnUnchosen();
     ctx.addMinionToHand(ctx.player, option.cardId, false, { checkTriple: true, allowOverflow: true });
     return true;
   }
 
   if (effectKey === 'TW_DISCOVER_DR_REBORN' && option.cardId) {
+    returnUnchosen();
     const added = ctx.addMinionToHand(ctx.player, option.cardId, false, {
       checkTriple: false,
       allowOverflow: true,
@@ -1303,6 +1321,68 @@ export function resolveTimewarpChoice(
       });
       ctx.checkAndResolveTriple(ctx.player, option.cardId);
     }
+    return true;
+  }
+
+  if (effectKey === 'TW_MYCOLOGIST_TEACH' && option.cardId) {
+    const spDef = ctx.catalog.spellById[option.cardId] ?? ctx.catalog.timewarpedSpellById[option.cardId];
+    const spName = spDef?.name ?? option.label;
+    ctx.addMinionToHand(ctx.player, 'BG37_Giant_805t', false, {
+      checkTriple: true,
+      allowOverflow: true,
+      overrides: {
+        baseAttack: 1,
+        baseHealth: 1,
+        racesOverride: ['MURLOC'],
+        nameOverride: '真菌学徒',
+        customData: { taughtSpellIdsJson: JSON.stringify([option.cardId]) },
+      },
+    });
+    ctx.log(`时空扭曲真菌学家：教会了 1/1 鱼人【${spName}】！`);
+    return true;
+  }
+
+  if (effectKey === 'TW_NELLY_CREW' && option.cardId) {
+    const shipUid = typeof effectData?.shipUid === 'string' ? effectData.shipUid : '';
+    const ship =
+      (shipUid ? findMinionByUid(ctx.player, shipUid) : null) ??
+      ctx.player.board.find((m) => m.cardId === 'BG34_Giant_074t');
+    if (ship) {
+      let crew: string[] = [];
+      if (typeof ship.customData.nellyCrewJson === 'string') {
+        try {
+          const parsed = JSON.parse(ship.customData.nellyCrewJson);
+          if (Array.isArray(parsed)) crew = parsed.map(String).filter(Boolean);
+        } catch {
+          crew = [];
+        }
+      }
+      crew.push(option.cardId);
+      ship.customData.nellyCrewJson = JSON.stringify(crew);
+      ctx.log(`时空扭曲奈利的船：${option.label} 登船成为船员（当前 ${crew.length} 名）！`);
+    }
+    return true;
+  }
+
+  if (effectKey === 'TRINKET_DISCOVER_30_30' && option.cardId) {
+    returnUnchosen();
+    ctx.addMinionToHand(ctx.player, option.cardId, false, {
+      checkTriple: true,
+      allowOverflow: true,
+      overrides: { baseAttack: 30, baseHealth: 30 },
+    });
+    ctx.log(`旅店老板的炉火：获取了 30/30 的 ${option.label}！`);
+    return true;
+  }
+
+  if (effectKey === 'TRINKET_POCKET_FACTORY_PICK' && option.cardId) {
+    returnUnchosen();
+    const pocketKey = String(effectData?.pocketKey ?? '');
+    if (pocketKey) {
+      ctx.player.persistentData[`pocketFactory_${pocketKey}`] = option.cardId;
+    }
+    ctx.addMinionToHand(ctx.player, option.cardId, false, { checkTriple: true, allowOverflow: true });
+    ctx.log(`口袋工厂：选择了 ${option.label}，之后每回合开始获取一张复制！`);
     return true;
   }
 

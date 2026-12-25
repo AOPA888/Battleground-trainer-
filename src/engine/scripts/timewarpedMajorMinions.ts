@@ -98,8 +98,8 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   // 1. 时空扭曲融合巨怪: 圣盾。嘲讽。风怒。烈毒。亡语：召唤两个1/1的植物。
   BG37_Giant_900: {
     id: 'BG37_Giant_900',
-    onDeathrattle: (ctx, self) => {
-      const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
+    onDeathrattle: (ctx, self, insertIdx) => {
+      const idx = insertIdx ?? Math.max(0, ctx.friendlyBoard.findIndex((m) => m.uid === self.uid));
       const count = scale(2, self.isGolden);
       for (let i = 0; i < count; i++) {
         const s = ctx.summonAt(ctx.side, PLANT_TOKEN_ID, Math.max(0, idx) + i, false);
@@ -248,8 +248,8 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   // 13. 时空扭曲看管者: 亡语：召唤五个1/1的骷髅。每有一个放不下的骷髅，使你的亡灵在本局对战中获得+1攻击力。
   BG34_Giant_618: {
     id: 'BG34_Giant_618',
-    onDeathrattle: (ctx, self) => {
-      const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
+    onDeathrattle: (ctx, self, insertIdx) => {
+      const idx = insertIdx ?? Math.max(0, ctx.friendlyBoard.findIndex((m) => m.uid === self.uid));
       const count = self.isGolden ? 10 : 5;
       const atkPerOverflow = 1;
       let overflow = 0;
@@ -1096,10 +1096,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   // 65. 时空扭曲复制者: 亡语：弃掉你最右边的2张牌以召唤一个时空扭曲复制者。
   BG37_515: {
     id: 'BG37_515',
-    onDeathrattle: (ctx, self) => {
+    onDeathrattle: (ctx, self, insertIdx) => {
       const hand = ctx.getPlayerHand(ctx.side);
       if (hand.length < 2) return;
-      const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
+      const idx = insertIdx ?? Math.max(0, ctx.friendlyBoard.findIndex((m) => m.uid === self.uid));
       hand.splice(hand.length - 2, 2);
       ctx.summonAt(ctx.side, 'BG37_515', Math.max(0, idx), self.isGolden);
     },
@@ -1386,9 +1386,9 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   // 83. 时空扭曲海浪剃刀号: 亡语：召唤并获取4个随机海盗。
   BG34_Giant_328: {
     id: 'BG34_Giant_328',
-    onDeathrattle: (ctx, self) => {
-      const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
-      const pirates = ctx.catalog.minions.filter((m) => m.races.includes('PIRATE'));
+    onDeathrattle: (ctx, self, insertIdx) => {
+      const idx = insertIdx ?? Math.max(0, ctx.friendlyBoard.findIndex((m) => m.uid === self.uid));
+      const pirates = ctx.catalog.minions.filter((m) => m.races.includes('PIRATE') || m.races.includes('ALL'));
       for (let i = 0; i < scale(4, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pirates);
         if (!p) continue;
@@ -1497,8 +1497,8 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG34_Giant_331: {
     id: 'BG34_Giant_331',
     onDeathrattle: (ctx, self, deathIndex) => {
-      const idx = ctx.friendlyBoard.findIndex((m) => m.uid === self.uid);
-      const adj = [ctx.friendlyBoard[idx - 1], ctx.friendlyBoard[idx + 1]].filter(
+      const idx = Math.max(0, deathIndex ?? 0);
+      const adj = [ctx.friendlyBoard[idx - 1], ctx.friendlyBoard[idx]].filter(
         (m): m is MinionInstance => !!m && m.cardId !== 'BG34_Giant_331' && !!_twMajorAllScriptsRef[m.cardId]?.onDeathrattle,
       );
       if (adj.length === 0) return;

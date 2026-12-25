@@ -48,7 +48,7 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
             discoverTier: Math.min(6, ctx.player.tavernTier + 1),
             nameOverride: '三连奖励',
             textOverride: `发现一个等级 ${Math.min(6, ctx.player.tavernTier + 1)} 的随从。`,
-          });
+          }, { allowOverflow: true });
         }
       }
     },
@@ -73,15 +73,17 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG36_354',
     activateCost: 2,
     onActivate: (ctx, self) => {
+      if (ctx.player.hand.length >= 10) return false;
       const mOffers = ctx.player.shop.filter((o) => o.kind === 'MINION' && o.minion);
       if (mOffers.length === 0) return false;
       mOffers.sort((a, b) => {
-        const aa = (a.minion?.baseAttack ?? 0) + (a.minion?.permanentEnchantments.reduce((s, e) => s + e.attack, 0) ?? 0);
-        const ba = (b.minion?.baseAttack ?? 0) + (b.minion?.permanentEnchantments.reduce((s, e) => s + e.attack, 0) ?? 0);
+        const aa = a.minion ? computeEffectiveStats(a.minion, ctx.player, [], false, ctx.catalog).attack : 0;
+        const ba = b.minion ? computeEffectiveStats(b.minion, ctx.player, [], false, ctx.catalog).attack : 0;
         return ba - aa;
       });
       const stolenList = mOffers.slice(0, scale(1, self.isGolden));
       for (const stolen of stolenList) {
+        if (ctx.player.hand.length >= 10) break;
         const sIdx = ctx.player.shop.indexOf(stolen);
         if (sIdx >= 0) ctx.player.shop.splice(sIdx, 1);
         if (stolen.minion) {
@@ -101,7 +103,7 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
   // T2: 耐心的侦查员 (1/1) 出售时：发现一个等级1的随从。（每回合都会提升！）
   BG24_715: {
     id: 'BG24_715',
-    onStartOfTurn: (_ctx, self) => {
+    onEndOfTurn: (_ctx, self) => {
       self.customData.scoutTier = Math.min(6, Number(self.customData.scoutTier ?? 1) + 1);
     },
     onSell: (ctx, self) => {
@@ -262,9 +264,9 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
       const seen = new Set<string>();
       for (const m of ctx.player.board) {
         const races = getMinionRaces(m, ctx.catalog);
-        const match = races.find((r) => r !== 'NEUTRAL' && !seen.has(r));
+        const match = races.find((r) => r !== 'NEUTRAL' && (r === 'ALL' || !seen.has(r)));
         if (match) {
-          seen.add(match);
+          if (match !== 'ALL') seen.add(match);
           addPermBuff(ctx, m, curA, curH, '多面乐师');
         }
       }
@@ -294,14 +296,14 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG28_303',
     needsTarget: 'friendly_undead',
     onBattlecry: (ctx, _self, targetUid) => {
-      const target =
-        (targetUid ? ctx.player.board.find((m) => m.uid === targetUid && hasTribe(m, 'UNDEAD', ctx.catalog)) : null) ??
-        ctx.player.board.find((m) => hasTribe(m, 'UNDEAD', ctx.catalog));
+      const target = targetUid
+        ? ctx.player.board.find((m) => m.uid === targetUid && hasTribe(m, 'UNDEAD', ctx.catalog))
+        : null;
       if (!target) return;
       const ok = ctx.destroyFriendlyMinionInRecruit(ctx.player, target.uid, '变装盗墓贼');
       if (!ok) return;
       for (let i = 0; i < scale(1, _self.isGolden); i++) {
-        ctx.addMinionToHand(ctx.player, target.cardId, false);
+        ctx.addMinionToHand(ctx.player, target.cardId, target.isGolden);
       }
     },
   },
@@ -387,7 +389,8 @@ export const NEUTRAL_SCRIPTS: Record<string, MinionScript> = {
   BG22_402: {
     id: 'BG22_402',
     onStartOfCombat: (ctx, self) => {
-      const tribes = Math.max(1, getDistinctTribeCount(ctx.friendlyBoard, ctx.catalog));
+      const tribes = getDistinctTribeCount(ctx.friendlyBoard, ctx.catalog);
+      if (tribes <= 0) return;
       const mult = scale(1, self.isGolden);
       const b = 5 * mult * tribes;
       ctx.addCombatBuff(ctx.side, self, b, b, '螳螂妖女皇');

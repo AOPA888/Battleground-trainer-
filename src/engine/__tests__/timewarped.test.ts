@@ -13,8 +13,11 @@ import {
   startRecruitTurn,
 } from '../match';
 import { isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
-import { buildRecruitContext, makeUid, playHandCard, useHeroPower } from '../recruit';
+import { formatDenathriusHeroPowerText } from '../quests';
+import { activateMinionAbility, buildRecruitContext, makeUid, playHandCard, resolvePendingChoice, useHeroPower } from '../recruit';
 import { createRngState } from '../rng';
+import { applyTrinketOnPurchase, runTrinketsStartOfTurn } from '../trinkets';
+import { getDynamicMinionText } from '../dynamicCardText';
 import { M1_SCRIPT_REGISTRY } from '../scripts';
 import {
   buyTimewarpOffer,
@@ -439,5 +442,244 @@ describe('Season 15 Timewarped Tavern & Tier 7', () => {
     for (const url of urls) {
       expect(url.endsWith('.mp3')).toBe(true);
     }
+  });
+
+  it('persists Denathrius combat quest progress (deaths & attacks), updates tooltip live, counts Magnetic play, and copies buffed Evil Twin stats', () => {
+    const { state, catalog, human } = makeTwMatch({
+      seed: 909,
+      heroId: 'BG24_HERO_100',
+      activeTribes: ['BEAST', 'DEMON', 'ELEMENTAL', 'MECHANICAL', 'PIRATE'],
+    });
+    const findHumanOpp = () => {
+      const pr = state.pairings.find((x) => x.playerAId === human.id || x.playerBId === human.id)!;
+      const oppId = pr.playerAId === human.id ? pr.playerBId : pr.playerAId;
+      return state.players.find((p) => p.id === oppId)!;
+    };
+    const opp = findHumanOpp();
+
+    // 1) FRIENDLY_DEATH quest (BG24_Quest_124 推演凶案)
+    human.persistentData.denathriusQuestId = 'BG24_Quest_124';
+    human.persistentData.denathriusQuestTarget = 2;
+    human.persistentData.denathriusQuestProgress = 0;
+    human.persistentData.denathriusPendingRewardId = 'BG24_Reward_361';
+    human.persistentData.denathriusQuestDone = false;
+    human.armor = 100;
+    human.board = [
+      createMinionInstance(makeUid(state, 'a'), catalog, 'BG_LOE_077', false, { baseAttack: 1, baseHealth: 1 }),
+      createMinionInstance(makeUid(state, 'b'), catalog, 'BG_LOE_077', false, { baseAttack: 1, baseHealth: 1 }),
+    ];
+    opp.board = [createMinionInstance(makeUid(state, 'o'), catalog, 'BG_LOE_077', false, { baseAttack: 20, baseHealth: 50 })];
+
+    endHumanRecruitAndRunCombats(state, catalog, M1_SCRIPT_REGISTRY);
+    expect(Number(human.persistentData.denathriusCombatDeaths ?? 0)).toBeGreaterThanOrEqual(2);
+    expect(formatDenathriusHeroPowerText(human)).toContain('还剩 0');
+
+    finishCombatAndAdvanceTurn(state, catalog, M1_SCRIPT_REGISTRY, runAiRecruitTurn);
+    expect(human.persistentData.denathriusQuestDone).toBe(true);
+    expect(human.persistentData.denathriusRewardId).toBe('BG24_Reward_361');
+    expect(Number(human.persistentData.questVaultGold ?? 0)).toBe(1);
+
+    // 2) ATTACK quest (BG24_Quest_352 案情破局)
+    human.persistentData.denathriusQuestId = 'BG24_Quest_352';
+    human.persistentData.denathriusQuestTarget = 1;
+    human.persistentData.denathriusQuestProgress = 0;
+    human.persistentData.denathriusPendingRewardId = 'BG24_Reward_312';
+    human.persistentData.denathriusQuestDone = false;
+    human.persistentData.denathriusRewardId = '';
+    human.board = [createMinionInstance(makeUid(state, 'a2'), catalog, 'BG_LOE_077', false, { baseAttack: 5, baseHealth: 5 })];
+    const nextOpp = findHumanOpp();
+    nextOpp.board = [createMinionInstance(makeUid(state, 'o2'), catalog, 'BG_LOE_077', false, { baseAttack: 1, baseHealth: 30 })];
+
+    endHumanRecruitAndRunCombats(state, catalog, M1_SCRIPT_REGISTRY);
+    expect(Number(human.persistentData.denathriusCombatAttacks ?? 0)).toBeGreaterThanOrEqual(1);
+    finishCombatAndAdvanceTurn(state, catalog, M1_SCRIPT_REGISTRY, runAiRecruitTurn);
+    expect(human.persistentData.denathriusQuestDone).toBe(true);
+    expect(human.persistentData.denathriusRewardId).toBe('BG24_Reward_312');
+
+    // 3) Magnetic play advances BG24_Quest_311 (PLAY_MINION)
+    human.pendingChoices = [];
+    human.persistentData.denathriusQuestId = 'BG24_Quest_311';
+    human.persistentData.denathriusQuestTarget = 2;
+    human.persistentData.denathriusQuestProgress = 0;
+    human.persistentData.denathriusQuestDone = false;
+    const mechHost = createMinionInstance(makeUid(state, 'mh'), catalog, catalog.minions.find((m) => m.races.includes('MECHANICAL'))!.id, false);
+    const magDef = catalog.minions.find((m) => m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC'))!;
+    const magMinion = createMinionInstance(makeUid(state, 'mm'), catalog, magDef.id, false);
+    const magHandUid = makeUid(state, 'mhnd');
+    human.board = [mechHost];
+    human.hand.push({ uid: magHandUid, kind: 'MINION', cardId: magDef.id, cost: 0, minion: magMinion });
+    const playRes = playHandCard(state, human, magHandUid, catalog, M1_SCRIPT_REGISTRY, { magneticHostUid: mechHost.uid });
+    expect(playRes.ok).toBe(true);
+    expect(human.persistentData.denathriusQuestProgress).toBe(1);
+
+    // 4) Recruit-phase friendly destruction advances BG24_Quest_124 (FRIENDLY_DEATH)
+    human.persistentData.denathriusQuestId = 'BG24_Quest_124';
+    human.persistentData.denathriusQuestTarget = 5;
+    human.persistentData.denathriusQuestProgress = 0;
+    human.persistentData.denathriusQuestDone = false;
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    rCtx.destroyFriendlyMinionInRecruit(human, mechHost.uid, '测试消灭');
+    expect(human.persistentData.denathriusQuestProgress).toBe(1);
+
+    // 5) Evil Twin (BG24_Reward_111) copies buffed effective stats (not just base stats)
+    human.persistentData.denathriusRewardId = 'BG24_Reward_111';
+    const smallBase = createMinionInstance(makeUid(state, 'et1'), catalog, 'BG_LOE_077', false, { baseAttack: 2, baseHealth: 3 });
+    smallBase.permanentEnchantments.push({ id: makeUid(state, 'eb'), sourceName: 'test', attack: 20, health: 40 });
+    const largerBase = createMinionInstance(makeUid(state, 'et2'), catalog, 'BG_LOE_077', false, { baseAttack: 5, baseHealth: 10 });
+    human.board = [largerBase, smallBase];
+    const etOpp = state.players[1];
+    etOpp.board = [createMinionInstance(makeUid(state, 'eto'), catalog, 'BG_LOE_077', false, { baseAttack: 1, baseHealth: 1 })];
+    const etRes = simulateCombat(human, etOpp, catalog, M1_SCRIPT_REGISTRY, createRngState(1234), 8, 8, { recordEvents: true });
+    const twinEv = etRes.events.find((e) => e.type === 'START_OF_COMBAT' || e.type === 'SUMMON');
+    expect(twinEv).toBeDefined();
+    const summonedTwin = etRes.events.find((e) => e.type === 'SUMMON')?.boardA.find((m) => m.attack === 22 && m.maxHealth === 43);
+    expect(summonedTwin).toBeDefined();
+  });
+
+  it('persists Champion of Sargeras tavern buff and Timewarped Busker gold from combat, and clears one-shot hero power flags', () => {
+    const { state, catalog, human } = makeTwMatch({
+      seed: 1010,
+      heroId: 'TB_BaconShop_HERO_45', // Rafaam
+      activeTribes: ['BEAST', 'DEMON', 'ELEMENTAL', 'MECHANICAL', 'PIRATE'],
+    });
+    const opp = state.players[1];
+
+    // 1) 萨格拉斯的勇士 (BG27_016) & 时空扭曲卖艺者 (BG34_Giant_001) deathrattles persist back to player
+    const sarg = createMinionInstance(makeUid(state, 'sg'), catalog, 'BG27_016', false, { baseAttack: 1, baseHealth: 1 });
+    const busker = createMinionInstance(makeUid(state, 'bk'), catalog, 'BG34_Giant_001', false, { baseAttack: 1, baseHealth: 1 });
+    human.board = [sarg, busker];
+    opp.board = [createMinionInstance(makeUid(state, 'oe'), catalog, 'BG_LOE_077', false, { baseAttack: 50, baseHealth: 50 })];
+    human.heroPowerCustomData.rafaamActive = true;
+
+    const cRes = simulateCombat(human, opp, catalog, M1_SCRIPT_REGISTRY, createRngState(42), 8, 8, { recordEvents: false });
+    expect(cRes.tavernBuffDeltaA).toEqual({ attack: 12, health: 12 });
+    expect(cRes.bonusGoldNextTurnDeltaA).toBe(1);
+
+    // Apply via endHumanRecruitAndRunCombats and confirm tavernBuff & bonusGoldNextTurn survive into next recruit turn
+    const pairOpp = state.players.find((p) => p.id === (state.pairings.find((pr) => pr.playerAId === human.id)?.playerBId ?? state.pairings.find((pr) => pr.playerBId === human.id)?.playerAId))!;
+    pairOpp.board = [createMinionInstance(makeUid(state, 'pe'), catalog, 'BG_LOE_077', false, { baseAttack: 50, baseHealth: 50 })];
+    human.board = [
+      createMinionInstance(makeUid(state, 'sg2'), catalog, 'BG27_016', false, { baseAttack: 1, baseHealth: 1 }),
+      createMinionInstance(makeUid(state, 'bk2'), catalog, 'BG34_Giant_001', false, { baseAttack: 1, baseHealth: 1 }),
+    ];
+    human.heroPowerCustomData.rafaamActive = true;
+    human.heroPowerCustomData.yshaarjReady = true;
+    human.heroPowerCustomData.brukanElem = 'fire';
+    human.heroPowerCustomData.tavishCardId = 'BG_LOE_077';
+    human.heroPowerCustomData.teronTargetUid = 'foo';
+    human.tavernBuffAttack = 0;
+    human.tavernBuffHealth = 0;
+    human.bonusGoldNextTurn = 0;
+    human.armor = 100;
+
+    endHumanRecruitAndRunCombats(state, catalog, M1_SCRIPT_REGISTRY);
+    expect(human.tavernBuffAttack).toBe(12);
+    expect(human.tavernBuffHealth).toBe(12);
+    expect(human.bonusGoldNextTurn).toBe(1);
+
+    finishCombatAndAdvanceTurn(state, catalog, M1_SCRIPT_REGISTRY, runAiRecruitTurn);
+    expect(human.heroPowerCustomData.rafaamActive).toBeUndefined();
+    expect(human.heroPowerCustomData.yshaarjReady).toBeUndefined();
+    expect(human.heroPowerCustomData.brukanElem).toBeUndefined();
+    expect(human.heroPowerCustomData.tavishCardId).toBeUndefined();
+    expect(human.heroPowerCustomData.teronTargetUid).toBeUndefined();
+    // Bonus gold was added to current turn gold
+    expect(human.gold).toBe(human.maxGold + 1);
+  });
+
+  it('uses real Discover for Timewarped Mycologist (BG37_Giant_805), Nelly ship (BG34_Giant_074t), and Discover Trinkets', () => {
+    const { state, catalog, human } = makeTwMatch({
+      seed: 1212,
+      activeTribes: ['BEAST', 'DEMON', 'ELEMENTAL', 'MURLOC', 'PIRATE'],
+    });
+    human.tavernTier = 5;
+    human.gold = 20;
+
+    // 1) 时空扭曲真菌学家 (BG37_Giant_805): Golden activation enqueues 2 DISCOVER_SPELL choices, gives 1/1 BG37_Giant_805t
+    const myco = createMinionInstance(makeUid(state, 'myco'), catalog, 'BG37_Giant_805', true);
+    human.board = [myco];
+    human.hand = [];
+    human.pendingChoices = [];
+    const actRes = activateMinionAbility(state, human, myco.uid, catalog, M1_SCRIPT_REGISTRY);
+    expect(actRes.ok).toBe(true);
+    expect(human.pendingChoices.length).toBe(2);
+    expect(human.pendingChoices[0].kind).toBe('DISCOVER_SPELL');
+    expect(human.pendingChoices[0].effectKey).toBe('TW_MYCOLOGIST_TEACH');
+    const chosenSpellId = human.pendingChoices[0].options[0].cardId!;
+    const chosenSpellName = catalog.spellById[chosenSpellId].name;
+    resolvePendingChoice(state, human, human.pendingChoices[0].options[0].id, catalog, M1_SCRIPT_REGISTRY);
+    const secondSpellOpt = human.pendingChoices[0].options[0];
+    resolvePendingChoice(state, human, secondSpellOpt.id, catalog, M1_SCRIPT_REGISTRY);
+
+    const apprentice = human.hand.find((h) => h.cardId === 'BG37_Giant_805t');
+    expect(apprentice).toBeDefined();
+    expect(apprentice!.minion!.baseAttack).toBe(1);
+    expect(apprentice!.minion!.baseHealth).toBe(1);
+    expect(human.hand.some((h) => h.cardId === 'BG22_403')).toBe(false);
+    expect(getDynamicMinionText(apprentice!.minion!, human, catalog, '')).toContain(chosenSpellName);
+
+    const beforeCastCount = Number(human.persistentData.totalTavernSpellsCast ?? 0);
+    const playAppRes = playHandCard(state, human, apprentice!.uid, catalog, M1_SCRIPT_REGISTRY);
+    expect(playAppRes.ok).toBe(true);
+    expect(Number(human.persistentData.totalTavernSpellsCast ?? 0)).toBeGreaterThan(beforeCastCount);
+
+    // 2) 时空扭曲奈利的船 (BG34_Giant_074t): onStartOfTurn discovers 2 Pirates when Golden, deathrattle summons exact boarded crew
+    const ship = createMinionInstance(makeUid(state, 'ship'), catalog, 'BG34_Giant_074t', true);
+    human.board = [ship];
+    human.pendingChoices = [];
+    const rCtx = buildRecruitContext(state, human, catalog, M1_SCRIPT_REGISTRY);
+    M1_SCRIPT_REGISTRY.minions.BG34_Giant_074t.onStartOfTurn!(rCtx, ship);
+    expect(human.pendingChoices.length).toBe(2);
+    expect(human.pendingChoices[0].effectKey).toBe('TW_NELLY_CREW');
+    const p1Id = human.pendingChoices[0].options[0].cardId!;
+    resolvePendingChoice(state, human, human.pendingChoices[0].options[0].id, catalog, M1_SCRIPT_REGISTRY);
+    const p2Id = human.pendingChoices[0].options[0].cardId!;
+    resolvePendingChoice(state, human, human.pendingChoices[0].options[0].id, catalog, M1_SCRIPT_REGISTRY);
+    expect(getDynamicMinionText(ship, human, catalog, '船')).toContain('已登船海盗（2）');
+
+    const opp = state.players[1];
+    opp.board = [createMinionInstance(makeUid(state, 'no'), catalog, 'BG_LOE_077', false, { baseAttack: 50, baseHealth: 50 })];
+    const shipCombat = simulateCombat(human, opp, catalog, M1_SCRIPT_REGISTRY, createRngState(77), 8, 8, { recordEvents: false });
+    const spawnedIds = (shipCombat.generatedCardsA ?? []).map((c) => c.cardId);
+    expect(spawnedIds).toEqual([p1Id, p2Id]);
+
+    // 3) Trinkets: Book of Medivh (420t), Innkeeper's Hearth (362t), Wax Lance (309), Tickatus Sticker (707), Pocket Factory (361)
+    human.gold = 50;
+    human.pendingChoices = [];
+    expect(applyTrinketOnPurchase(rCtx, 'BG30_MagicItem_420t')).toBe(true);
+    expect(human.pendingChoices.length).toBe(2);
+    expect(human.pendingChoices[0].kind).toBe('DISCOVER_SPELL');
+    expect(human.pendingChoices[0].effectKey).toBe('DISCOVER_SPELL_KEEP');
+    human.pendingChoices = [];
+
+    expect(applyTrinketOnPurchase(rCtx, 'BG32_MagicItem_362t')).toBe(true);
+    expect(human.pendingChoices.length).toBe(2);
+    expect(human.pendingChoices[0].effectKey).toBe('TRINKET_DISCOVER_30_30');
+    const pickedT6 = human.pendingChoices[0].options[0];
+    resolvePendingChoice(state, human, pickedT6.id, catalog, M1_SCRIPT_REGISTRY);
+    const t6Hand = human.hand.find((h) => h.cardId === pickedT6.cardId && h.minion?.baseAttack === 30 && h.minion?.baseHealth === 30);
+    expect(t6Hand).toBeDefined();
+    human.pendingChoices = [];
+
+    expect(applyTrinketOnPurchase(rCtx, 'BG36_MagicItem_309')).toBe(true);
+    expect(human.pendingChoices.length).toBe(1);
+    expect(human.pendingChoices[0].effectKey).toBe('TW_DISCOVER_DARK_GIFT');
+    expect(human.pendingChoices[0].options.every((o) => catalog.tier7ById[o.cardId ?? ''] !== undefined)).toBe(true);
+    human.pendingChoices = [];
+
+    expect(applyTrinketOnPurchase(rCtx, 'BG30_MagicItem_707')).toBe(true);
+    expect(human.pendingChoices.length).toBe(1);
+    expect(human.pendingChoices[0].kind).toBe('DARKMOON_PRIZE');
+    human.pendingChoices = [];
+
+    expect(applyTrinketOnPurchase(rCtx, 'BG32_MagicItem_361')).toBe(true);
+    expect(human.pendingChoices.length).toBe(1);
+    expect(human.pendingChoices[0].effectKey).toBe('TRINKET_POCKET_FACTORY_PICK');
+    const factoryOpt = human.pendingChoices[0].options[0];
+    resolvePendingChoice(state, human, factoryOpt.id, catalog, M1_SCRIPT_REGISTRY);
+    human.hand = [];
+    human.lesserTrinketId = 'BG32_MagicItem_361';
+    runTrinketsStartOfTurn(rCtx);
+    expect(human.hand.some((h) => h.cardId === factoryOpt.cardId)).toBe(true);
   });
 });

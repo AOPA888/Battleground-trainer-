@@ -95,10 +95,10 @@ export const M1_SCRIPT_REGISTRY: CardScriptRegistry = {
     ...HERO_SCRIPTS_SPECIAL_6,
   },
   resolveChoice: (ctx, effectKey, option, effectData, allOptions) => {
-    if (resolveTimewarpChoice(ctx, effectKey, option, effectData)) return;
+    if (resolveTimewarpChoice(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveHeroChoice(ctx, effectKey, option, effectData, allOptions)) return;
-    if (resolveExtraHeroChoiceA(ctx, effectKey, option, effectData)) return;
-    if (resolveExtraHeroChoiceB(ctx, effectKey, option)) return;
+    if (resolveExtraHeroChoiceA(ctx, effectKey, option, effectData, allOptions)) return;
+    if (resolveExtraHeroChoiceB(ctx, effectKey, option, allOptions)) return;
     if (resolveSpecial6HeroChoice(ctx, effectKey, option)) return;
     if (resolveBeastChoice(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveDemonChoice(ctx, effectKey, option, effectData, allOptions)) return;

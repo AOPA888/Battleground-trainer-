@@ -1,5 +1,6 @@
 import { getActiveCatalog } from '../data/catalogLoader';
 import { simulateCombat } from '../engine/combat';
+import { reconstructGhostPlayer } from '../engine/match';
 import { createRngState } from '../engine/rng';
 import { M1_SCRIPT_REGISTRY } from '../engine/scripts';
 import type { OddsSimulationResult, PlayerState } from '../engine/types';
@@ -38,10 +39,11 @@ self.onmessage = (evt: MessageEvent<OddsWorkerRequest>) => {
 
   const hpA = playerA.health + playerA.armor;
   const hpB = playerB.health + playerB.armor;
+  const effectiveB = isGhost ? reconstructGhostPlayer(playerB, turn, catalog) : playerB;
 
   for (let i = 0; i < n; i++) {
     const rng = createRngState((seed + i * 2654435761) >>> 0);
-    const res = simulateCombat(playerA, playerB, catalog, M1_SCRIPT_REGISTRY, rng, turn, livingPlayerCount, {
+    const res = simulateCombat(playerA, effectiveB, catalog, M1_SCRIPT_REGISTRY, rng, turn, livingPlayerCount, {
       recordEvents: false,
       isGhost,
       activeTribes,
@@ -51,11 +53,11 @@ self.onmessage = (evt: MessageEvent<OddsWorkerRequest>) => {
     } else if (res.winnerId === playerA.id) {
       wins++;
       sumDmgDealt += res.cappedDamage;
-      if (!playerB.infiniteHealth && res.cappedDamage >= hpB) lethalWins++;
+      if (!isGhost && !playerB.infiniteHealth && !playerB.persistentData.iceBlockActive && res.cappedDamage >= hpB) lethalWins++;
     } else {
       losses++;
       sumDmgTaken += res.cappedDamage;
-      if (!playerA.infiniteHealth && res.cappedDamage >= hpA) lethalLosses++;
+      if (!playerA.infiniteHealth && !playerA.persistentData.iceBlockActive && res.cappedDamage >= hpA) lethalLosses++;
     }
   }
 

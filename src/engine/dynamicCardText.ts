@@ -1,4 +1,4 @@
-import { countDistinctBonusKeywords, lookupMinionDef } from './enchantments';
+import { countDistinctBonusKeywords, lookupMinionDef, lookupSpellDef } from './enchantments';
 import { formatDenathriusHeroPowerText } from './quests';
 import { formatSpecial6HeroPowerText } from './scripts/heroesSpecial6';
 import { getSpellStatBonus } from './scripts/helpers';
@@ -291,6 +291,35 @@ function getDynamicMinionCoreText(
       const cnt = sc(Number(cd.scoutCount ?? 1), g);
       return `当你出售本随从时，随机获取 ${cnt} 张等级7的随从牌。（每回合都会提升！）`;
     }
+    case 'BG37_Giant_805t': { // 真菌学徒（时空扭曲真菌学家教会）
+      let ids: string[] = [];
+      if (typeof cd.taughtSpellIdsJson === 'string') {
+        try {
+          const parsed = JSON.parse(cd.taughtSpellIdsJson);
+          if (Array.isArray(parsed)) ids = parsed.map(String).filter(Boolean);
+        } catch {
+          ids = [];
+        }
+      }
+      if (ids.length === 0) return baseText;
+      const names = ids.map((id) => lookupSpellDef(catalog, id)?.name ?? id);
+      const twiceNote = g && ids.length === 1 ? '（触发两次）' : '';
+      return `战吼：施放 ${names.join('、')}${twiceNote}。`;
+    }
+    case 'BG34_Giant_074t': { // 时空扭曲奈利的船
+      let crew: string[] = [];
+      if (typeof cd.nellyCrewJson === 'string') {
+        try {
+          const parsed = JSON.parse(cd.nellyCrewJson);
+          if (Array.isArray(parsed)) crew = parsed.map(String).filter(Boolean);
+        } catch {
+          crew = [];
+        }
+      }
+      if (crew.length === 0) return baseText;
+      const names = crew.map((id) => lookupMinionDef(catalog, id)?.name ?? id);
+      return `${baseText}\n已登船海盗（${crew.length}）：${names.join('、')}`;
+    }
     case 'BG37_Giant_825': { // 时空扭曲盗墓贼
       const raw = typeof cd.copiedGraveSnapshotJson === 'string' ? cd.copiedGraveSnapshotJson : '';
       const cid = String(cd.copiedGraveCardId ?? '');
@@ -485,7 +514,7 @@ export function getDynamicHeroPowerText(
     const rem = Math.max(1, 3 - Number(hpData.chenEl ?? 0));
     return `在你使用3张元素牌后，升级酒馆所需的铸币减少（3）枚。（还剩 ${rem} 张！）`;
   }
-  if (heroId === 'TB_BaconShop_HERO_38') {
+  if (heroId === 'BG20_HERO_102' || heroId === 'TB_BaconShop_HERO_60') {
     const rem = Number(hpData.buyCnt ?? 0);
     if (rem > 0) return `${baseText}（进度：${rem}）`;
   }

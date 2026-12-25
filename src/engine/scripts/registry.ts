@@ -65,7 +65,7 @@ export interface CombatContext {
   summonAt: (side: 'A' | 'B', cardId: string, index: number, isGolden?: boolean, overrides?: Partial<MinionInstance>) => MinionInstance | null;
   emit: (type: CombatEventType, textZh: string, extra?: { side?: 'A' | 'B'; actorUid?: string; targetUid?: string; value?: number }) => void;
   addPermanentDelta: (side: 'A' | 'B', delta: PermanentDelta) => void;
-  addCombatBuff: (side: 'A' | 'B', target: MinionInstance, atk: number, hp: number, sourceName: string, keywords?: Keyword[]) => void;
+  addCombatBuff: (side: 'A' | 'B', target: MinionInstance, atk: number, hp: number, sourceName: string, keywords?: Keyword[], skipRetain?: boolean) => void;
   dealDamageToMinion: (targetSide: 'A' | 'B', target: MinionInstance, amount: number, sourceSide: 'A' | 'B' | null, source: MinionInstance | null, isAttack: boolean) => void;
   grantRandomBonusKeywordInCombat: (side: 'A' | 'B', target: MinionInstance, sourceName: string) => Keyword | null;
   /** Enqueue generated card into player's hand for post-combat return (e.g. Rafaam, Deathrattle spells) */

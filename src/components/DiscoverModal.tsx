@@ -276,11 +276,19 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                 );
               }
               const fallbackArtId = opt.cardId || choice.sourceCardId || '';
+              const isTrinketChoice =
+                choice.effectKey === 'LESSER_TRINKET_PICK' || choice.effectKey === 'MAJOR_TRINKET_PICK';
+              const trCost = isTrinketChoice ? Math.max(0, Number(opt.cost ?? 0)) : 0;
+              const cannotAfford = isTrinketChoice && !!player && player.gold < trCost;
               return (
                 <div
                   key={opt.id}
                   className="hs-card hs-card-discover hs-card-hp-choice"
-                  onClick={() => onSelect(opt.id)}
+                  style={cannotAfford ? { opacity: 0.45, cursor: 'not-allowed', filter: 'grayscale(0.6)' } : undefined}
+                  onClick={() => {
+                    if (cannotAfford) return;
+                    onSelect(opt.id);
+                  }}
                 >
                   {fallbackArtId ? (
                     <div className="hs-discover-choice-medallion">
@@ -293,11 +301,28 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                     <span>{opt.label}</span>
                   </div>
                   <div className="hs-card-textbox">{opt.description}</div>
+                  {isTrinketChoice && (
+                    <div
+                      className="hs-card-tribe-plate spell-plate"
+                      style={cannotAfford ? { background: '#7f1d1d', color: '#fecaca' } : undefined}
+                    >
+                      {cannotAfford ? `铸币不足（${trCost}）` : `消耗 ${trCost} 铸币`}
+                    </div>
+                  )}
                 </div>
               );
             })}
           </div>
         )}
+
+        {(choice.effectKey === 'LESSER_TRINKET_PICK' || choice.effectKey === 'MAJOR_TRINKET_PICK') &&
+          !!player &&
+          choice.options.length > 0 &&
+          choice.options.every((o) => player.gold < Math.max(0, Number(o.cost ?? 0))) && (
+            <button className="btn-primary" style={{ padding: '7px 24px', borderRadius: 999 }} onClick={() => onSelect('__SKIP__')}>
+              铸币不足，跳过饰品
+            </button>
+          )}
 
         <button style={{ padding: '7px 26px', borderRadius: 999 }} onClick={() => setHidden(true)}>
           隐藏

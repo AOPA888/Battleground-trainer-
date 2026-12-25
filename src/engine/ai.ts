@@ -447,9 +447,10 @@ export function runAiRecruitTurn(
     break;
   }
 
-  // Final cleanup: play remaining affordable hand cards & optimize positions
+  // Final cleanup: play remaining affordable hand cards, flush any spawned choices & optimize positions
   const prefTribe = getPreferredTribe(player, catalog);
   playAllHandCards(state, player, catalog, registry, prefTribe, params);
+  resolveAllAiChoices(state, player, catalog, registry, params);
   if (params.optimizePosition) {
     optimizeBoardPosition(player, catalog);
   }

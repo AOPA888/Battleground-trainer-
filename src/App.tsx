@@ -25,6 +25,7 @@ import {
   activateMinionAbility,
   applyCustomShop,
   buyOffer,
+  getBattlecryTargetRequirement,
   getHeroPowerEffectiveCost,
   getOfferEffectiveCost,
   getRefreshEffectiveCost,
@@ -221,9 +222,31 @@ export default function App() {
   const recordedGameOverRef = useRef<boolean>(false);
   const toastTimerRef = useRef<number | null>(null);
   const bobTimerRef = useRef<number | null>(null);
+  const endTurnTimerRef = useRef<number | null>(null);
   const lastChoiceUidRef = useRef<string | null>(null);
   const stateRef = useRef<GameState | null>(null);
   stateRef.current = state;
+
+  const cancelPendingEndTurn = useCallback(() => {
+    if (endTurnTimerRef.current !== null) {
+      window.clearTimeout(endTurnTimerRef.current);
+      endTurnTimerRef.current = null;
+    }
+    endingTurnRef.current = false;
+    setIsEndingTurn(false);
+    setEndOfTurnBolts([]);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (endTurnTimerRef.current !== null) {
+        window.clearTimeout(endTurnTimerRef.current);
+        endTurnTimerRef.current = null;
+      }
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (bobTimerRef.current !== null) window.clearTimeout(bobTimerRef.current);
+    };
+  }, []);
 
   const shopZoneRef = useRef<HTMLDivElement | null>(null);
   const boardZoneRef = useRef<HTMLDivElement | null>(null);
@@ -278,18 +301,18 @@ export default function App() {
     }
   }, [activeHumanModalLock]);
 
-  // Sync official burning rope fuse audio
+  // Sync official burning rope fuse audio (depend only on boolean so it doesn't restart every second!)
+  const isRopePlaying = !!state && state.phase === 'RECRUIT' && timerRemaining !== null && timerRemaining <= 20 && !timerPaused;
   useEffect(() => {
-    const active = !!state && state.phase === 'RECRUIT' && timerRemaining !== null && timerRemaining <= 20 && !timerPaused;
-    sfx.setRopeActive(active);
+    sfx.setRopeActive(isRopePlaying);
     return () => sfx.setRopeActive(false);
-  }, [state?.phase, timerRemaining, timerPaused]);
+  }, [isRopePlaying]);
 
   useEffect(() => {
-    if (!state) return;
+    if (!state || isEndingTurn) return;
     saveAutosave(state);
     setHasAutosave(state.phase !== 'GAME_OVER');
-  }, [state]);
+  }, [state, isEndingTurn]);
 
   // Phase transition swoop banner + Bob greeting + official phase sounds
   useEffect(() => {
@@ -878,7 +901,11 @@ export default function App() {
         });
 
         const waitMs = Math.min(5400, eotSteps.length * STEP_MS + 640);
-        window.setTimeout(finalizeEndTurn, waitMs);
+        if (endTurnTimerRef.current !== null) window.clearTimeout(endTurnTimerRef.current);
+        endTurnTimerRef.current = window.setTimeout(() => {
+          endTurnTimerRef.current = null;
+          finalizeEndTurn();
+        }, waitMs);
         return;
       }
     }
@@ -889,14 +916,16 @@ export default function App() {
   useEffect(() => {
     if (!state || state.phase !== 'RECRUIT' || timerRemaining === null || timerPaused) return;
     if (timerRemaining <= 0) {
+      if (activeHumanModalLock || isEndingTurn) return;
       handleEndTurn();
       return;
     }
     const id = window.setTimeout(() => setTimerRemaining((v) => (v !== null ? v - 1 : null)), 1000);
     return () => window.clearTimeout(id);
-  }, [timerRemaining, timerPaused, state?.phase, handleEndTurn]);
+  }, [timerRemaining, timerPaused, state?.phase, activeHumanModalLock, isEndingTurn, handleEndTurn]);
 
   const handleStartMatch = (config: MatchConfig) => {
+    cancelPendingEndTurn();
     const match = createMatch(config, catalog, M1_SCRIPT_REGISTRY);
     if (match.phase === 'RECRUIT') {
       for (const p of match.players) {
@@ -956,7 +985,8 @@ export default function App() {
   };
 
   const handleUndo = () => {
-    if (!state || state.phase !== 'RECRUIT' || undoStack.length === 0) return;
+    if (!state || state.phase !== 'RECRUIT' || undoStack.length === 0 || isEndingTurn || endingTurnRef.current) return;
+    cancelPendingEndTurn();
     const prevSnap = undoStack[undoStack.length - 1];
     setUndoStack((st) => st.slice(0, -1));
     const restored = deepCloneState(prevSnap);
@@ -1436,11 +1466,12 @@ export default function App() {
             }
           } else if (d.card.kind === 'MINION' && d.card.minion) {
             const sc = M1_SCRIPT_REGISTRY.minions[d.card.cardId];
-            if (sc?.onBattlecry && sc.needsTarget && sc.needsTarget !== 'none' && hasAnyValidTarget(human, sc.needsTarget, catalog)) {
+            const bcReq = getBattlecryTargetRequirement(d.card.minion, M1_SCRIPT_REGISTRY);
+            if (sc?.onBattlecry && bcReq && bcReq !== 'none' && hasAnyValidTarget(human, bcReq, catalog)) {
               setTargeting({
                 sourceKind: 'HAND_BATTLECRY',
                 sourceUid: d.card.uid,
-                req: sc.needsTarget,
+                req: bcReq,
                 label: getMinionName(d.card.minion, catalog),
                 startX: d.startX,
                 startY: d.startY,
@@ -1485,11 +1516,12 @@ export default function App() {
             (hasTribe(rightNeighbor, 'MECHANICAL', catalog) ||
               (d.card.minion.cardId === 'BG_DEEP_015' && hasTribe(rightNeighbor, 'UNDEAD', catalog)));
           if (br && e.clientY <= br.bottom + 36) {
-            if (!isMagneticDrop && sc?.onBattlecry && sc.needsTarget && sc.needsTarget !== 'none' && hasAnyValidTarget(human, sc.needsTarget, catalog)) {
+            const bcReq = getBattlecryTargetRequirement(d.card.minion, M1_SCRIPT_REGISTRY);
+            if (!isMagneticDrop && sc?.onBattlecry && bcReq && bcReq !== 'none' && hasAnyValidTarget(human, bcReq, catalog)) {
               setTargeting({
                 sourceKind: 'HAND_BATTLECRY',
                 sourceUid: d.card.uid,
-                req: sc.needsTarget,
+                req: bcReq,
                 label: getMinionName(d.card.minion, catalog),
                 startX: d.startX,
                 startY: d.startY,

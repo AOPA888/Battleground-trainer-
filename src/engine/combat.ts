@@ -276,6 +276,10 @@ export function simulateCombat(
         for (const ally of board) {
           addCombatBuff(side, ally, 1 + spBonusAtk, 1 + spBonusHp, '闪亮的戒指');
         }
+      } else if (spellCardId === 'BG37_320') {
+        // 戈德林的祝福: 在本局对战中，你的野兽拥有+2/+2 (+法术加成)
+        pl.persistentData.goldrinnAtk = Number(pl.persistentData.goldrinnAtk ?? 0) + 2 + spBonusAtk;
+        pl.persistentData.goldrinnHp = Number(pl.persistentData.goldrinnHp ?? 0) + 2 + spBonusHp;
       }
 
       // Per user Q1 confirmation:
@@ -342,6 +346,11 @@ export function simulateCombat(
     // Remove from combat hand so it won't be double-summoned
     hand.splice(hIdx, 1);
     board.push(clone);
+    if (clone.cardId === 'BG_TTN_401') {
+      const pl = getPlayer(side);
+      pl.persistentData.astralAutomatonSummoned = Number(pl.persistentData.astralAutomatonSummoned ?? 0) + 1;
+      clone.customData.countedAsSummoned = true;
+    }
     emit('SUMMON', `从手牌召唤 ${clone.isGolden ? '金色' : ''}${getMinionName(clone, catalog)}`, {
       side,
       actorUid: clone.uid,
@@ -381,6 +390,7 @@ export function simulateCombat(
         }
         if (kw === 'VENOMOUS') target.venomousConsumed = false;
         if (kw === 'REBORN') target.rebornUsed = false;
+        if (kw === 'STEALTH') target.stealthBroken = false;
       }
     }
     // 泰蕾苟萨 (BG21_015) & 执念诗心龙 (BG29_813) & 时空扭曲诗心龙 (BG34_Giant_314) permanent combat buff & keyword retention!
@@ -574,7 +584,7 @@ export function simulateCombat(
       }
 
       // Track Leeroy killer (莽神火车王 BG23_318)
-      const killed = afterHp <= 0 || venomKilled;
+      const killed = beforeStats.health > 0 && (afterHp <= 0 || venomKilled);
       if (killed && source) {
         target.customData.killedByUid = source.uid;
         target.customData.killedBySide = sourceSide ?? '';
@@ -751,7 +761,17 @@ export function simulateCombat(
         let removedBefore = 0;
         for (const d of list) {
           const sc = registry.minions[d.m.cardId];
-          const extraDRs = Array.isArray(d.m.customData.extraDeathrattles) ? d.m.customData.extraDeathrattles : [];
+          const rawExtraDRs = Array.isArray(d.m.customData.extraDeathrattles) ? d.m.customData.extraDeathrattles : [];
+          let jsonExtraDRs: Array<{ cardId: string; isGolden?: boolean } | string> = [];
+          if (typeof d.m.customData.extraDeathrattlesJson === 'string') {
+            try {
+              const parsed = JSON.parse(d.m.customData.extraDeathrattlesJson);
+              if (Array.isArray(parsed)) jsonExtraDRs = parsed;
+            } catch {
+              jsonExtraDRs = [];
+            }
+          }
+          const extraDRs = [...rawExtraDRs, ...jsonExtraDRs];
           const skelDRs = Number(d.m.customData.extraSkeletonDeathrattles ?? 0);
           const elemDRs = Number(d.m.customData.extraElemDeathrattles ?? 0);
           const coinDR = !!d.m.customData.extraCoinDeathrattle;
@@ -775,7 +795,35 @@ export function simulateCombat(
               }
               // 1a-bis) Magnetic attachment Deathrattles (e.g. 自动装配机 BG32_172)
               for (const att of magDRs) {
-                registry.minions[att.cardId]?.onDeathrattle?.(makeCtx(side), d.m, insertIdx);
+                const attProxy: MinionInstance = {
+                  ...d.m,
+                  cardId: att.cardId,
+                  isGolden: att.isGolden,
+                };
+                registry.minions[att.cardId]?.onDeathrattle?.(makeCtx(side), attProxy, insertIdx);
+              }
+              // 1a-ter) Extra granted Deathrattles (e.g. N'Zoth's Fish / copied DRs)
+              for (const extra of extraDRs) {
+                if (extra && typeof extra === 'object' && 'cardId' in extra) {
+                  const ex = extra as { cardId: string; isGolden?: boolean };
+                  const exProxy: MinionInstance = {
+                    ...d.m,
+                    cardId: ex.cardId,
+                    isGolden: !!ex.isGolden,
+                  };
+                  const exName = catalog.minionById[ex.cardId]?.name ?? catalog.timewarpedMinionById[ex.cardId]?.name ?? ex.cardId;
+                  emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 复制的亡语（${exName}）`, { side, actorUid: d.m.uid });
+                  registry.minions[ex.cardId]?.onDeathrattle?.(makeCtx(side), exProxy, insertIdx);
+                } else if (typeof extra === 'string') {
+                  const exProxy: MinionInstance = {
+                    ...d.m,
+                    cardId: extra,
+                    isGolden: false,
+                  };
+                  const exName = catalog.minionById[extra]?.name ?? catalog.timewarpedMinionById[extra]?.name ?? extra;
+                  emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 复制的亡语（${exName}）`, { side, actorUid: d.m.uid });
+                  registry.minions[extra]?.onDeathrattle?.(makeCtx(side), exProxy, insertIdx);
+                }
               }
               // 1b) Summoning granted Deathrattles BEFORE buffing granted Deathrattles (so summoned tokens receive buffs!)
               if (skelDRs > 0) {
@@ -887,7 +935,13 @@ export function simulateCombat(
           }
           const pos = Math.min(board.length, Math.max(0, d.idx));
           board.splice(pos, 0, rebornMinion);
-          // Trigger summon listeners
+          if (rebornMinion.cardId === 'BG_TTN_401') {
+            const pl = getPlayer(side);
+            pl.persistentData.astralAutomatonSummoned = Number(pl.persistentData.astralAutomatonSummoned ?? 0) + 1;
+          }
+          // Trigger hero & minion summon listeners
+          const heroScRb = registry.heroes[getEffectiveHeroId(getPlayer(side))];
+          heroScRb?.onFriendlySummonedInCombat?.(makeCtx(side), rebornMinion);
           for (const ally of board.slice()) {
             if (ally.uid === rebornMinion.uid) continue;
             registry.minions[ally.cardId]?.onFriendlySummonedInCombat?.(makeCtx(side), ally, rebornMinion);
@@ -902,6 +956,8 @@ export function simulateCombat(
         if (deadCount <= 0) return;
         for (const ally of getBoard(side).slice()) {
           if (!survivors.has(ally.uid)) continue;
+          const allyStats = computeEffectiveStats(ally, getPlayer(side), getBoard(side), true, catalog);
+          if (allyStats.health <= 0) continue;
           const sc = registry.minions[ally.cardId];
           if (!sc?.avengeThreshold || !sc.onAvenge) continue;
           ally.avengeCounter += deadCount;
@@ -1170,16 +1226,16 @@ export function simulateCombat(
       const curAtkStats = computeEffectiveStats(attacker, atkPlayer, getBoard(atkSide), true, catalog);
       if (curAtkStats.attack <= 0) break;
 
-      // Target selection: Taunt (non-Stealth) > any non-Stealth > any (fallback)
+      // Target selection: Taunt (non-Stealth) > any non-Stealth; if entire enemy board is Stealthed, skip attack!
       const nonStealth = curDefBoard.filter((m) => !hasKeyword(m, 'STEALTH'));
+      if (nonStealth.length === 0) break;
       const tauntTargets = nonStealth.filter((m) => hasKeyword(m, 'TAUNT'));
-      const pool = tauntTargets.length > 0 ? tauntTargets : nonStealth.length > 0 ? nonStealth : curDefBoard;
+      const pool = tauntTargets.length > 0 ? tauntTargets : nonStealth;
       const defender = pickRandom(rng, pool);
       if (!defender) break;
 
-      const defIdx = curDefBoard.indexOf(defender);
-      const leftNeighbor = defIdx > 0 ? curDefBoard[defIdx - 1] : null;
-      const rightNeighbor = defIdx >= 0 && defIdx < curDefBoard.length - 1 ? curDefBoard[defIdx + 1] : null;
+      const defIdxInit = curDefBoard.indexOf(defender);
+      void defIdxInit;
 
       // Unstealth attacker upon attacking
       if (hasKeyword(attacker, 'STEALTH')) {
@@ -1223,16 +1279,17 @@ export function simulateCombat(
         break;
       }
       if (!getBoard(defSide).includes(defender)) {
-        if (retargetCount++ < 12) {
-          swing--;
-          continue;
-        }
-        break;
+        // Defender died from pre-attack/secret triggers: consume this swing cleanly (no infinite retarget loop!)
+        continue;
       }
 
-      // Recompute stats after onAttack & Secret triggers
+      // Recompute stats and cleave neighbors AFTER onAttack & Secret triggers (board positions may have shifted!)
+      const curDefBoardNow = getBoard(defSide);
+      const defIdxNow = curDefBoardNow.indexOf(defender);
+      const leftNeighbor = defIdxNow > 0 ? curDefBoardNow[defIdxNow - 1] : null;
+      const rightNeighbor = defIdxNow >= 0 && defIdxNow < curDefBoardNow.length - 1 ? curDefBoardNow[defIdxNow + 1] : null;
       const atkStatsNow = computeEffectiveStats(attacker, atkPlayer, getBoard(atkSide), true, catalog);
-      const defStatsNow = computeEffectiveStats(defender, getPlayer(defSide), getBoard(defSide), true, catalog);
+      const defStatsNow = computeEffectiveStats(defender, getPlayer(defSide), curDefBoardNow, true, catalog);
 
       // Simultaneous damage exchange
       if (getBoard(defSide).includes(defender)) {
@@ -1325,6 +1382,28 @@ export function simulateCombat(
   };
   const persistentDataPatchA = computePatch(pA.persistentData, playerA.persistentData);
   const persistentDataPatchB = computePatch(pB.persistentData, playerB.persistentData);
+  const heroPowerCustomDataPatchA = computePatch(pA.heroPowerCustomData, playerA.heroPowerCustomData);
+  const heroPowerCustomDataPatchB = computePatch(pB.heroPowerCustomData, playerB.heroPowerCustomData);
+  const secondHeroPowerCustomDataPatchA = computePatch(
+    pA.secondHeroPowerCustomData ?? {},
+    playerA.secondHeroPowerCustomData ?? {},
+  );
+  const secondHeroPowerCustomDataPatchB = computePatch(
+    pB.secondHeroPowerCustomData ?? {},
+    playerB.secondHeroPowerCustomData ?? {},
+  );
+  const finalTavernDeltaA = {
+    attack: tavernBuffDeltaA.attack + (pA.tavernBuffAttack - playerA.tavernBuffAttack),
+    health: tavernBuffDeltaA.health + (pA.tavernBuffHealth - playerA.tavernBuffHealth),
+  };
+  const finalTavernDeltaB = {
+    attack: tavernBuffDeltaB.attack + (pB.tavernBuffAttack - playerB.tavernBuffAttack),
+    health: tavernBuffDeltaB.health + (pB.tavernBuffHealth - playerB.tavernBuffHealth),
+  };
+  const bonusGoldNextTurnDeltaA = pA.bonusGoldNextTurn - playerA.bonusGoldNextTurn;
+  const bonusGoldNextTurnDeltaB = pB.bonusGoldNextTurn - playerB.bonusGoldNextTurn;
+  const bonusMaxGoldDeltaA = pA.bonusMaxGold - playerA.bonusMaxGold;
+  const bonusMaxGoldDeltaB = pB.bonusMaxGold - playerB.bonusMaxGold;
 
   // Keep CombatResult strictly serializable!
   void deadMechsA;
@@ -1343,8 +1422,16 @@ export function simulateCombat(
     permanentDeltasB,
     persistentDataPatchA,
     persistentDataPatchB,
-    tavernBuffDeltaA: tavernBuffDeltaA.attack !== 0 || tavernBuffDeltaA.health !== 0 ? tavernBuffDeltaA : undefined,
-    tavernBuffDeltaB: tavernBuffDeltaB.attack !== 0 || tavernBuffDeltaB.health !== 0 ? tavernBuffDeltaB : undefined,
+    tavernBuffDeltaA: finalTavernDeltaA.attack !== 0 || finalTavernDeltaA.health !== 0 ? finalTavernDeltaA : undefined,
+    tavernBuffDeltaB: finalTavernDeltaB.attack !== 0 || finalTavernDeltaB.health !== 0 ? finalTavernDeltaB : undefined,
+    bonusGoldNextTurnDeltaA: bonusGoldNextTurnDeltaA !== 0 ? bonusGoldNextTurnDeltaA : undefined,
+    bonusGoldNextTurnDeltaB: bonusGoldNextTurnDeltaB !== 0 ? bonusGoldNextTurnDeltaB : undefined,
+    bonusMaxGoldDeltaA: bonusMaxGoldDeltaA !== 0 ? bonusMaxGoldDeltaA : undefined,
+    bonusMaxGoldDeltaB: bonusMaxGoldDeltaB !== 0 ? bonusMaxGoldDeltaB : undefined,
+    heroPowerCustomDataPatchA,
+    heroPowerCustomDataPatchB,
+    secondHeroPowerCustomDataPatchA,
+    secondHeroPowerCustomDataPatchB,
     generatedCardsA: queuedHandA,
     generatedCardsB: queuedHandB,
     turnsSimulated: stepCount,

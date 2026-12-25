@@ -1,9 +1,10 @@
 import trinketsRaw from '../data/trinkets-catalog.json';
-import { getMinionRaces, hasKeyword, hasTribe } from './enchantments';
-import { drawMinionFromPool, drawSpellFromPool, isMinionLegalForLobby, isSpellLegalForLobby } from './pool';
-import { buildDiscoverMinionOptions } from './recruit';
+import { getEffectiveHeroId, getMinionRaces, hasKeyword, hasTribe } from './enchantments';
+import { drawMinionFromPool, drawSpellFromPool, getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby } from './pool';
+import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from './recruit';
 import { pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffAllFriendly, buffTavernPermanent } from './scripts/helpers';
+import { attachDarkGiftsToOptions, enqueueDarkmoonPrizeT3Choice, isTimewarpedCardLegalForLobby } from './timewarped';
 import type { CardScriptRegistry, CombatContext, RecruitContext } from './scripts/registry';
 import type { ActiveCatalog, ChoiceOption, GameState, MinionInstance, PlayerState } from './types';
 
@@ -104,6 +105,13 @@ export function getTrinketArtCardId(t: TrinketDef, catalog: ActiveCatalog): stri
  * Returns all official trinkets of `tier` legal in the current lobby's 5 active tribes.
  * Strictly excludes removed Naga trinkets and portraits referencing removed/inactive minions.
  */
+const EXCLUDED_TRINKET_IDS = new Set([
+  'BG32_MagicItem_301',
+  'BG32_MagicItem_957',
+  'BG30_MagicItem_876',
+  'BG32_MagicItem_172',
+]);
+
 export function getLegalTrinketsForLobby(
   tier: 'LESSER' | 'GREATER',
   activeTribes: string[],
@@ -113,8 +121,9 @@ export function getLegalTrinketsForLobby(
   const pool = tier === 'LESSER' ? LESSER_TRINKETS : GREATER_TRINKETS;
   const activeSet = new Set(activeTribes);
   return pool.filter((t) => {
-    if (excludeIds?.has(t.id)) return false;
+    if (excludeIds?.has(t.id) || EXCLUDED_TRINKET_IDS.has(t.id)) return false;
     if (t.races?.includes('NAGA')) return false;
+    if (/\b92\b/.test(t.text)) return false;
     const combined = `${t.name} ${t.text}`;
     if (REMOVED_TRINKET_KEYWORDS.some((kw) => combined.includes(kw))) return false;
     if (t.races && t.races.length > 0 && !t.races.every((r) => activeSet.has(r))) return false;
@@ -246,7 +255,11 @@ function findMinionByNameFragment(catalog: ActiveCatalog, nameFrag: string): str
   const partial = catalog.minions.find((m) => m.name.includes(clean) || clean.includes(m.name));
   if (partial) return partial.id;
   const t7 = catalog.tier7Minions.find((m) => m.name === clean || m.name.includes(clean));
-  return t7?.id ?? null;
+  if (t7) return t7.id;
+  const tw = Object.values(catalog.timewarpedMinionById).find((m) => m.name === clean || m.name.includes(clean));
+  if (tw) return tw.id;
+  const tok = catalog.tokens.find((t) => t.type === 'MINION' && (t.name === clean || t.name.includes(clean)));
+  return tok?.id ?? null;
 }
 
 function giveRandomTribeMinion(ctx: RecruitContext, tribe?: string, exactTier?: number): void {
@@ -255,7 +268,7 @@ function giveRandomTribeMinion(ctx: RecruitContext, tribe?: string, exactTier?: 
     ctx.catalog,
     ctx.rng,
     exactTier ?? ctx.player.tavernTier,
-    (d) => (!tribe || d.races.includes(tribe)) && (!exactTier || d.techLevel === exactTier),
+    (d) => (!tribe || d.races.includes(tribe) || d.races.includes('ALL')) && (!exactTier || d.techLevel === exactTier),
   );
   if (def) {
     ctx.addMinionToHand(ctx.player, def.id, false, { checkTriple: true, allowOverflow: true });
@@ -263,10 +276,31 @@ function giveRandomTribeMinion(ctx: RecruitContext, tribe?: string, exactTier?: 
 }
 
 function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepeat = false): void {
-  const txt = tr.text;
+  const txt = tr.text.replace(/\r?\n/g, ' ');
   const p = ctx.player;
 
   // 1. Exact iconic trinket handlers
+  if (tr.id === 'BG35_MagicItem_434') {
+    // 珠宝盒: 获取一张随机关键词鲜血宝石
+    const gemId = pickRandom(ctx.rng, ['BG20_GEM_Taunt', 'BG20_GEM_DivineShield', 'BG20_GEM_Reborn']);
+    if (gemId) ctx.addSpellToHand(p, gemId, undefined, { allowOverflow: true });
+    return;
+  }
+
+  if (tr.id === 'BG36_MagicItem_390') {
+    // 投球手肖像: 随机获取一张 投球手 / 相关牌
+    const picked = pickRandom(ctx.rng, ['BG31_818', 'BG31_816']);
+    if (picked) ctx.addMinionToHand(p, picked, false, { checkTriple: true, allowOverflow: true });
+    return;
+  }
+
+  if (tr.id === 'BG30_MagicItem_425' && !isRepeat) {
+    // 艾泽拉斯星球仪: 2回合后发现一个等级6的随从
+    p.persistentData.azerothGlobeTurn = ctx.state.turn + 2;
+    ctx.log('艾泽拉斯星球仪：2 回合后发现一个等级 6 的随从！');
+    return;
+  }
+
   if (tr.id === 'BG32_MagicItem_817') {
     // 伦德尔标签: 偷取酒馆中等级最高的牌
     const sorted = p.shop
@@ -319,11 +353,172 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
     return;
   }
 
-  if (tr.id === 'BG30_MagicItem_420t') {
-    // 麦迪文之书: 发现2张酒馆法术
-    for (let i = 0; i < 2; i++) {
-      const sp = drawSpellFromPool(ctx.state.spellPool, ctx.catalog, ctx.rng, p.tavernTier);
-      if (sp) ctx.addSpellToHand(p, sp.id, undefined, { allowOverflow: true });
+  if (tr.id === 'BG30_MagicItem_420' || tr.id === 'BG30_MagicItem_420t') {
+    // 麦迪文之书: 发现1/2张酒馆法术牌（每回合开始重复）
+    const cnt = tr.id === 'BG30_MagicItem_420t' ? 2 : 1;
+    for (let i = 0; i < cnt; i++) {
+      const opts = buildDiscoverSpellOptions(ctx.state, ctx.catalog, p.tavernTier, 3);
+      if (opts.length > 0) {
+        ctx.enqueueChoice(p, {
+          kind: 'DISCOVER_SPELL',
+          title: `${tr.name}：发现一张酒馆法术牌${cnt > 1 ? `（${i + 1}/${cnt}）` : ''}`,
+          sourceCardId: tr.id,
+          sourceName: tr.name,
+          options: opts,
+          effectKey: 'DISCOVER_SPELL_KEEP',
+        });
+      }
+    }
+    return;
+  }
+
+  if (tr.id === 'BG30_MagicItem_707') {
+    // 提克特斯标签: 发现一个等级3的暗月奖品（购买及每3个回合重复）
+    enqueueDarkmoonPrizeT3Choice(ctx);
+    return;
+  }
+
+  if (tr.id === 'BG36_MagicItem_309' && !isRepeat) {
+    // 蜡油长枪: 发现一张具有黑暗之赐的等级7的随从牌
+    const legalT7 = getLegalTier7Minions(ctx.catalog, ctx.state.activeTribes);
+    const picks = sampleWithoutReplacement(ctx.rng, legalT7, Math.min(3, legalT7.length));
+    const opts = attachDarkGiftsToOptions(
+      ctx.rng,
+      picks.map((m) => ({
+        id: m.id,
+        kind: 'MINION' as const,
+        cardId: m.id,
+        label: m.name,
+        description: m.text,
+        techLevel: 7,
+        attack: m.attack,
+        health: m.health,
+      })),
+      { turn: ctx.state.turn, catalog: ctx.catalog, registry: ctx.registry, player: p, activeTribes: ctx.state.activeTribes },
+    );
+    if (opts.length > 0) {
+      ctx.enqueueChoice(p, {
+        kind: 'DISCOVER_MINION',
+        title: '蜡油长枪：发现一张具有黑暗之赐的等级 7 随从',
+        sourceCardId: tr.id,
+        sourceName: tr.name,
+        options: opts,
+        effectKey: 'TW_DISCOVER_DARK_GIFT',
+      });
+    }
+    return;
+  }
+
+  if ((tr.id === 'BG36_MagicItem_206' || tr.id === 'BG36_MagicItem_610') && !isRepeat) {
+    // 不祥之石 (T4) / 邪恶请柬 (金色无三连奖励): 发现一张具有黑暗之赐的你多数随从的类型的随从牌
+    const counts: Record<string, number> = {};
+    for (const m of p.board) {
+      for (const r of getMinionRaces(m, ctx.catalog)) {
+        if (r !== 'NEUTRAL' && r !== 'ALL') counts[r] = (counts[r] ?? 0) + 1;
+      }
+    }
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const isStone = tr.id === 'BG36_MagicItem_206';
+    const rawOpts = buildDiscoverMinionOptions(
+      ctx.state,
+      ctx.catalog,
+      isStone ? 4 : p.tavernTier,
+      3,
+      (d) => !top || d.races.includes(top) || d.races.includes('ALL'),
+      isStone ? 4 : undefined,
+    );
+    const opts = attachDarkGiftsToOptions(ctx.rng, rawOpts, {
+      turn: ctx.state.turn,
+      catalog: ctx.catalog,
+      registry: ctx.registry,
+      player: p,
+      activeTribes: ctx.state.activeTribes,
+    });
+    if (opts.length > 0) {
+      ctx.enqueueChoice(p, {
+        kind: 'DISCOVER_MINION',
+        title: isStone ? '不祥之石：发现等级 4 黑暗之赐随从' : '邪恶请柬：发现金色黑暗之赐随从',
+        sourceCardId: tr.id,
+        sourceName: tr.name,
+        options: opts,
+        effectKey: 'TW_DISCOVER_DARK_GIFT',
+        effectData: isStone ? undefined : { goldenNoReward: true },
+      });
+    }
+    return;
+  }
+
+  if (tr.id === 'BG36_MagicItem_370') {
+    // 玛卓克萨斯匕首: 发现一个友方随从的原始版复制（具有黑暗之赐），每2回合重复
+    const seen = new Set<string>();
+    const boardIds: string[] = [];
+    for (const m of p.board) {
+      if (!seen.has(m.cardId)) {
+        seen.add(m.cardId);
+        boardIds.push(m.cardId);
+      }
+    }
+    const picks = sampleWithoutReplacement(ctx.rng, boardIds, Math.min(3, boardIds.length));
+    const lookupDef = (id: string) =>
+      ctx.catalog.minionById[id] ?? ctx.catalog.timewarpedMinionById[id] ?? ctx.catalog.tier7ById[id];
+    const opts = attachDarkGiftsToOptions(
+      ctx.rng,
+      picks
+        .map((id) => lookupDef(id))
+        .filter((d): d is NonNullable<typeof d> => !!d)
+        .map((d) => ({
+          id: d.id,
+          kind: 'MINION' as const,
+          cardId: d.id,
+          label: d.name,
+          description: d.text,
+          techLevel: d.techLevel,
+          attack: d.attack,
+          health: d.health,
+        })),
+      { turn: ctx.state.turn, catalog: ctx.catalog, registry: ctx.registry, player: p, activeTribes: ctx.state.activeTribes },
+    );
+    if (opts.length > 0) {
+      ctx.enqueueChoice(p, {
+        kind: 'DISCOVER_MINION',
+        title: '玛卓克萨斯匕首：发现一个友方随从的复制（黑暗之赐）',
+        sourceCardId: tr.id,
+        sourceName: tr.name,
+        options: opts,
+        effectKey: 'TW_DISCOVER_DARK_GIFT',
+      });
+    }
+    return;
+  }
+
+  if (tr.id === 'BG32_MagicItem_361' || tr.id === 'BG32_MagicItem_361t') {
+    // 口袋工厂: 购买时发现等级4/6具有类型的随从；之后每个回合开始再获取一张复制
+    const tier = tr.id === 'BG32_MagicItem_361t' ? 6 : 4;
+    if (!isRepeat) {
+      const opts = buildDiscoverMinionOptions(
+        ctx.state,
+        ctx.catalog,
+        tier,
+        3,
+        (d) => d.races.length > 0 && !d.races.every((r) => r === 'NEUTRAL'),
+        tier,
+      );
+      if (opts.length > 0) {
+        ctx.enqueueChoice(p, {
+          kind: 'DISCOVER_MINION',
+          title: `${tr.name}：发现一张等级 ${tier} 随从`,
+          sourceCardId: tr.id,
+          sourceName: tr.name,
+          options: opts,
+          effectKey: 'TRINKET_POCKET_FACTORY_PICK',
+          effectData: { pocketKey: tr.id },
+        });
+      }
+    } else {
+      const savedId = String(p.persistentData[`pocketFactory_${tr.id}`] ?? '');
+      if (savedId) {
+        ctx.addMinionToHand(p, savedId, false, { checkTriple: true, allowOverflow: true });
+      }
     }
     return;
   }
@@ -343,7 +538,12 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
   if (tr.id === 'BG36_MagicItem_411' && !isRepeat) {
     // 复苏之光: 发现一项第二英雄技能，获得3枚铸币
     p.gold += 3;
-    const hpSpells = ctx.catalog.timewarpedMinor.filter((c) => c.kind === 'HERO_POWER_SPELL' && c.secondHeroPowerId);
+    const hpSpells = ctx.catalog.timewarpedMinor.filter(
+      (c) =>
+        c.kind === 'HERO_POWER_SPELL' &&
+        c.secondHeroPowerId &&
+        isTimewarpedCardLegalForLobby(c, ctx.state.activeTribes, false, p.heroId),
+    );
     const picks = sampleWithoutReplacement(ctx.rng, hpSpells, Math.min(3, hpSpells.length));
     if (picks.length > 0) {
       ctx.enqueueChoice(p, {
@@ -390,20 +590,31 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
   if (tr.id === 'BG32_MagicItem_362t' && !isRepeat) {
     // 旅店老板的炉火: 发现两张等级6随从，属性值变为30/30
     for (let i = 0; i < 2; i++) {
-      const def = drawMinionFromPool(ctx.state.minionPool, ctx.catalog, ctx.rng, 6, (d) => d.techLevel === 6);
-      if (def) {
-        const m = ctx.createMinion(def.id, false, { baseAttack: 30, baseHealth: 30 });
-        ctx.addCardToHand(p, { uid: ctx.nextUid('h'), kind: 'MINION', cardId: def.id, cost: 0, minion: m }, { allowOverflow: true });
+      const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, 6, 3, undefined, 6).map((o) => ({
+        ...o,
+        attack: 30,
+        health: 30,
+      }));
+      if (opts.length > 0) {
+        ctx.enqueueChoice(p, {
+          kind: 'DISCOVER_MINION',
+          title: `旅店老板的炉火：发现等级 6 随从（30/30）（${i + 1}/2）`,
+          sourceCardId: tr.id,
+          sourceName: tr.name,
+          options: opts,
+          effectKey: 'TRINKET_DISCOVER_30_30',
+        });
       }
     }
-    ctx.log('旅店老板的炉火：获取了 2 张 30/30 的等级 6 随从！');
     return;
   }
 
   if ((tr.id === 'BG35_MagicItem_823t' || tr.id === 'BG35_MagicItem_823') && !isRepeat) {
     // 老旧的烛台: 发现一张来自时空扭曲的2费随从
     const pool = tr.tier === 'GREATER' ? ctx.catalog.timewarpedMajor : ctx.catalog.timewarpedMinor;
-    const cands = pool.filter((c) => c.kind === 'MINION' && c.cost === 2);
+    const cands = pool.filter(
+      (c) => c.kind === 'MINION' && c.cost === 2 && isTimewarpedCardLegalForLobby(c, ctx.state.activeTribes, true),
+    );
     const picks = sampleWithoutReplacement(ctx.rng, cands, Math.min(3, cands.length));
     if (picks.length > 0) {
       ctx.enqueueChoice(p, {
@@ -530,8 +741,17 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
     if (txt.includes('酒馆法术')) {
       const cnt = txt.includes('两张') || txt.includes('2张') ? 2 : 1;
       for (let i = 0; i < cnt; i++) {
-        const sp = drawSpellFromPool(ctx.state.spellPool, ctx.catalog, ctx.rng, p.tavernTier);
-        if (sp) ctx.addSpellToHand(p, sp.id, undefined, { allowOverflow: true });
+        const opts = buildDiscoverSpellOptions(ctx.state, ctx.catalog, p.tavernTier, 3);
+        if (opts.length > 0) {
+          ctx.enqueueChoice(p, {
+            kind: 'DISCOVER_SPELL',
+            title: `${tr.name}：发现一张酒馆法术牌${cnt > 1 ? `（${i + 1}/${cnt}）` : ''}`,
+            sourceCardId: tr.id,
+            sourceName: tr.name,
+            options: opts,
+            effectKey: 'DISCOVER_SPELL_KEEP',
+          });
+        }
       }
     } else if (txt.includes('亡语随从')) {
       const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, p.tavernTier, 3, (d) => d.mechanics.includes('DEATHRATTLE'));
@@ -561,7 +781,7 @@ function triggerImmediateTextEffect(ctx: RecruitContext, tr: TrinketDef, isRepea
     }
   } else if (txt.includes('获取') && !txt.includes('在你购买') && !txt.includes('在你出售') && !txt.includes('复仇') && !txt.includes('死亡后')) {
     // Specific portrait/named minion: 获取一张XXX。
-    const namedM = txt.match(/获取一张([\u4e00-\u9fff·\-A-Za-z0-9]{2,16}?)(?:和一张|[。，\n]|$)/);
+    const namedM = txt.match(/获取一张([\u4e00-\u9fff·\-A-Za-z0-9]{2,16}?)(?:和一张|[。，\s]|$)/);
     if (namedM) {
       const frag = namedM[1];
       if (frag.includes('战吼')) {
@@ -599,7 +819,7 @@ export function applyTrinketOnPurchase(ctx: RecruitContext, trinketId: string, d
     for (const ally of p.board.slice()) {
       ctx.registry.minions[ally.cardId]?.onGoldSpent?.(ctx, ally, cost);
     }
-    ctx.registry.heroes[p.heroId]?.onGoldSpent?.(ctx, cost);
+    ctx.registry.heroes[getEffectiveHeroId(p)]?.onGoldSpent?.(ctx, cost);
     ctx.checkMissions(p, 'SPEND_GOLD', cost);
   }
   if (tr.tier === 'LESSER') {
@@ -623,7 +843,23 @@ export function runTrinketsStartOfTurn(ctx: RecruitContext): void {
     p.persistentData.earlyGreaterTrinketTurn = 0;
     enqueueTrinketChoice(ctx, 'GREATER', '华丽的时钟：提前选择一项大型饰品', 'BG32_MagicItem_271', 0);
   }
+  // 艾泽拉斯星球仪: 2-turn delayed T6 discover
+  const globeTurn = Number(p.persistentData.azerothGlobeTurn ?? 0);
+  if (globeTurn > 0 && ctx.state.turn >= globeTurn) {
+    p.persistentData.azerothGlobeTurn = 0;
+    const opts = buildDiscoverMinionOptions(ctx.state, ctx.catalog, 6, 3, undefined, 6);
+    if (opts.length > 0) {
+      ctx.enqueueChoice(p, {
+        kind: 'DISCOVER_MINION',
+        title: '艾泽拉斯星球仪：发现一个等级 6 的随从',
+        sourceCardId: 'BG30_MagicItem_425',
+        options: opts,
+        effectKey: 'DISCOVER_MINION_KEEP',
+      });
+    }
+  }
   for (const tr of getOwnedTrinkets(p)) {
+    if (tr.id === 'BG30_MagicItem_425') continue;
     if (tr.text.includes('每个回合开始时') || tr.text.includes('在你的回合开始时')) {
       triggerImmediateTextEffect(ctx, tr, true);
     } else if (
@@ -632,7 +868,7 @@ export function runTrinketsStartOfTurn(ctx: RecruitContext): void {
       ctx.state.turn % 2 === 0
     ) {
       triggerImmediateTextEffect(ctx, tr, true);
-    } else if (tr.text.includes('每3个回合') && !tr.text.includes('回合结束时') && ctx.state.turn % 3 === 0) {
+    } else if ((tr.text.includes('每3个回合') || tr.text.includes('每三个回合')) && !tr.text.includes('回合结束时') && ctx.state.turn % 3 === 0) {
       triggerImmediateTextEffect(ctx, tr, true);
     }
   }

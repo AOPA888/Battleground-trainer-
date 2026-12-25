@@ -504,6 +504,39 @@ function generatePairings(state: GameState): MatchPairing[] {
   return pairings;
 }
 
+export function reconstructGhostPlayer(
+  sideB: PlayerState,
+  turn: number,
+  catalog: ActiveCatalog,
+): PlayerState {
+  if (sideB.board.length > 0 || !sideB.lastKnownBoard || sideB.lastKnownBoard.minions.length === 0) {
+    return sideB;
+  }
+  return {
+    ...sideB,
+    persistentData: {
+      ...sideB.persistentData,
+      undeadArmyAtk: 0,
+      undeadArmyHp: 0,
+      astralAutomatonSummoned: 0,
+      goldrinnAtk: 0,
+      goldrinnHp: 0,
+      totalHeroDamageTaken: 0,
+      totalCardsDiscarded: 0,
+    },
+    board: sideB.lastKnownBoard.minions.map((bm, idx) =>
+      createMinionInstance(`ghost_${turn}_${idx}`, catalog, bm.cardId, bm.isGolden, {
+        baseAttack: bm.attack,
+        baseHealth: bm.health,
+        baseKeywords: [...bm.keywords],
+        techLevelOverride: bm.techLevel,
+        racesOverride: [...bm.races],
+        nameOverride: bm.name,
+      }),
+    ),
+  };
+}
+
 export function startRecruitTurn(
   state: GameState,
   catalog: ActiveCatalog,
@@ -541,6 +574,15 @@ export function startRecruitTurn(
       const cd = Number(p.secondHeroPowerCustomData.cooldown ?? 0);
       if (cd > 0) p.secondHeroPowerCustomData.cooldown = cd - 1;
     }
+    // Clear expired one-shot "next combat" hero power flags so they never linger across turns
+    delete p.heroPowerCustomData.rafaamActive;
+    delete p.heroPowerCustomData.tavishCardId;
+    delete p.heroPowerCustomData.yshaarjReady;
+    delete p.heroPowerCustomData.brukanElem;
+    delete p.heroPowerCustomData.teronTargetUid;
+    if (p.secondHeroPowerCustomData) {
+      delete p.secondHeroPowerCustomData.targetUid;
+    }
 
     const prevWon = p.turnCounters.wonLastCombat;
     const prevDmg = p.turnCounters.damageTakenLastCombat;
@@ -562,6 +604,7 @@ export function startRecruitTurn(
       delete m.customData.copiedDeathrattleCardIdsJson;
       delete m.customData.copiedGraveCardId;
       delete m.customData.copiedGraveSnapshotJson;
+      delete m.customData.teronMarked;
       // Dark Gift: 正在孵化 (2-turn countdown -> double stats)
       const incTurns = Number(m.customData.dgIncubationTurns ?? 0);
       if (incTurns > 0) {
@@ -577,11 +620,7 @@ export function startRecruitTurn(
           });
         }
       }
-      // Dark Gift: 时光倒转 (EoT triggers again at start of turn)
-      if (m.customData.dgTimeTurning) {
-        const rCtx = buildRecruitContext(state, p, catalog, registry);
-        rCtx.triggerMinionEndOfTurn(p, m);
-      }
+      // Dark Gift: 时光倒转 (EoT triggers again at start of turn — run after shop refresh below)
     }
 
     // Apply carried-over free refreshes from combat (e.g., Dark Gift 刷新眼界) & permanent per-turn free refreshes (摇起来吧 / 酒水免单)
@@ -687,6 +726,14 @@ export function startRecruitTurn(
     p.shopFrozen = false;
     for (const o of p.shop) o.frozen = false;
     rollShopOffers(state, p, catalog, registry);
+
+    // Run Dark Gift: 时光倒转 (EoT triggers again at start of turn) AFTER shop refresh over board snapshot
+    for (const m of p.board.slice()) {
+      if (m.customData.dgTimeTurning) {
+        const rCtx = buildRecruitContext(state, p, catalog, registry);
+        rCtx.triggerMinionEndOfTurn(p, m);
+      }
+    }
 
     // 6b) Repeating Timewarped start-of-turn effects
     if (state.turn > 1) {
@@ -1024,27 +1071,7 @@ export function endHumanRecruitAndRunCombats(
     const isGhost = pairing.isGhost;
 
     // Reconstruct ghost fighter board from lastKnownBoard (eliminated players returned minions to pool)
-    const combatSideB: PlayerState =
-      isGhost && sideB.board.length === 0 && sideB.lastKnownBoard && sideB.lastKnownBoard.minions.length > 0
-        ? {
-            ...sideB,
-            persistentData: {
-              ...sideB.persistentData,
-              undeadArmyAtk: 0,
-              undeadArmyHp: 0,
-            },
-            board: sideB.lastKnownBoard.minions.map((bm, idx) =>
-              createMinionInstance(`ghost_${state.turn}_${idx}`, catalog, bm.cardId, bm.isGolden, {
-                baseAttack: bm.attack,
-                baseHealth: bm.health,
-                baseKeywords: [...bm.keywords],
-                techLevelOverride: bm.techLevel,
-                racesOverride: [...bm.races],
-                nameOverride: bm.name,
-              }),
-            ),
-          }
-        : sideB;
+    const combatSideB: PlayerState = isGhost ? reconstructGhostPlayer(sideB, state.turn, catalog) : sideB;
 
     const result = simulateCombat(sideA, combatSideB, catalog, registry, state.rng, state.turn, livingCountBefore, {
       recordEvents: isHumanMatch,
@@ -1064,8 +1091,7 @@ export function endHumanRecruitAndRunCombats(
       });
     }
 
-    // Apply permanent combat deltas back to living players
-    applyPermanentDeltas(state, sideA, result.permanentDeltasA, catalog, registry);
+    // Apply persistentDataPatch FIRST so permanent quest rewards inside applyPermanentDeltas are NEVER clobbered!
     if (result.persistentDataPatchA) {
       Object.assign(sideA.persistentData, result.persistentDataPatchA);
       const cbGoldA = Number(sideA.persistentData.combatBonusMaxGold ?? 0);
@@ -1074,12 +1100,24 @@ export function endHumanRecruitAndRunCombats(
         sideA.persistentData.combatBonusMaxGold = 0;
       }
     }
+    applyPermanentDeltas(state, sideA, result.permanentDeltasA, catalog, registry);
     if (result.tavernBuffDeltaA) {
       sideA.tavernBuffAttack += result.tavernBuffDeltaA.attack;
       sideA.tavernBuffHealth += result.tavernBuffDeltaA.health;
     }
+    if (result.bonusGoldNextTurnDeltaA) {
+      sideA.bonusGoldNextTurn += result.bonusGoldNextTurnDeltaA;
+    }
+    if (result.bonusMaxGoldDeltaA) {
+      sideA.bonusMaxGold += result.bonusMaxGoldDeltaA;
+    }
+    if (result.heroPowerCustomDataPatchA) {
+      Object.assign(sideA.heroPowerCustomData, result.heroPowerCustomDataPatchA);
+    }
+    if (result.secondHeroPowerCustomDataPatchA) {
+      Object.assign((sideA.secondHeroPowerCustomData ??= {}), result.secondHeroPowerCustomDataPatchA);
+    }
     if (!isGhost && sideB.eliminatedTurn === null) {
-      applyPermanentDeltas(state, sideB, result.permanentDeltasB, catalog, registry);
       if (result.persistentDataPatchB) {
         Object.assign(sideB.persistentData, result.persistentDataPatchB);
         const cbGoldB = Number(sideB.persistentData.combatBonusMaxGold ?? 0);
@@ -1088,9 +1126,22 @@ export function endHumanRecruitAndRunCombats(
           sideB.persistentData.combatBonusMaxGold = 0;
         }
       }
+      applyPermanentDeltas(state, sideB, result.permanentDeltasB, catalog, registry);
       if (result.tavernBuffDeltaB) {
         sideB.tavernBuffAttack += result.tavernBuffDeltaB.attack;
         sideB.tavernBuffHealth += result.tavernBuffDeltaB.health;
+      }
+      if (result.bonusGoldNextTurnDeltaB) {
+        sideB.bonusGoldNextTurn += result.bonusGoldNextTurnDeltaB;
+      }
+      if (result.bonusMaxGoldDeltaB) {
+        sideB.bonusMaxGold += result.bonusMaxGoldDeltaB;
+      }
+      if (result.heroPowerCustomDataPatchB) {
+        Object.assign(sideB.heroPowerCustomData, result.heroPowerCustomDataPatchB);
+      }
+      if (result.secondHeroPowerCustomDataPatchB) {
+        Object.assign((sideB.secondHeroPowerCustomData ??= {}), result.secondHeroPowerCustomDataPatchB);
       }
     }
 

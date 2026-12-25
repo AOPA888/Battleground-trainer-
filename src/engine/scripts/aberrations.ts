@@ -220,14 +220,14 @@ export const ABERRATION_SCRIPTS: Record<string, MinionScript> = {
   BG36_308: { // 无面行动者 (4/2) 出售时：随机获取2张畸变怪。使用其中一张时弃掉另一张。（金色两对：获取4张，用2弃2）
     id: 'BG36_308',
     onSell: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.races.includes('ABERRATION') && m.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.minions.filter((m) => (m.races.includes('ABERRATION') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier);
       const pairs = scale(1, self.isGolden);
       for (let pairIdx = 0; pairIdx < pairs; pairIdx++) {
         const grp = ctx.nextUid('ld');
         for (let i = 0; i < 2; i++) {
           const p = pickRandom(ctx.rng, pool);
           if (p) {
-            const m = ctx.addMinionToHand(ctx.player, p.id, false, { checkTriple: false });
+            const m = ctx.addMinionToHand(ctx.player, p.id, false, { checkTriple: true });
             if (m) {
               const hc = ctx.player.hand.find((h) => h.minion?.uid === m.uid);
               if (hc) hc.linkedDiscardGroup = grp;
@@ -318,7 +318,18 @@ export const ABERRATION_SCRIPTS: Record<string, MinionScript> = {
         )[0];
       if (!enemy) return;
       const st = computeEffectiveStats(self, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
-      ctx.dealDamageToMinion(ctx.side === 'A' ? 'B' : 'A', enemy, st.attack * scale(1, self.isGolden), ctx.side, self, false);
+      const hits = scale(1, self.isGolden);
+      for (let h = 0; h < hits; h++) {
+        const curEnemy = ctx.enemyBoard
+          .slice()
+          .sort(
+            (a, b) =>
+              computeEffectiveStats(b, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog).health -
+              computeEffectiveStats(a, ctx.enemyPlayer, ctx.enemyBoard, true, ctx.catalog).health,
+          )[0];
+        if (!curEnemy) break;
+        ctx.dealDamageToMinion(ctx.side === 'A' ? 'B' : 'A', curEnemy, st.attack, ctx.side, self, false);
+      }
     },
   },
   BG36_109: { // 疑之影 (10/10) 每当一张牌被置入你的手牌，使你的神明获得+5/+5。

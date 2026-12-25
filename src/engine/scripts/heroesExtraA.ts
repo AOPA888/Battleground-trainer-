@@ -324,16 +324,17 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
       pot.push(races[0] ?? 'ANY');
       if (pot.length >= 3) {
         ctx.player.heroPowerCustomData.cookiePot = '';
-        const chosenRace = pickRandom(ctx.rng, pot.filter((r) => r !== 'ANY'));
-        const opts = chosenRace
-          ? buildDiscoverMinionOptions(
-              ctx.state,
-              ctx.catalog,
-              ctx.player.tavernTier,
-              3,
-              (d) => d.races.includes(chosenRace) || d.races.includes('ALL'),
-            )
-          : [];
+        const chosenRaces = new Set(pot.filter((r) => r !== 'ANY'));
+        const opts =
+          chosenRaces.size > 0
+            ? buildDiscoverMinionOptions(
+                ctx.state,
+                ctx.catalog,
+                ctx.player.tavernTier,
+                3,
+                (d) => d.races.includes('ALL') || d.races.some((r) => chosenRaces.has(r)),
+              )
+            : [];
         if (opts.length < 3) {
           const used = new Set(opts.map((o) => o.cardId));
           opts.push(
@@ -530,7 +531,21 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
       if (!fish || dead.uid === fish.uid) return;
       const def = getMinionDef(ctx.catalog, dead.cardId);
       if (def?.mechanics?.includes('DEATHRATTLE') || def?.text?.includes('亡语')) {
-        ctx.addCombatBuff(ctx.side, fish, 2, 2, '恩佐斯的鱼');
+        let list: Array<{ cardId: string; isGolden?: boolean } | string> = [];
+        if (typeof fish.customData.extraDeathrattlesJson === 'string') {
+          try {
+            const parsed = JSON.parse(fish.customData.extraDeathrattlesJson);
+            if (Array.isArray(parsed)) list = parsed;
+          } catch {
+            list = [];
+          }
+        }
+        const copies = fish.isGolden ? 2 : 1;
+        for (let i = 0; i < copies; i++) {
+          list.push({ cardId: dead.cardId, isGolden: dead.isGolden });
+        }
+        fish.customData.extraDeathrattlesJson = JSON.stringify(list);
+        ctx.emit('DEATHRATTLE', `恩佐斯的鱼复制了 ${def.name} 的亡语！`, { side: ctx.side, actorUid: fish.uid });
       }
     },
   },
@@ -1205,29 +1220,46 @@ export function resolveExtraHeroChoiceA(
   effectKey: string,
   option: ChoiceOption,
   effectData?: Record<string, number | string | boolean>,
+  allOptions?: ChoiceOption[],
 ): boolean {
+  const returnUnchosen = () => {
+    if (!allOptions) return;
+    for (const other of allOptions) {
+      if (other.id !== option.id && other.cardId && other.kind === 'MINION') {
+        returnMinionToPool(ctx.state, other.cardId, 1);
+      }
+    }
+  };
   if (effectKey === 'extra_hero_discover_to_hand') {
+    returnUnchosen();
     const cardId = option.cardId ?? option.id;
-    ctx.addMinionToHand(ctx.player, cardId, false);
+    const added = ctx.addMinionToHand(ctx.player, cardId, false);
+    if (!added) returnMinionToPool(ctx.state, cardId, 1);
     return true;
   }
   if (effectKey === 'extra_hero_discover_locked') {
+    returnUnchosen();
     const cardId = option.cardId ?? option.id;
     const lockedTurns = Number(effectData?.lockedTurns ?? 2);
-    ctx.addMinionToHand(ctx.player, cardId, false, { lockedTurns });
+    const added = ctx.addMinionToHand(ctx.player, cardId, false, { lockedTurns });
+    if (!added) returnMinionToPool(ctx.state, cardId, 1);
     return true;
   }
   if (effectKey === 'extra_hero_discover_dark_gift') {
+    returnUnchosen();
     const cardId = option.cardId ?? option.id;
     const m = ctx.addMinionToHand(ctx.player, cardId, false);
     if (m) {
       const giftId = typeof option.customPayload?.darkGiftId === 'string' ? option.customPayload.darkGiftId : undefined;
       const label = applyDarkGiftToMinion(ctx, m, giftId);
       ctx.log(`黑暗之赐：${cardNameById(ctx.catalog, cardId)} 获得了 ${label}！`);
+    } else {
+      returnMinionToPool(ctx.state, cardId, 1);
     }
     return true;
   }
   if (effectKey === 'extra_hero_thorim_pick') {
+    returnUnchosen();
     const cardId = option.cardId ?? option.id;
     const m = ctx.addMinionToHand(ctx.player, cardId, false, { lockedTurns: 99 });
     if (m) m.customData.thorimLocked = true;
@@ -1275,7 +1307,8 @@ export function resolveExtraHeroChoiceA(
     const hDef = ctx.catalog.heroById[targetHeroId];
     if (hDef) {
       ctx.player.nguyenHeroId = targetHeroId;
-      ctx.player.heroPowerUsesLeft = 1;
+      const targetScript = ctx.registry.heroes[targetHeroId];
+      ctx.player.heroPowerUsesLeft = targetScript?.usesPerTurn ?? 1;
       ctx.player.heroPowerUsedThisTurn = false;
       ctx.player.heroPowerCustomData.cooldown = 0;
       ctx.log(`阮大师：本回合切换为【${hDef.heroPowerName}】（${hDef.name}）！`);

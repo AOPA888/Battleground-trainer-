@@ -56,8 +56,16 @@ let lastCardHoverAt = 0;
 let bgmMode: BgmMode = 'none';
 let bgmRecruitEl: HTMLAudioElement | null = null;
 let bgmCombatEl: HTMLAudioElement | null = null;
-let ropeEl: HTMLAudioElement | null = null;
-let voiceEl: HTMLAudioElement | null = null;
+const bgmBlobUrls = new Map<'recruit' | 'combat', string>();
+const bgmBlobLoading = new Map<'recruit' | 'combat', Promise<string | null>>();
+
+let ropeDesired = false;
+let ropeSource: AudioBufferSourceNode | null = null;
+let ropeGain: GainNode | null = null;
+let ropeLoading = false;
+
+let voiceSource: AudioBufferSourceNode | null = null;
+let voiceGain: GainNode | null = null;
 let lastBobTimeByKind: Record<string, number> = {};
 let unlocked = false;
 
@@ -79,22 +87,152 @@ function getCtx(): AudioContext | null {
   }
 }
 
+function loadBgmBlobUrl(kind: 'recruit' | 'combat'): Promise<string | null> {
+  const existing = bgmBlobUrls.get(kind);
+  if (existing) return Promise.resolve(existing);
+  const inflight = bgmBlobLoading.get(kind);
+  if (inflight) return inflight;
+  const rawUrl = kind === 'recruit' ? manifest.slots.bgmRecruit : manifest.slots.bgmCombat;
+  if (!rawUrl || typeof fetch === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
+    return Promise.resolve(null);
+  }
+  const task = fetch(rawUrl)
+    .then((r) => (r.ok ? r.blob() : null))
+    .then((blob) => {
+      bgmBlobLoading.delete(kind);
+      if (!blob) return null;
+      const objUrl = URL.createObjectURL(blob);
+      bgmBlobUrls.set(kind, objUrl);
+      return objUrl;
+    })
+    .catch(() => {
+      bgmBlobLoading.delete(kind);
+      return null;
+    });
+  bgmBlobLoading.set(kind, task);
+  return task;
+}
+
 function ensureBgmElement(kind: 'recruit' | 'combat'): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null;
-  if (kind === 'recruit') {
-    if (!bgmRecruitEl && manifest.slots.bgmRecruit) {
-      bgmRecruitEl = new Audio(manifest.slots.bgmRecruit);
-      bgmRecruitEl.loop = true;
-      bgmRecruitEl.preload = 'none';
+  const cached = kind === 'recruit' ? bgmRecruitEl : bgmCombatEl;
+  if (cached) return cached;
+  const blobUrl = bgmBlobUrls.get(kind);
+  if (!blobUrl) {
+    void loadBgmBlobUrl(kind).then((loaded) => {
+      if (!loaded) return;
+      if (bgmMode !== kind || !unlocked || volumes.muted || volumes.bgmVolume <= 0) return;
+      applyBgmVolumes();
+    });
+    return null;
+  }
+  const el = new Audio(blobUrl);
+  el.loop = true;
+  el.preload = 'none';
+  if (kind === 'recruit') bgmRecruitEl = el;
+  else bgmCombatEl = el;
+  return el;
+}
+
+function stopRopeNode(): void {
+  if (ropeSource) {
+    try {
+      ropeSource.stop();
+    } catch {
+      // ignore already stopped
     }
-    return bgmRecruitEl;
+    try {
+      ropeSource.disconnect();
+    } catch {
+      // ignore
+    }
+    ropeSource = null;
   }
-  if (!bgmCombatEl && manifest.slots.bgmCombat) {
-    bgmCombatEl = new Audio(manifest.slots.bgmCombat);
-    bgmCombatEl.loop = true;
-    bgmCombatEl.preload = 'none';
+  if (ropeGain) {
+    try {
+      ropeGain.disconnect();
+    } catch {
+      // ignore
+    }
+    ropeGain = null;
   }
-  return bgmCombatEl;
+}
+
+function stopVoiceNode(): void {
+  if (voiceSource) {
+    try {
+      voiceSource.stop();
+    } catch {
+      // ignore
+    }
+    try {
+      voiceSource.disconnect();
+    } catch {
+      // ignore
+    }
+    voiceSource = null;
+  }
+  if (voiceGain) {
+    try {
+      voiceGain.disconnect();
+    } catch {
+      // ignore
+    }
+    voiceGain = null;
+  }
+}
+
+function syncRopeState(): void {
+  const shouldPlay = ropeDesired && unlocked && !volumes.muted && volumes.sfxVolume > 0;
+  if (!shouldPlay) {
+    stopRopeNode();
+    return;
+  }
+  const targetVol = curveVol(volumes.sfxVolume, MASTER_ROPE_BUS);
+  if (ropeSource && ropeGain) {
+    ropeGain.gain.value = targetVol;
+    return;
+  }
+  const url = manifest.slots.rope;
+  if (!url) return;
+  const startRopeWithBuf = (buf: AudioBuffer) => {
+    if (!ropeDesired || !unlocked || volumes.muted || volumes.sfxVolume <= 0) return;
+    if (ropeSource) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = curveVol(volumes.sfxVolume, MASTER_ROPE_BUS);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.onended = () => {
+        if (ropeSource === src) {
+          ropeSource = null;
+          ropeGain = null;
+        }
+      };
+      ropeSource = src;
+      ropeGain = gain;
+      src.start();
+    } catch {
+      ropeSource = null;
+      ropeGain = null;
+    }
+  };
+  const cached = bufferCache.get(url);
+  if (cached) {
+    startRopeWithBuf(cached);
+    return;
+  }
+  if (ropeLoading) return;
+  ropeLoading = true;
+  void loadBuffer(url).then((buf) => {
+    ropeLoading = false;
+    if (buf) startRopeWithBuf(buf);
+  });
 }
 
 function applyBgmVolumes(): void {
@@ -123,11 +261,13 @@ function applyBgmVolumes(): void {
       bgmCombatEl.pause();
     }
   }
-  if (ropeEl) {
-    ropeEl.volume = volumes.muted ? 0 : curveVol(volumes.sfxVolume, MASTER_ROPE_BUS);
-  }
-  if (voiceEl) {
-    voiceEl.volume = volumes.muted ? 0 : curveVol(volumes.voiceVolume, MASTER_VOICE_BUS);
+  syncRopeState();
+  if (voiceGain) {
+    if (volumes.muted || volumes.voiceVolume <= 0) {
+      stopVoiceNode();
+    } else {
+      voiceGain.gain.value = curveVol(volumes.voiceVolume, MASTER_VOICE_BUS);
+    }
   }
 }
 
@@ -181,7 +321,7 @@ function playUrl(url: string, gainScale = 1.0, playbackRate = 1.0): void {
     playBuf(cached);
   } else {
     void loadBuffer(url).then((buf) => {
-      if (buf) playBuf(buf);
+      if (buf && !volumes.muted && volumes.sfxVolume > 0) playBuf(buf);
     });
   }
 }
@@ -240,20 +380,9 @@ export function setBgmMode(mode: BgmMode): void {
 
 export function setRopeActive(active: boolean): void {
   if (typeof window === 'undefined') return;
-  const url = manifest.slots.rope;
-  if (!url) return;
-  if (!ropeEl) {
-    ropeEl = new Audio(url);
-    ropeEl.loop = true;
-    ropeEl.preload = 'auto';
-  }
-  ropeEl.volume = volumes.muted ? 0 : curveVol(volumes.sfxVolume, MASTER_ROPE_BUS);
-  if (active && unlocked && !volumes.muted && volumes.sfxVolume > 0) {
-    if (ropeEl.paused) void ropeEl.play().catch(() => {});
-  } else if (!ropeEl.paused) {
-    ropeEl.pause();
-    ropeEl.currentTime = 0;
-  }
+  if (ropeDesired === active && (active ? !!ropeSource : !ropeSource)) return;
+  ropeDesired = active;
+  syncRopeState();
 }
 
 export function playBobVoice(kind: BobVoiceKind, opts?: { chance?: number; cooldownMs?: number; force?: boolean }): void {
@@ -266,19 +395,45 @@ export function playBobVoice(kind: BobVoiceKind, opts?: { chance?: number; coold
   if (!opts?.force) {
     if (now - (lastBobTimeByKind[kind] ?? 0) < cooldown) return;
     if (opts?.chance !== undefined && Math.random() > opts.chance) return;
-    if (voiceEl && !voiceEl.paused && !voiceEl.ended) return;
+    if (voiceSource) return;
   }
 
   lastBobTimeByKind[kind] = now;
   const url = pool[Math.floor(Math.random() * pool.length)];
-  if (!voiceEl) {
-    voiceEl = new Audio();
-  } else if (!voiceEl.paused) {
-    voiceEl.pause();
+  const playBuf = (buf: AudioBuffer) => {
+    if (!unlocked || volumes.muted || volumes.voiceVolume <= 0) return;
+    const ctx = getCtx();
+    if (!ctx) return;
+    stopVoiceNode();
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const gain = ctx.createGain();
+      gain.gain.value = curveVol(volumes.voiceVolume, MASTER_VOICE_BUS);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.onended = () => {
+        if (voiceSource === src) {
+          voiceSource = null;
+          voiceGain = null;
+        }
+      };
+      voiceSource = src;
+      voiceGain = gain;
+      src.start();
+    } catch {
+      voiceSource = null;
+      voiceGain = null;
+    }
+  };
+  const cached = bufferCache.get(url);
+  if (cached) {
+    playBuf(cached);
+  } else {
+    void loadBuffer(url).then((buf) => {
+      if (buf && !volumes.muted && volumes.voiceVolume > 0) playBuf(buf);
+    });
   }
-  voiceEl.src = url;
-  voiceEl.volume = curveVol(volumes.voiceVolume, MASTER_VOICE_BUS);
-  void voiceEl.play().catch(() => {});
 }
 
 export const sfx = {
