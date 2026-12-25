@@ -155,30 +155,75 @@ python3 -m http.server \${PORT} --bind 127.0.0.1
 `;
 
 const usageTxt = `《炉石传说：酒馆战棋个人训练器》绿色离线版 使用说明
+BG Trainer Portable Offline Edition — How to Play
 ====================================================
 
-1. 【Windows 玩家（免安装，无需 Node.js / Python）】
+[中文说明]
+1. Windows 玩家（免安装，无需 Node.js / Python）：
    - 将整个压缩包解压到一个文件夹（不要直接在压缩包内双击）。
    - 双击运行「启动游戏-Windows.bat」。
    - 浏览器会自动打开游戏页面；游玩期间保持黑框窗口开启，关闭窗口即停止服务。
 
-2. 【macOS 玩家】
+2. macOS 玩家：
    - 解压压缩包后，双击运行「启动游戏-Mac.command」。
    - 若提示权限或安全性拦截，在终端执行：
      chmod +x 启动游戏-Mac.command
      或在「系统设置 -> 隐私与安全性」点击「仍要打开」。
 
-3. 【重要提示】
+3. 重要提示：
    - 请务必通过启动脚本运行，不要直接双击 index.html（浏览器会拦截 ES 模块与音效加载）。
    - 离线存档保存在当前浏览器 localStorage 中，更换浏览器或端口会使用独立存档。
-   - 最新在线版与离线包下载：
-     https://github.com/AOPA888/Battleground-trainer-
+
+[English Instructions]
+1. Windows (Portable — No Node.js or Python required):
+   - Extract the entire ZIP archive to a folder (do not run from inside the ZIP).
+   - Double-click "启动游戏-Windows.bat".
+   - Your default browser will open automatically. Keep the console window open while playing; close it to stop the local server.
+
+2. macOS:
+   - Extract the archive and double-click "启动游戏-Mac.command".
+   - If blocked by permissions or Gatekeeper, run in Terminal:
+     chmod +x 启动游戏-Mac.command
+     or allow it via System Settings -> Privacy & Security -> Open Anyway.
+
+3. Important Notes:
+   - Always start the game with the launcher script; do not open index.html directly (browsers block ES modules and audio on file:// URLs).
+   - Save data is stored in your browser's localStorage (separate per browser/port).
+
+Project / Downloads:
+  https://github.com/AOPA888/Battleground-trainer-
+  https://aopa888.github.io/Battleground-trainer-/
+`;
+
+const readmeEnTxt = `Hearthstone: Battlegrounds Solo Trainer (BG Trainer)
+Portable Offline Edition — How to Play
+====================================================
+
+1. Windows (No Node.js or Python required)
+   - Extract the entire ZIP archive to a folder first.
+   - Double-click "启动游戏-Windows.bat".
+   - Your browser will open automatically. Keep the terminal window open while playing; close it to stop the server.
+
+2. macOS
+   - Extract the archive and double-click "启动游戏-Mac.command".
+   - If blocked by permissions or Gatekeeper, run in Terminal:
+     chmod +x 启动游戏-Mac.command
+     or click "Open Anyway" in System Settings -> Privacy & Security.
+
+3. Important Notes
+   - Always launch via the script; do NOT double-click index.html directly.
+   - Saves are stored in your browser's localStorage.
+
+Latest Offline Download & Online Play:
+  https://github.com/AOPA888/Battleground-trainer-
+  https://aopa888.github.io/Battleground-trainer-/
 `;
 
 fs.writeFileSync(path.join(pkgDir, '启动游戏-Windows.bat'), winBat.replace(/\n/g, '\r\n'), 'utf8');
 fs.writeFileSync(path.join(pkgDir, 'serve-win.ps1'), serveWinPs1.replace(/\n/g, '\r\n'), 'utf8');
 fs.writeFileSync(path.join(pkgDir, '启动游戏-Mac.command'), macCmd, { encoding: 'utf8', mode: 0o755 });
 fs.writeFileSync(path.join(pkgDir, '使用说明.txt'), usageTxt.replace(/\n/g, '\r\n'), 'utf8');
+fs.writeFileSync(path.join(pkgDir, 'README.txt'), readmeEnTxt.replace(/\n/g, '\r\n'), 'utf8');
 
 if (process.platform === 'win32') {
   execFileSync(

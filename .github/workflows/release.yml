@@ -47,7 +47,7 @@ jobs:
             echo "name=酒馆战棋个人训练器 ${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
           else
             echo "tag=latest" >> "$GITHUB_OUTPUT"
-            echo "name=酒馆战棋个人训练器 · 最新离线版" >> "$GITHUB_OUTPUT"
+            echo "name=BG Trainer · Latest Offline Edition / 最新离线版" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: softprops/action-gh-release@v2
@@ -58,13 +58,26 @@ jobs:
           make_latest: 'true'
           files: release-out/BG-Trainer-Offline.zip
           body: |
+            ## Direct Download — Portable Offline Edition (Windows / macOS)
+
+            Download **`BG-Trainer-Offline.zip`** below, extract it, and launch locally:
+            - **Windows**: Double-click `启动游戏-Windows.bat` (no Node.js or Python required)
+            - **macOS**: Double-click `启动游戏-Mac.command`
+
+            Do **not** open `index.html` directly — always use the launcher script so ES modules and audio load properly.
+
+            **Play Online (GitHub Pages):** https://aopa888.github.io/Battleground-trainer-/
+
+            ---
+
             ## 直接下载绿色离线版（Windows / Mac 免安装）
 
             点击下方附件 **`BG-Trainer-Offline.zip`** 下载，解压后即可离线游玩：
             - **Windows**：双击 `启动游戏-Windows.bat`（无需安装 Node.js 或 Python）
             - **macOS**：双击 `启动游戏-Mac.command`
 
-            也可以直接在线游玩（GitHub Pages）：
-            https://aopa888.github.io/Battleground-trainer-/
+            请勿直接双击 `index.html`，务必使用启动脚本以确保模块与音效正常加载。
 
-            对应提交：`${{ github.sha }}`
+            **在线直接玩（GitHub Pages）：** https://aopa888.github.io/Battleground-trainer-/
+
+            Commit: `${{ github.sha }}`
