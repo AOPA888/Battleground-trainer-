@@ -22,12 +22,14 @@ import type {
   CombatEvent,
   CombatResult,
   CombatSnapshotMinion,
+  CopiedDeathrattleEntry,
   HandCard,
   Keyword,
   MinionInstance,
   PermanentDelta,
   PlayerState,
   RngState,
+  StitchedSnapshotItem,
 } from './types';
 
 function snapshotBoard(board: MinionInstance[], player: PlayerState, catalog: ActiveCatalog): CombatSnapshotMinion[] {
@@ -213,7 +215,237 @@ export function simulateCombat(
     summonFromHandInCombat,
     getPlayerHand: (s) => (s === 'A' ? handA : handB),
     getCombatDeaths: (s) => (s === 'A' ? deathsA : deathsB),
+    hasDeathrattle: hasAnyDeathrattle,
+    triggerDeathrattles: (s, m, insertIdx, mult = 1) => {
+      fireMinionDeathrattles(s, m, insertIdx, mult);
+    },
   });
+
+  function hasAnyDeathrattle(m: MinionInstance): boolean {
+    if (registry.minions[m.cardId]?.onDeathrattle) return true;
+    if ((m.magneticAttachments ?? []).some((att) => !!registry.minions[att.cardId]?.onDeathrattle)) return true;
+    if (Array.isArray(m.customData.extraDeathrattles) && m.customData.extraDeathrattles.length > 0) return true;
+    if (typeof m.customData.extraDeathrattlesJson === 'string') {
+      try {
+        const parsed = JSON.parse(m.customData.extraDeathrattlesJson);
+        if (Array.isArray(parsed) && parsed.length > 0) return true;
+      } catch {
+        // ignore
+      }
+    }
+    if (Number(m.customData.extraSkeletonDeathrattles ?? 0) > 0) return true;
+    if (Number(m.customData.extraElemDeathrattles ?? 0) > 0) return true;
+    if (m.customData.extraCoinDeathrattle) return true;
+    if (m.customData._tamsinDr) return true;
+    if (Number(m.customData.nightmareStacks ?? 0) > 0) return true;
+    if (Number(m.customData.nightmareGoldenStacks ?? 0) > 0) return true;
+    if (
+      m.customData.dgFreshPerspective ||
+      m.customData.dgMysticEssence ||
+      m.customData.dgOffensiveSacrifice ||
+      m.customData.dgDefensiveSacrifice ||
+      m.customData.dgGolemancy
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function fireCopiedDrEntry(
+    side: 'A' | 'B',
+    host: MinionInstance,
+    entry: CopiedDeathrattleEntry | { cardId: string; isGolden?: boolean; stitchedList?: StitchedSnapshotItem[] } | string,
+    insertIdx: number,
+    deadStats: { attack: number; maxHealth: number },
+  ): void {
+    if (typeof entry === 'string') {
+      const exProxy: MinionInstance = { ...host, cardId: entry, isGolden: false };
+      const exName = catalog.minionById[entry]?.name ?? catalog.buddyById[entry]?.name ?? catalog.timewarpedMinionById[entry]?.name ?? entry;
+      emit('DEATHRATTLE', `触发 ${getMinionName(host, catalog)} 复制的亡语（${exName}）`, { side, actorUid: host.uid });
+      registry.minions[entry]?.onDeathrattle?.(makeCtx(side), exProxy, insertIdx);
+      return;
+    }
+    if (!entry || typeof entry !== 'object') return;
+    if ('kind' in entry) {
+      if (entry.kind === 'CARD') {
+        const extraCustom =
+          entry.stitchedList && entry.stitchedList.length > 0
+            ? { ...host.customData, stitchedList: JSON.stringify(entry.stitchedList) }
+            : host.customData;
+        const exProxy: MinionInstance = {
+          ...host,
+          cardId: entry.cardId,
+          isGolden: !!entry.isGolden,
+          customData: extraCustom,
+        };
+        const exName =
+          catalog.minionById[entry.cardId]?.name ??
+          catalog.tier7ById[entry.cardId]?.name ??
+          catalog.buddyById[entry.cardId]?.name ??
+          catalog.timewarpedMinionById[entry.cardId]?.name ??
+          entry.cardId;
+        emit('DEATHRATTLE', `触发 ${getMinionName(host, catalog)} 复制的亡语（${exName}）`, { side, actorUid: host.uid });
+        registry.minions[entry.cardId]?.onDeathrattle?.(makeCtx(side), exProxy, insertIdx);
+      } else if (entry.kind === 'SKELETON') {
+        for (let s = 0; s < entry.count; s++) summonAt(side, 'BG_ICC_026t', insertIdx + s, false);
+      } else if (entry.kind === 'ELEM') {
+        for (let e = 0; e < entry.count; e++) {
+          summonAt(side, 'BG22_HERO_001p_t1t', insertIdx + e, false, {
+            nameOverride: '元素',
+            baseAttack: 1,
+            baseHealth: 1,
+            racesOverride: ['ELEMENTAL'],
+          });
+        }
+      } else if (entry.kind === 'NIGHTMARE') {
+        for (let nm = 0; nm < entry.count; nm++) summonAt(side, 'BG37_Giant_822', insertIdx + nm, !!entry.isGolden);
+      } else if (entry.kind === 'COIN') {
+        makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: 'BG28_810' });
+      } else if (entry.kind === 'TAMSIN') {
+        for (const ally of getBoard(side)) {
+          const allySt = computeEffectiveStats(ally, getPlayer(side), getBoard(side), true, catalog);
+          if (ally.uid !== host.uid && allySt.health > 0) {
+            addCombatBuff(side, ally, Math.max(0, entry.atk), Math.max(0, entry.hp), '香氛护命匣');
+          }
+        }
+      } else if (entry.kind === 'DG_FRESH') {
+        const pl = getPlayer(side);
+        pl.persistentData.nextTurnFreeRefreshes = Number(pl.persistentData.nextTurnFreeRefreshes ?? 0) + 2;
+      } else if (entry.kind === 'DG_MYSTIC') {
+        const sp = pickRandom(rng, catalog.tavernSpells.filter((s) => s.techLevel <= getPlayer(side).tavernTier && isSpellLegalForLobby(s.id, activeTribes)));
+        if (sp) makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: sp.id });
+      } else if (entry.kind === 'DG_OFFENSE') {
+        const ally = pickRandom(rng, getBoard(side));
+        if (ally) addCombatBuff(side, ally, entry.atk || deadStats.attack, 0, '黑暗之赐·进攻献祭');
+      } else if (entry.kind === 'DG_DEFENSE') {
+        const ally = pickRandom(rng, getBoard(side));
+        if (ally) addCombatBuff(side, ally, 0, entry.hp || deadStats.maxHealth, '黑暗之赐·防御献祭');
+      } else if (entry.kind === 'DG_GOLEM') {
+        summonAt(side, 'BG_ICC_026t', insertIdx, false, {
+          nameOverride: '魔像',
+          baseAttack: Math.max(1, entry.atk || deadStats.attack),
+          baseHealth: Math.max(1, entry.hp || deadStats.maxHealth),
+        });
+      }
+      return;
+    }
+    if ('cardId' in entry) {
+      const extraCustom =
+        entry.stitchedList && entry.stitchedList.length > 0
+          ? { ...host.customData, stitchedList: JSON.stringify(entry.stitchedList) }
+          : host.customData;
+      const exProxy: MinionInstance = { ...host, cardId: entry.cardId, isGolden: !!entry.isGolden, customData: extraCustom };
+      const exName =
+        catalog.minionById[entry.cardId]?.name ??
+        catalog.tier7ById[entry.cardId]?.name ??
+        catalog.buddyById[entry.cardId]?.name ??
+        catalog.timewarpedMinionById[entry.cardId]?.name ??
+        entry.cardId;
+      emit('DEATHRATTLE', `触发 ${getMinionName(host, catalog)} 复制的亡语（${exName}）`, { side, actorUid: host.uid });
+      registry.minions[entry.cardId]?.onDeathrattle?.(makeCtx(side), exProxy, insertIdx);
+    }
+  }
+
+  function fireMinionDeathrattles(
+    side: 'A' | 'B',
+    m: MinionInstance,
+    insertIdx: number,
+    mult: number,
+  ): void {
+    const sc = registry.minions[m.cardId];
+    const rawExtraDRs = Array.isArray(m.customData.extraDeathrattles) ? m.customData.extraDeathrattles : [];
+    let jsonExtraDRs: Array<CopiedDeathrattleEntry | { cardId: string; isGolden?: boolean; stitchedList?: StitchedSnapshotItem[] } | string> = [];
+    if (typeof m.customData.extraDeathrattlesJson === 'string') {
+      try {
+        const parsed = JSON.parse(m.customData.extraDeathrattlesJson);
+        if (Array.isArray(parsed)) jsonExtraDRs = parsed;
+      } catch {
+        jsonExtraDRs = [];
+      }
+    }
+    const extraDRs = [...rawExtraDRs, ...jsonExtraDRs];
+    const skelDRs = Number(m.customData.extraSkeletonDeathrattles ?? 0);
+    const elemDRs = Number(m.customData.extraElemDeathrattles ?? 0);
+    const coinDR = !!m.customData.extraCoinDeathrattle;
+    const tamsinDR = !!m.customData._tamsinDr;
+    const nightmareStacks = Number(m.customData.nightmareStacks ?? 0);
+    const nightmareGoldenStacks = Number(m.customData.nightmareGoldenStacks ?? 0);
+    const hasDgDr = !!(m.customData.dgFreshPerspective || m.customData.dgMysticEssence || m.customData.dgOffensiveSacrifice || m.customData.dgDefensiveSacrifice || m.customData.dgGolemancy);
+    const magDRs = (m.magneticAttachments ?? []).filter((att) => !!registry.minions[att.cardId]?.onDeathrattle);
+    if (!(sc?.onDeathrattle || magDRs.length > 0 || extraDRs.length > 0 || skelDRs > 0 || elemDRs > 0 || coinDR || tamsinDR || nightmareStacks > 0 || nightmareGoldenStacks > 0 || hasDgDr)) {
+      return;
+    }
+    const deadStats = computeEffectiveStats(m, getPlayer(side), getBoard(side), true, catalog);
+    const sidePlayer = getPlayer(side);
+    for (let t = 0; t < mult; t++) {
+      sidePlayer.persistentData.totalDeathrattlesTriggered =
+        Number(sidePlayer.persistentData.totalDeathrattlesTriggered ?? 0) + 1;
+      if (sc?.onDeathrattle) {
+        emit('DEATHRATTLE', `触发 ${getMinionName(m, catalog)} 的亡语`, { side, actorUid: m.uid });
+        sc.onDeathrattle(makeCtx(side), m, insertIdx);
+      }
+      for (const att of magDRs) {
+        const attProxy: MinionInstance = { ...m, cardId: att.cardId, isGolden: att.isGolden };
+        registry.minions[att.cardId]?.onDeathrattle?.(makeCtx(side), attProxy, insertIdx);
+      }
+      for (const extra of extraDRs) {
+        fireCopiedDrEntry(side, m, extra, insertIdx, deadStats);
+      }
+      if (skelDRs > 0) {
+        if (!sc?.onDeathrattle) {
+          emit('DEATHRATTLE', `触发 ${getMinionName(m, catalog)} 的亡语（召唤 ${skelDRs} 个骷髅）`, { side, actorUid: m.uid });
+        }
+        for (let s = 0; s < skelDRs; s++) summonAt(side, 'BG_ICC_026t', insertIdx + s, false);
+      }
+      if (elemDRs > 0) {
+        for (let e = 0; e < elemDRs; e++) {
+          summonAt(side, 'BG22_HERO_001p_t1t', insertIdx + e, false, {
+            nameOverride: '元素',
+            baseAttack: 1,
+            baseHealth: 1,
+            racesOverride: ['ELEMENTAL'],
+          });
+        }
+      }
+      for (let nm = 0; nm < nightmareStacks; nm++) summonAt(side, 'BG37_Giant_822', insertIdx + nm, false);
+      for (let nm = 0; nm < nightmareGoldenStacks; nm++) summonAt(side, 'BG37_Giant_822', insertIdx + nightmareStacks + nm, true);
+      if (m.customData.dgGolemancy) {
+        summonAt(side, 'BG_ICC_026t', insertIdx, false, {
+          nameOverride: '魔像',
+          baseAttack: Math.max(1, deadStats.attack),
+          baseHealth: Math.max(1, deadStats.maxHealth),
+        });
+      }
+      if (coinDR) {
+        makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: 'BG28_810' });
+        emit('DEATHRATTLE', `${getMinionName(m, catalog)} 亡语：获取一张酒馆币`, { side, actorUid: m.uid });
+      }
+      if (tamsinDR) {
+        const atk = Math.max(0, deadStats.attack);
+        const hp = Math.max(0, deadStats.maxHealth);
+        for (const ally of getBoard(side)) {
+          const allySt = computeEffectiveStats(ally, getPlayer(side), getBoard(side), true, catalog);
+          if (ally.uid !== m.uid && allySt.health > 0) addCombatBuff(side, ally, atk, hp, '香氛护命匣');
+        }
+      }
+      if (m.customData.dgFreshPerspective) {
+        const pl = getPlayer(side);
+        pl.persistentData.nextTurnFreeRefreshes = Number(pl.persistentData.nextTurnFreeRefreshes ?? 0) + 2;
+      }
+      if (m.customData.dgMysticEssence) {
+        const sp = pickRandom(rng, catalog.tavernSpells.filter((s) => s.techLevel <= getPlayer(side).tavernTier && isSpellLegalForLobby(s.id, activeTribes)));
+        if (sp) makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: sp.id });
+      }
+      if (m.customData.dgOffensiveSacrifice) {
+        const ally = pickRandom(rng, getBoard(side));
+        if (ally) addCombatBuff(side, ally, deadStats.attack, 0, '黑暗之赐·进攻献祭');
+      }
+      if (m.customData.dgDefensiveSacrifice) {
+        const ally = pickRandom(rng, getBoard(side));
+        if (ally) addCombatBuff(side, ally, 0, deadStats.maxHealth, '黑暗之赐·防御献祭');
+      }
+    }
+  }
 
   function applyBloodGemInCombat(
     side: 'A' | 'B',
@@ -760,139 +992,11 @@ export function simulateCombat(
         let offset = 0;
         let removedBefore = 0;
         for (const d of list) {
-          const sc = registry.minions[d.m.cardId];
-          const rawExtraDRs = Array.isArray(d.m.customData.extraDeathrattles) ? d.m.customData.extraDeathrattles : [];
-          let jsonExtraDRs: Array<{ cardId: string; isGolden?: boolean } | string> = [];
-          if (typeof d.m.customData.extraDeathrattlesJson === 'string') {
-            try {
-              const parsed = JSON.parse(d.m.customData.extraDeathrattlesJson);
-              if (Array.isArray(parsed)) jsonExtraDRs = parsed;
-            } catch {
-              jsonExtraDRs = [];
-            }
-          }
-          const extraDRs = [...rawExtraDRs, ...jsonExtraDRs];
-          const skelDRs = Number(d.m.customData.extraSkeletonDeathrattles ?? 0);
-          const elemDRs = Number(d.m.customData.extraElemDeathrattles ?? 0);
-          const coinDR = !!d.m.customData.extraCoinDeathrattle;
-          const tamsinDR = !!d.m.customData._tamsinDr;
-          const nightmareStacks = Number(d.m.customData.nightmareStacks ?? 0);
-          const nightmareGoldenStacks = Number(d.m.customData.nightmareGoldenStacks ?? 0);
-          const hasDgDr = !!(d.m.customData.dgFreshPerspective || d.m.customData.dgMysticEssence || d.m.customData.dgOffensiveSacrifice || d.m.customData.dgDefensiveSacrifice || d.m.customData.dgGolemancy);
-          const magDRs = (d.m.magneticAttachments ?? []).filter((att) => !!registry.minions[att.cardId]?.onDeathrattle);
-          if (sc?.onDeathrattle || magDRs.length > 0 || extraDRs.length > 0 || skelDRs > 0 || elemDRs > 0 || coinDR || tamsinDR || nightmareStacks > 0 || nightmareGoldenStacks > 0 || hasDgDr) {
+          if (hasAnyDeathrattle(d.m)) {
             const insertIdx = Math.min(getBoard(side).length, Math.max(0, d.idx - removedBefore + offset));
-            const deadStats = computeEffectiveStats(d.m, getPlayer(side), getBoard(side), true, catalog);
-            for (let t = 0; t < mult; t++) {
-              const beforeLen = getBoard(side).length;
-              const sidePlayer = getPlayer(side);
-              sidePlayer.persistentData.totalDeathrattlesTriggered =
-                Number(sidePlayer.persistentData.totalDeathrattlesTriggered ?? 0) + 1;
-              // 1a) Innate card Deathrattle FIRST (e.g. summon skeletons/tokens)
-              if (sc?.onDeathrattle) {
-                emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 的亡语`, { side, actorUid: d.m.uid });
-                sc.onDeathrattle(makeCtx(side), d.m, insertIdx);
-              }
-              // 1a-bis) Magnetic attachment Deathrattles (e.g. 自动装配机 BG32_172)
-              for (const att of magDRs) {
-                const attProxy: MinionInstance = {
-                  ...d.m,
-                  cardId: att.cardId,
-                  isGolden: att.isGolden,
-                };
-                registry.minions[att.cardId]?.onDeathrattle?.(makeCtx(side), attProxy, insertIdx);
-              }
-              // 1a-ter) Extra granted Deathrattles (e.g. N'Zoth's Fish / copied DRs)
-              for (const extra of extraDRs) {
-                if (extra && typeof extra === 'object' && 'cardId' in extra) {
-                  const ex = extra as { cardId: string; isGolden?: boolean };
-                  const exProxy: MinionInstance = {
-                    ...d.m,
-                    cardId: ex.cardId,
-                    isGolden: !!ex.isGolden,
-                  };
-                  const exName = catalog.minionById[ex.cardId]?.name ?? catalog.timewarpedMinionById[ex.cardId]?.name ?? ex.cardId;
-                  emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 复制的亡语（${exName}）`, { side, actorUid: d.m.uid });
-                  registry.minions[ex.cardId]?.onDeathrattle?.(makeCtx(side), exProxy, insertIdx);
-                } else if (typeof extra === 'string') {
-                  const exProxy: MinionInstance = {
-                    ...d.m,
-                    cardId: extra,
-                    isGolden: false,
-                  };
-                  const exName = catalog.minionById[extra]?.name ?? catalog.timewarpedMinionById[extra]?.name ?? extra;
-                  emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 复制的亡语（${exName}）`, { side, actorUid: d.m.uid });
-                  registry.minions[extra]?.onDeathrattle?.(makeCtx(side), exProxy, insertIdx);
-                }
-              }
-              // 1b) Summoning granted Deathrattles BEFORE buffing granted Deathrattles (so summoned tokens receive buffs!)
-              if (skelDRs > 0) {
-                if (!sc?.onDeathrattle) {
-                  emit('DEATHRATTLE', `触发 ${getMinionName(d.m, catalog)} 的亡语（召唤 ${skelDRs} 个骷髅）`, {
-                    side,
-                    actorUid: d.m.uid,
-                  });
-                }
-                for (let s = 0; s < skelDRs; s++) {
-                  summonAt(side, 'BG_ICC_026t', insertIdx + s, false);
-                }
-              }
-              if (elemDRs > 0) {
-                for (let e = 0; e < elemDRs; e++) {
-                  summonAt(side, 'BG22_HERO_001p_t1t', insertIdx + e, false, {
-                    nameOverride: '元素',
-                    baseAttack: 1,
-                    baseHealth: 1,
-                    racesOverride: ['ELEMENTAL'],
-                  });
-                }
-              }
-              for (let nm = 0; nm < nightmareStacks; nm++) {
-                summonAt(side, 'BG37_Giant_822', insertIdx + nm, false);
-              }
-              for (let nm = 0; nm < nightmareGoldenStacks; nm++) {
-                summonAt(side, 'BG37_Giant_822', insertIdx + nightmareStacks + nm, true);
-              }
-              if (d.m.customData.dgGolemancy) {
-                summonAt(side, 'BG_ICC_026t', insertIdx, false, {
-                  nameOverride: '魔像',
-                  baseAttack: Math.max(1, deadStats.attack),
-                  baseHealth: Math.max(1, deadStats.maxHealth),
-                });
-              }
-              if (coinDR) {
-                makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: 'BG28_810' });
-                emit('DEATHRATTLE', `${getMinionName(d.m, catalog)} 亡语：获取一张酒馆币`, { side, actorUid: d.m.uid });
-              }
-              // 1c) Buffing granted Deathrattles AFTER summoning Deathrattles (e.g., 香氛护命匣 buffs newly summoned skeletons!)
-              if (tamsinDR) {
-                const atk = Math.max(0, deadStats.attack);
-                const hp = Math.max(0, deadStats.maxHealth);
-                for (const ally of getBoard(side)) {
-                  const allySt = computeEffectiveStats(ally, getPlayer(side), getBoard(side), true, catalog);
-                  if (ally.uid !== d.m.uid && allySt.health > 0) {
-                    addCombatBuff(side, ally, atk, hp, '香氛护命匣');
-                  }
-                }
-              }
-              if (d.m.customData.dgFreshPerspective) {
-                const pl = getPlayer(side);
-                pl.persistentData.nextTurnFreeRefreshes = Number(pl.persistentData.nextTurnFreeRefreshes ?? 0) + 2;
-              }
-              if (d.m.customData.dgMysticEssence) {
-                const sp = pickRandom(rng, catalog.tavernSpells.filter((s) => s.techLevel <= getPlayer(side).tavernTier && isSpellLegalForLobby(s.id, activeTribes)));
-                if (sp) makeCtx(side).queueHandCard(side, { kind: 'SPELL', cardId: sp.id });
-              }
-              if (d.m.customData.dgOffensiveSacrifice) {
-                const ally = pickRandom(rng, getBoard(side));
-                if (ally) addCombatBuff(side, ally, deadStats.attack, 0, '黑暗之赐·进攻献祭');
-              }
-              if (d.m.customData.dgDefensiveSacrifice) {
-                const ally = pickRandom(rng, getBoard(side));
-                if (ally) addCombatBuff(side, ally, 0, deadStats.maxHealth, '黑暗之赐·防御献祭');
-              }
-              offset += Math.max(0, getBoard(side).length - beforeLen);
-            }
+            const beforeLen = getBoard(side).length;
+            fireMinionDeathrattles(side, d.m, insertIdx, mult);
+            offset += Math.max(0, getBoard(side).length - beforeLen);
           }
           removedBefore += 1;
         }
@@ -922,6 +1026,7 @@ export function simulateCombat(
             rebornMinion.customData = { ...d.m.customData };
             delete rebornMinion.customData.killedByUid;
             delete rebornMinion.customData.killedBySide;
+            delete rebornMinion.customData.stitchedList;
             rebornMinion.divineShieldLayers = d.m.divineShieldLayers && d.m.divineShieldLayers > 0 ? d.m.divineShieldLayers : undefined;
             rebornMinion.baseKeywords = [...d.m.baseKeywords];
             rebornMinion.tempKeywordsUntilNextTurn = [...d.m.tempKeywordsUntilNextTurn];
@@ -1110,10 +1215,14 @@ export function simulateCombat(
       if (sc?.onStartOfCombat) {
         emit('START_OF_COMBAT', `战斗开始：${getMinionName(m, catalog)} 触发效果`, { side: s, actorUid: m.uid });
         sc.onStartOfCombat(makeCtx(s), m);
+        // Resolve immediate Start-of-Combat deaths (e.g. Stitched Salvager devouring adjacent minion) right away
+        if (boardA.some((x) => x.markedForDeath) || boardB.some((x) => x.markedForDeath)) {
+          resolveDeaths();
+        }
       }
-      if (m.customData.dgJawsOfDeath && sc?.onDeathrattle) {
+      if (m.customData.dgJawsOfDeath && hasAnyDeathrattle(m)) {
         const drMult = getDeathrattleMultiplier(getBoard(s));
-        for (let r = 0; r < drMult; r++) sc.onDeathrattle(makeCtx(s), m, Math.min(getBoard(s).length, mIdx + 1));
+        fireMinionDeathrattles(s, m, Math.min(getBoard(s).length, mIdx + 1), drMult);
       }
       if (m.customData.dgAdmiration && mIdx > 0) {
         const left = getBoard(s)[mIdx - 1];
@@ -1272,6 +1381,25 @@ export function simulateCombat(
 
       // Trigger Defender's Akazamzarak Secrets (自动防御矩阵 / 眼镜蛇陷阱 / 毒蛇陷阱 / 集群战术) before damage
       triggerAkazSecretOnAttacked(makeCtx(defSide), defender);
+      // 游荡树人 (TB_BaconShop_HERO_95_Buddy): 每当一个友方嘲讽随从受到攻击时，使你的随从永久获得+1/+1（金色+2/+2）
+      if (hasKeyword(defender, 'TAUNT')) {
+        for (const ally of getBoard(defSide)) {
+          if (ally.cardId === 'TB_BaconShop_HERO_95_Buddy') {
+            const g = ally.isGolden ? 2 : 1;
+            for (const target of getBoard(defSide)) {
+              addCombatBuff(defSide, target, g, g, '游荡树人');
+              if (target.originUid) {
+                makeCtx(defSide).addPermanentDelta(defSide, {
+                  originUid: target.originUid,
+                  addAttack: g,
+                  addHealth: g,
+                  sourceName: '游荡树人',
+                });
+              }
+            }
+          }
+        }
+      }
 
       // Resolve any kills caused by onAttack or Secret triggers before damage exchange
       resolveDeaths();

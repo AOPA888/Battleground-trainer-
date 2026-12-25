@@ -1,10 +1,12 @@
 import rawCatalog from './synced-bg-catalog.json';
+import rawBuddies from './buddies-catalog.json';
 import rawTimewarped from './timewarped-catalog.json';
 import { ALL_LIVE_TRIBES_10, REMOVED_HERO_IDS } from '../engine/constants';
 import { M1_SCRIPT_REGISTRY } from '../engine/scripts';
 import type {
   ActiveCatalog,
   SecondHeroPowerDef,
+  SyncedBuddyDef,
   SyncedCatalog,
   SyncedHeroDef,
   SyncedMinionDef,
@@ -118,6 +120,11 @@ export function buildActiveCatalog(): ActiveCatalog {
     { id: 'BG25_HERO_100pt', dbfId: 119100, type: 'MINION', name: '普崔塞德的作品', text: '由普崔塞德教授构造的自定义亡灵。', attack: 1, health: 1, techLevel: 1, races: ['UNDEAD'], mechanics: [] },
     // 时空扭曲真菌学家教会的 1/1 鱼人学徒
     { id: 'BG37_Giant_805t', dbfId: 119305, type: 'MINION', name: '真菌学徒', text: '战吼：施放被教会的酒馆法术。', attack: 1, health: 1, techLevel: 1, races: ['MURLOC'], mechanics: ['BATTLECRY'] },
+    // 英雄衍生物（恩佐斯的鱼 / 馆长融合怪 / 厄祖玛特的触须 / 奥妮克希亚雏龙）
+    { id: 'TB_BaconShop_HP_105t', dbfId: 66060, type: 'MINION', name: '恩佐斯的鱼', text: '在战斗中，在一个友方亡语随从死亡后，获得其亡语。', attack: 2, health: 2, techLevel: 1, races: ['BEAST'], mechanics: [] },
+    { id: 'TB_BaconShop_HP_033t', dbfId: 60292, type: 'MINION', name: '融合怪', text: '全部类型', attack: 2, health: 2, techLevel: 1, races: ['ALL'], mechanics: [] },
+    { id: 'BG23_HERO_201pt', dbfId: 86676, type: 'MINION', name: '厄祖玛特的触须', text: '', attack: 2, health: 2, techLevel: 1, races: ['BEAST'], mechanics: [] },
+    { id: 'BG22_HERO_305t', dbfId: 79415, type: 'MINION', name: '雏龙', text: '', attack: 3, health: 1, techLevel: 1, races: ['DRAGON'], mechanics: [] },
 
     // 官方酒馆战棋奥秘（伟大的阿卡扎曼扎拉克）
     { id: 'TB_Bacon_Secrets_01', dbfId: 119201, type: 'SPELL', name: '眼镜蛇陷阱', text: '奥秘：当你的随从受到攻击时，召唤一条2/3并具有剧毒的眼镜蛇。', cost: 0, techLevel: 1, mechanics: ['SECRET'] },
@@ -175,6 +182,26 @@ export function buildActiveCatalog(): ActiveCatalog {
   const secondHeroPowerById: Record<string, SecondHeroPowerDef> = {};
   for (const hp of secondHeroPowers) secondHeroPowerById[hp.id] = hp;
 
+  const buddies: SyncedBuddyDef[] = ((rawBuddies as unknown as { buddies: SyncedBuddyDef[] }).buddies ?? []).slice();
+  const buddyById: Record<string, SyncedBuddyDef> = {};
+  for (const b of buddies) {
+    buddyById[b.id] = b;
+    if (!tokenById[b.id]) {
+      tokenById[b.id] = {
+        id: b.id,
+        dbfId: b.dbfId,
+        type: 'MINION',
+        name: b.name,
+        text: b.text,
+        attack: b.attack,
+        health: b.health,
+        techLevel: b.techLevel,
+        races: b.races,
+        mechanics: b.mechanics,
+      };
+    }
+  }
+
   return {
     meta: synced.meta,
     activeTribes: [...ALL_LIVE_TRIBES_10],
@@ -186,6 +213,8 @@ export function buildActiveCatalog(): ActiveCatalog {
     minionById,
     spellById,
     tokenById,
+    buddies,
+    buddyById,
     timewarpedMinor,
     timewarpedMajor,
     timewarpedById,

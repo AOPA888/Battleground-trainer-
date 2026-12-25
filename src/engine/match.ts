@@ -1,5 +1,5 @@
 import { APM_BANNED_HERO_IDS, BASE_HERO_HEALTH, START_GOLD, TAVERN_UPGRADE_BASE_COST, getBaseMaxGoldForTurn, isHeroLegalForLobby } from './constants';
-import { computeEffectiveStats, createMinionInstance, getEffectiveHeroId, getMinionName, getMinionRaces, getMinionTechLevel } from './enchantments';
+import { computeEffectiveStats, createMinionInstance, getEffectiveHeroId, getMinionDef, getMinionName, getMinionRaces, getMinionTechLevel } from './enchantments';
 import { NOOP_SEASONAL_PLUGIN, type SeasonalMechanicPlugin } from './plugins/seasonalPlugin';
 import { initPools, isMinionLegalForLobby, returnEliminatedPlayerToPools, returnShopToPools } from './pool';
 import { buildRecruitContext, createDefaultTurnCounters, makeUid, rollShopOffers, runEndOfTurnEffects } from './recruit';
@@ -435,7 +435,7 @@ export function selectHumanHero(
     human.upgradeCost = TAVERN_UPGRADE_BASE_COST[startTier] ?? 0;
     const startBoard = (state.config.apmStartBoard ?? []).slice(0, 7);
     for (const item of startBoard) {
-      if (!catalog.minionById[item.cardId] && !catalog.timewarpedMinionById[item.cardId]) continue;
+      if (!getMinionDef(catalog, item.cardId)) continue;
       const inst = createMinionInstance(makeUid(state, 'apm'), catalog, item.cardId, !!item.isGolden);
       human.board.push(inst);
       const curPool = state.minionPool[item.cardId] ?? 0;
@@ -565,7 +565,11 @@ export function startRecruitTurn(
     // 2) Reset turn flags & temp keywords
     p.heroPowerUsedThisTurn = false;
     const heroSc = registry.heroes[p.primaryHeroPowerHeroId ?? p.heroId];
-    p.heroPowerUsesLeft = heroSc?.usesPerTurn ?? 1;
+    const sousChefExtra = p.board.reduce(
+      (sum, m) => sum + (m.cardId === 'BG21_HERO_020_Buddy' ? (m.isGolden ? 2 : 1) : 0),
+      0,
+    );
+    p.heroPowerUsesLeft = (heroSc?.usesPerTurn ?? 1) + sousChefExtra;
     const hpCd = Number(p.heroPowerCustomData.cooldown ?? 0);
     if (hpCd > 0) p.heroPowerCustomData.cooldown = hpCd - 1;
     p.secondHeroPowerUsedThisTurn = false;

@@ -2361,9 +2361,120 @@ export default function App() {
               human.board.length > 0 && <div className="insert-slot active" />}
           </div>
 
-          {/* BOTTOM: YOUR HERO PLAQUE + 3D FLIPPING HERO POWER COIN */}
+          {/* BOTTOM: [OLD GOD / TRINKETS / 2ND HP] | HERO PLAQUE | PRIMARY HERO POWER */}
           <div className="hs-bottom-stage">
             <div className="hs-player-hero-cluster">
+              <div className="hs-hero-left-extras">
+                {(() => {
+                  const ogId = typeof human.persistentData.oldGodId === 'string' ? human.persistentData.oldGodId : '';
+                  if (!ogId) return null;
+                  const ogName =
+                    ogId === 'BGFYM_000'
+                      ? t('克苏恩', "C'Thun")
+                      : ogId === 'BGFYM_009'
+                        ? t('恩佐斯', "N'Zoth")
+                        : ogId === 'BGFYM_011'
+                          ? t('亚煞极', "Y'Shaarj")
+                          : t('古神', 'Old God');
+                  const ogWake = ogId === 'BGFYM_009' ? 3 : 4;
+                  const ogAtk = Number(human.persistentData.oldGodAtk ?? 10);
+                  const ogHp = Number(human.persistentData.oldGodHp ?? 10);
+                  return (
+                    <div
+                      className="old-god-badge"
+                      title={t(
+                        `${ogName}：本场战斗中每有 ${ogWake} 个友方畸变怪死亡后苏醒登场（当前身材 ${ogAtk}/${ogHp}）`,
+                        `${ogName}: Awakens after ${ogWake} friendly Aberrations die in combat (${ogAtk}/${ogHp})`,
+                      )}
+                    >
+                      <div className="old-god-name">✦ {ogName}</div>
+                      <div className="old-god-stats">
+                        <span className="og-atk">{ogAtk}</span> / <span className="og-hp">{ogHp}</span>
+                      </div>
+                      <div className="old-god-sub">{t(`沉睡（死${ogWake}醒）`, `Dormant (${ogWake} deaths)`)}</div>
+                    </div>
+                  );
+                })()}
+                {(() => {
+                  const lesser = human.lesserTrinketId ? TRINKET_BY_ID[human.lesserTrinketId] : null;
+                  const greater = human.majorTrinketId ? TRINKET_BY_ID[human.majorTrinketId] : null;
+                  if (!lesser && !greater) return null;
+                  return (
+                    <div className="hs-trinket-stack">
+                      {lesser && (
+                        <div className="tw-trinket-badge" title={`${locCardName(lesser.id, lesser.name, lang)} (${lesser.cost}g): ${locCardText(lesser.id, lesser.text, false, lang)}`}>
+                          <div className="tw-trinket-title">🔮 {locCardName(lesser.id, lesser.name, lang)}</div>
+                          <div className="tw-trinket-sub">{t('小型饰品', 'Lesser Trinket')}</div>
+                        </div>
+                      )}
+                      {greater && (
+                        <div className="tw-trinket-badge" title={`${locCardName(greater.id, greater.name, lang)} (${greater.cost}g): ${locCardText(greater.id, greater.text, false, lang)}`}>
+                          <div className="tw-trinket-title">💎 {locCardName(greater.id, greater.name, lang)}</div>
+                          <div className="tw-trinket-sub">{t('大型饰品', 'Greater Trinket')}</div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+                {(() => {
+                  const hp2Id = human.secondHeroPowerId;
+                  if (!hp2Id) return null;
+                  const hp2Def = catalog.secondHeroPowerById[hp2Id];
+                  if (!hp2Def) return null;
+                  const hp2Cost = getSecondHeroPowerEffectiveCost(human, catalog);
+                  const hp2Passive = hp2Def.cost < 0 || hp2Id === 'BG34_HERO_002p' || hp2Id === 'BG20_HERO_242p' || hp2Id === 'TB_BaconShop_HP_086' || hp2Id === 'BG34_HERO_000p' || hp2Id === 'BG32_HERO_002p';
+                  const hp2Cd = Number(human.secondHeroPowerCustomData?.cooldown ?? 0);
+                  const hp2Used = Boolean(human.secondHeroPowerUsedThisTurn) || (hp2Id === 'BG31_HERO_005p' && Boolean(human.secondHeroPowerCustomData?.usedOnce)) || hp2Cd > 0;
+                  const hp2Usable = state.phase === 'RECRUIT' && !isModalLocked && !hp2Passive && !hp2Used && human.gold >= hp2Cost;
+                  const handleSecondHpClick = (e: React.MouseEvent) => {
+                    if (!hp2Usable) return;
+                    const req = getSecondHeroPowerTargetReq(hp2Id);
+                    if (req !== 'none') {
+                      if (!hasAnyValidTarget(human, req, catalog)) {
+                        showToast('当前没有合法第二技能目标');
+                        return;
+                      }
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setTargeting({
+                        sourceKind: 'SECOND_HERO_POWER',
+                        sourceUid: hp2Id,
+                        req,
+                        label: hp2Def.name,
+                        startX: rect.left + rect.width / 2,
+                        startY: rect.top + rect.height / 2,
+                        x: e.clientX,
+                        y: e.clientY,
+                      });
+                      return;
+                    }
+                    const hp2Rect = e.currentTarget.getBoundingClientRect();
+                    mutateWithUndo(
+                      (next) => useSecondHeroPower(next, next.players.find((p) => p.isHuman)!, catalog, M1_SCRIPT_REGISTRY),
+                      true,
+                      () => {
+                        sfx.heroPower();
+                        if (hp2Id !== 'BG28_HERO_400p') {
+                          spawnPointBurst(hp2Rect.left + hp2Rect.width / 2, hp2Rect.top + hp2Rect.height / 2, 'heropower', hp2Def.name);
+                        }
+                      },
+                    );
+                  };
+                  return (
+                    <div className="tw-second-hp-wrap" title={`${locCardName(hp2Def.spellId || hp2Id, hp2Def.name, lang)}: ${locCardText(hp2Def.spellId || hp2Id, hp2Def.text, false, lang)}${hp2Cd > 0 ? t(`（冷却 ${hp2Cd} 回合）`, ` (Cooldown ${hp2Cd})`) : ''}`}>
+                      <HeroPowerCoin
+                        cardId={hp2Def.spellId || hp2Id}
+                        name={locCardName(hp2Def.spellId || hp2Id, hp2Def.name, lang)}
+                        cost={hp2Cost}
+                        isPassive={hp2Passive}
+                        usable={hp2Usable}
+                        used={hp2Used}
+                        onClick={handleSecondHpClick}
+                      />
+                      <span className="tw-second-hp-tag">{t('⏳二技', '⏳2nd')}</span>
+                    </div>
+                  );
+                })()}
+              </div>
               <div className="hs-hero-plaque-wrap">
                 {(() => {
                   const activeSecId = String(human.persistentData.akazSecretId ?? '');
@@ -2426,120 +2537,14 @@ export default function App() {
                 onMouseMove={(e) => setTooltip({ payload: { kind: 'HERO_POWER', heroId: effectiveHeroId, player: human }, x: e.clientX, y: e.clientY })}
                 onMouseLeave={() => setTooltip(null)}
               />
-              {(() => {
-                const hp2Id = human.secondHeroPowerId;
-                if (!hp2Id) return null;
-                const hp2Def = catalog.secondHeroPowerById[hp2Id];
-                if (!hp2Def) return null;
-                const hp2Cost = getSecondHeroPowerEffectiveCost(human, catalog);
-                const hp2Passive = hp2Def.cost < 0 || hp2Id === 'BG34_HERO_002p' || hp2Id === 'BG20_HERO_242p' || hp2Id === 'TB_BaconShop_HP_086' || hp2Id === 'BG34_HERO_000p' || hp2Id === 'BG32_HERO_002p';
-                const hp2Cd = Number(human.secondHeroPowerCustomData?.cooldown ?? 0);
-                const hp2Used = Boolean(human.secondHeroPowerUsedThisTurn) || (hp2Id === 'BG31_HERO_005p' && Boolean(human.secondHeroPowerCustomData?.usedOnce)) || hp2Cd > 0;
-                const hp2Usable = state.phase === 'RECRUIT' && !isModalLocked && !hp2Passive && !hp2Used && human.gold >= hp2Cost;
-                const handleSecondHpClick = (e: React.MouseEvent) => {
-                  if (!hp2Usable) return;
-                  const req = getSecondHeroPowerTargetReq(hp2Id);
-                  if (req !== 'none') {
-                    if (!hasAnyValidTarget(human, req, catalog)) {
-                      showToast('当前没有合法第二技能目标');
-                      return;
-                    }
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setTargeting({
-                      sourceKind: 'SECOND_HERO_POWER',
-                      sourceUid: hp2Id,
-                      req,
-                      label: hp2Def.name,
-                      startX: rect.left + rect.width / 2,
-                      startY: rect.top + rect.height / 2,
-                      x: e.clientX,
-                      y: e.clientY,
-                    });
-                    return;
-                  }
-                  const hp2Rect = e.currentTarget.getBoundingClientRect();
-                  mutateWithUndo(
-                    (next) => useSecondHeroPower(next, next.players.find((p) => p.isHuman)!, catalog, M1_SCRIPT_REGISTRY),
-                    true,
-                    () => {
-                      sfx.heroPower();
-                      if (hp2Id !== 'BG28_HERO_400p') {
-                        spawnPointBurst(hp2Rect.left + hp2Rect.width / 2, hp2Rect.top + hp2Rect.height / 2, 'heropower', hp2Def.name);
-                      }
-                    },
-                  );
-                };
-                return (
-                  <div className="tw-second-hp-wrap" title={`${locCardName(hp2Def.spellId || hp2Id, hp2Def.name, lang)}: ${locCardText(hp2Def.spellId || hp2Id, hp2Def.text, false, lang)}${hp2Cd > 0 ? t(`（冷却 ${hp2Cd} 回合）`, ` (Cooldown ${hp2Cd})`) : ''}`}>
-                    <HeroPowerCoin
-                      cardId={hp2Def.spellId || hp2Id}
-                      name={locCardName(hp2Def.spellId || hp2Id, hp2Def.name, lang)}
-                      cost={hp2Cost}
-                      isPassive={hp2Passive}
-                      usable={hp2Usable}
-                      used={hp2Used}
-                      onClick={handleSecondHpClick}
-                    />
-                    <span className="tw-second-hp-tag">{t('⏳二技', '⏳2nd')}</span>
-                  </div>
-                );
-              })()}
-              {(() => {
-                const lesser = human.lesserTrinketId ? TRINKET_BY_ID[human.lesserTrinketId] : null;
-                const greater = human.majorTrinketId ? TRINKET_BY_ID[human.majorTrinketId] : null;
-                if (!lesser && !greater) return null;
-                return (
-                  <>
-                    {lesser && (
-                      <div className="tw-trinket-badge" title={`${locCardName(lesser.id, lesser.name, lang)} (${lesser.cost}g): ${locCardText(lesser.id, lesser.text, false, lang)}`}>
-                        <div className="tw-trinket-title">🔮 {locCardName(lesser.id, lesser.name, lang)}</div>
-                        <div className="tw-trinket-sub">{t('小型饰品', 'Lesser Trinket')}</div>
-                      </div>
-                    )}
-                    {greater && (
-                      <div className="tw-trinket-badge" title={`${locCardName(greater.id, greater.name, lang)} (${greater.cost}g): ${locCardText(greater.id, greater.text, false, lang)}`}>
-                        <div className="tw-trinket-title">💎 {locCardName(greater.id, greater.name, lang)}</div>
-                        <div className="tw-trinket-sub">{t('大型饰品', 'Greater Trinket')}</div>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-              {(() => {
-                const ogId = typeof human.persistentData.oldGodId === 'string' ? human.persistentData.oldGodId : '';
-                if (!ogId) return null;
-                const ogName =
-                  ogId === 'BGFYM_000'
-                    ? t('克苏恩', "C'Thun")
-                    : ogId === 'BGFYM_009'
-                      ? t('恩佐斯', "N'Zoth")
-                      : ogId === 'BGFYM_011'
-                        ? t('亚煞极', "Y'Shaarj")
-                        : t('古神', 'Old God');
-                const ogWake = ogId === 'BGFYM_009' ? 3 : 4;
-                const ogAtk = Number(human.persistentData.oldGodAtk ?? 10);
-                const ogHp = Number(human.persistentData.oldGodHp ?? 10);
-                return (
-                  <div
-                    className="old-god-badge"
-                    title={t(
-                      `${ogName}：本场战斗中每有 ${ogWake} 个友方畸变怪死亡后苏醒登场（当前身材 ${ogAtk}/${ogHp}）`,
-                      `${ogName}: Awakens after ${ogWake} friendly Aberrations die in combat (${ogAtk}/${ogHp})`,
-                    )}
-                  >
-                    <div className="old-god-name">✦ {ogName}</div>
-                    <div className="old-god-stats">
-                      <span className="og-atk">{ogAtk}</span> / <span className="og-hp">{ogHp}</span>
-                    </div>
-                    <div className="old-god-sub">{t(`沉睡（死${ogWake}醒）`, `Dormant (${ogWake} deaths)`)}</div>
-                  </div>
-                );
-              })()}
             </div>
           </div>
 
           {/* FANNED FULL HEARTHSTONE HAND ARC */}
-          <div className={`hs-hand-fan ${isModalLocked ? 'is-modal-locked' : ''}`}>
+          <div
+            className={`hs-hand-fan ${isModalLocked ? 'is-modal-locked' : ''} ${human.hand.length >= 6 ? 'hand-crowded' : ''} ${human.hand.length >= 8 ? 'hand-full' : ''}`}
+            style={{ '--hand-count': human.hand.length } as React.CSSProperties}
+          >
             {human.hand.map((hc, i) => {
               const total = human.hand.length;
               const mid = (total - 1) / 2;

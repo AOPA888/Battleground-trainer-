@@ -1,11 +1,12 @@
 import { getDeathrattleMultiplier } from '../enchantments';
 import { ABERRATION_SCRIPTS, resolveAberrationChoice } from './aberrations';
 import { BEAST_SCRIPTS, resolveBeastChoice, setBeastAllScriptsRef } from './beasts';
+import { BUDDY_SCRIPTS, resolveBuddyChoice, setBuddyAllScriptsRef, setBuddyAllSpellScriptsRef } from './buddies';
 import { DEMON_SCRIPTS, resolveDemonChoice } from './demons';
 import { DRAGON_SCRIPTS } from './dragons';
 import { ELEMENTAL_SCRIPTS } from './elementals';
 import { HERO_SCRIPTS, resolveHeroChoice, setHeroMinionScriptsRef } from './heroes';
-import { HERO_SCRIPTS_EXTRA_A, resolveExtraHeroChoiceA } from './heroesExtraA';
+import { HERO_SCRIPTS_EXTRA_A, NZOTH_FISH_SCRIPT, resolveExtraHeroChoiceA, setNzothFishAllScriptsRef } from './heroesExtraA';
 import { HERO_SCRIPTS_EXTRA_B, resolveExtraHeroChoiceB } from './heroesExtraB';
 import { HERO_SCRIPTS_SPECIAL_6, SPECIAL6_MINION_SCRIPTS, SPECIAL6_SPELL_SCRIPTS, resolveSpecial6HeroChoice } from './heroesSpecial6';
 import { MECH_SCRIPTS, resolveMechChoice, setMechAllScriptsRef } from './mechs';
@@ -20,9 +21,9 @@ import { TIMEWARPED_MINOR_MINION_SCRIPTS, setTwMinorAllScriptsRef } from './time
 import { TIMEWARPED_SPELL_SCRIPTS } from './timewarpedPowersAndSpells';
 import { UNDEAD_SCRIPTS, resolveUndeadChoice } from './undead';
 import { resolveTimewarpChoice } from '../timewarped';
-import type { CardScriptRegistry } from './registry';
+import type { CardScriptRegistry, MinionScript } from './registry';
 
-const ALL_MINION_SCRIPTS = {
+const ALL_MINION_SCRIPTS: Record<string, MinionScript> = {
   ...BEAST_SCRIPTS,
   ...DEMON_SCRIPTS,
   ...DRAGON_SCRIPTS,
@@ -35,6 +36,8 @@ const ALL_MINION_SCRIPTS = {
   ...ABERRATION_SCRIPTS,
   ...NEUTRAL_SCRIPTS,
   ...TIER7_SCRIPTS,
+  ...BUDDY_SCRIPTS,
+  TB_BaconShop_HP_105t: NZOTH_FISH_SCRIPT,
   ...TIMEWARPED_MINOR_MINION_SCRIPTS,
   ...TIMEWARPED_MAJOR_MINION_SCRIPTS,
   ...SPECIAL6_MINION_SCRIPTS,
@@ -46,33 +49,18 @@ const ALL_SPELL_SCRIPTS = {
   ...SPECIAL6_SPELL_SCRIPTS,
 };
 
-// Fix 巨大的金刚鹦鹉 (BGS_078) so it triggers ANY tribe's deathrattle including 邪恶仪式骷髅 & 瑞文戴尔倍率
+// Fix 巨大的金刚鹦鹉 (BGS_078) so it triggers ANY leftmost deathrattle (incl. Fish, Stitched Salvager, Magnetic DRs, Evil Ritual) with Titus multiplier
 ALL_MINION_SCRIPTS.BGS_078 = {
   id: 'BGS_078',
   onAttack: (ctx, self) => {
     const repeat = (self.isGolden ? 2 : 1) * getDeathrattleMultiplier(ctx.friendlyBoard);
-    for (let r = 0; r < repeat; r++) {
-      for (let i = 0; i < ctx.friendlyBoard.length; i++) {
-        const ally = ctx.friendlyBoard[i];
-        if (ally.uid === self.uid) continue;
-        const dr = ALL_MINION_SCRIPTS[ally.cardId]?.onDeathrattle;
-        const skelDRs = Number(ally.customData.extraSkeletonDeathrattles ?? 0);
-        const nightmareStacks = Number(ally.customData.nightmareStacks ?? 0);
-        const nightmareGoldenStacks = Number(ally.customData.nightmareGoldenStacks ?? 0);
-        if (dr || skelDRs > 0 || nightmareStacks > 0 || nightmareGoldenStacks > 0) {
-          ctx.emit('DEATHRATTLE', `巨大的金刚鹦鹉触发了亡语`, { side: ctx.side, actorUid: self.uid, targetUid: ally.uid });
-          if (dr) dr(ctx, ally, i);
-          for (let s = 0; s < skelDRs; s++) {
-            ctx.summonAt(ctx.side, 'BG_ICC_026t', i + 1 + s, false);
-          }
-          for (let nm = 0; nm < nightmareStacks; nm++) {
-            ctx.summonAt(ctx.side, 'BG37_Giant_822', i + 1 + nm, false);
-          }
-          for (let nm = 0; nm < nightmareGoldenStacks; nm++) {
-            ctx.summonAt(ctx.side, 'BG37_Giant_822', i + 1 + nightmareStacks + nm, true);
-          }
-          break;
-        }
+    for (let i = 0; i < ctx.friendlyBoard.length; i++) {
+      const ally = ctx.friendlyBoard[i];
+      if (ally.uid === self.uid) continue;
+      if (ctx.hasDeathrattle(ally)) {
+        ctx.emit('DEATHRATTLE', `巨大的金刚鹦鹉触发了亡语`, { side: ctx.side, actorUid: self.uid, targetUid: ally.uid });
+        ctx.triggerDeathrattles(ctx.side, ally, i, repeat);
+        break;
       }
     }
   },
@@ -80,6 +68,9 @@ ALL_MINION_SCRIPTS.BGS_078 = {
 
 setHeroMinionScriptsRef(ALL_MINION_SCRIPTS);
 setBeastAllScriptsRef(ALL_MINION_SCRIPTS);
+setBuddyAllScriptsRef(ALL_MINION_SCRIPTS);
+setBuddyAllSpellScriptsRef(ALL_SPELL_SCRIPTS);
+setNzothFishAllScriptsRef(ALL_MINION_SCRIPTS);
 setMechAllScriptsRef(ALL_MINION_SCRIPTS);
 setMurlocAllScriptsRef(ALL_MINION_SCRIPTS);
 setTwMinorAllScriptsRef(ALL_MINION_SCRIPTS);
@@ -100,6 +91,7 @@ export const M1_SCRIPT_REGISTRY: CardScriptRegistry = {
     if (resolveExtraHeroChoiceA(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveExtraHeroChoiceB(ctx, effectKey, option, allOptions)) return;
     if (resolveSpecial6HeroChoice(ctx, effectKey, option)) return;
+    if (resolveBuddyChoice(ctx, effectKey, option)) return;
     if (resolveBeastChoice(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveDemonChoice(ctx, effectKey, option, effectData, allOptions)) return;
     if (resolveMechChoice(ctx, effectKey, option, effectData, allOptions)) return;

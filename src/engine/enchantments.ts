@@ -13,6 +13,7 @@ export function getEffectiveHeroId(
 export function getMinionDef(catalog: ActiveCatalog, cardId: string) {
   return (
     catalog.minionById[cardId] ??
+    catalog.buddyById[cardId] ??
     catalog.tier7ById[cardId] ??
     catalog.timewarpedMinionById[cardId] ??
     catalog.tokenById[cardId] ??
@@ -50,6 +51,7 @@ export function getMinionTechLevel(minion: MinionInstance, catalog: ActiveCatalo
   if (minion.isToken) return 1;
   const def =
     catalog.minionById[minion.cardId] ??
+    catalog.buddyById[minion.cardId] ??
     catalog.tier7ById[minion.cardId] ??
     catalog.timewarpedMinionById[minion.cardId];
   return def?.techLevel ?? 1;
@@ -269,7 +271,7 @@ export function getEndOfTurnMultiplier(board: MinionInstance[], player?: PlayerS
     mult = Math.max(mult, 2);
   }
   for (const m of board) {
-    if (m.cardId === 'BG26_ICC_901') {
+    if (m.cardId === 'BG26_ICC_901' || m.cardId === 'TB_BaconShop_HERO_11_Buddy') {
       mult = Math.max(mult, m.isGolden ? 3 : 2);
     }
   }
@@ -421,6 +423,7 @@ export function createMinionInstance(
 ): MinionInstance {
   const poolDef =
     catalog.minionById[cardId] ??
+    catalog.buddyById[cardId] ??
     catalog.tier7ById[cardId] ??
     catalog.timewarpedMinionById[cardId];
   const tokenDef = catalog.tokenById[cardId];

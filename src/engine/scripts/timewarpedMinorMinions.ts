@@ -8,6 +8,7 @@ import {
   hasTribe,
 } from '../enchantments';
 import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
+import { getLegalEtcBuddies } from './buddies';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions, hasAnyValidTarget, isValidTarget } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { attachDarkGiftsToOptions, isTimewarpedCardLegalForLobby } from '../timewarped';
@@ -830,15 +831,13 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
   },
-  BG34_Giant_602: { // 时空扭曲的雷: 回合开始给一张高价值辅助牌（伙伴替代）
+  BG34_Giant_602: { // 时空扭曲的雷: 回合开始随机获取一张符合本局种族与星级的真实伙伴
     id: 'BG34_Giant_602',
     onStartOfTurn: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter(
-        (m) => m.techLevel <= Math.min(6, ctx.player.tavernTier) && isMinionLegalForLobby(m, ctx.state.activeTribes),
-      );
+      const pool = getLegalEtcBuddies(ctx.state, ctx.catalog, Math.min(6, Math.max(1, ctx.player.tavernTier)));
       for (let i = 0; i < scale(1, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pool);
-        if (p) ctx.addMinionToHand(ctx.player, p.id, false);
+        if (p) ctx.addMinionToHand(ctx.player, p.id, false, { checkTriple: true });
       }
     },
   },

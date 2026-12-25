@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bg-trainer-assets-v2';
+const CACHE_NAME = 'bg-trainer-assets-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());

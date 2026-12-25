@@ -173,17 +173,13 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
     id: 'BGS_078',
     onAttack: (ctx, self) => {
       const repeat = scale(1, self.isGolden);
-      for (let r = 0; r < repeat; r++) {
-        // Trigger leftmost friendly minion's deathrattle (excluding self)
-        for (let i = 0; i < ctx.friendlyBoard.length; i++) {
-          const ally = ctx.friendlyBoard[i];
-          if (ally.uid === self.uid) continue;
-          const drScript = _beastAllScriptsRef[ally.cardId];
-          if (drScript?.onDeathrattle) {
-            ctx.emit('DEATHRATTLE', `巨大的金刚鹦鹉触发 ${getMinionName(ally, ctx.catalog)} 的亡语`, { side: ctx.side, actorUid: self.uid, targetUid: ally.uid });
-            drScript.onDeathrattle(ctx, ally, i);
-            break;
-          }
+      for (let i = 0; i < ctx.friendlyBoard.length; i++) {
+        const ally = ctx.friendlyBoard[i];
+        if (ally.uid === self.uid) continue;
+        if (ctx.hasDeathrattle(ally)) {
+          ctx.emit('DEATHRATTLE', `巨大的金刚鹦鹉触发 ${getMinionName(ally, ctx.catalog)} 的亡语`, { side: ctx.side, actorUid: self.uid, targetUid: ally.uid });
+          ctx.triggerDeathrattles(ctx.side, ally, i, repeat);
+          break;
         }
       }
     },

@@ -1,0 +1,1693 @@
+{
+  "meta": {
+    "source": "https://api.hearthstonejson.com/v1/latest/zhCN/cards.json",
+    "generatedAt": "2026-12-25T17:03:40.718Z",
+    "count": 88,
+    "excludedNaga": [
+      "BG22_HERO_007_Buddy",
+      "BG23_HERO_304_Buddy"
+    ],
+    "excludedHeroLocked": [
+      "BG20_HERO_202_Buddy",
+      "TB_BaconShop_HERO_40_Buddy",
+      "TB_BaconShop_HERO_12_Buddy",
+      "BG26_HERO_102_Buddy",
+      "TB_BaconShop_HERO_62_Buddy",
+      "BG20_HERO_283_Buddy",
+      "BG20_HERO_301_Buddy",
+      "BG22_HERO_001_Buddy",
+      "BG22_HERO_004_Buddy",
+      "BG21_HERO_000_Buddy",
+      "BG23_HERO_303_Buddy",
+      "TB_BaconShop_HERO_21_Buddy",
+      "TB_BaconShop_HERO_60_Buddy",
+      "BG22_HERO_000_Buddy",
+      "BG31_HERO_801_Buddy",
+      "TB_BaconShop_HERO_33_Buddy",
+      "TB_BaconShop_HERO_42_Buddy",
+      "TB_BaconShop_HERO_58_Buddy",
+      "TB_BaconShop_HERO_67_Buddy"
+    ]
+  },
+  "buddies": [
+    {
+      "id": "BG21_HERO_020_Buddy",
+      "dbfId": 77872,
+      "goldenId": "BG21_HERO_020_Buddy_G",
+      "goldenDbfId": 77873,
+      "name": "副厨师长",
+      "text": "每个回合你可以额外使用一次英雄技能。",
+      "goldenText": "每个回合你可以额外使用2次英雄技能。",
+      "attack": 2,
+      "health": 5,
+      "techLevel": 1,
+      "races": [
+        "MURLOC"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG21_HERO_020",
+      "heroName": "厨师曲奇"
+    },
+    {
+      "id": "BG24_HERO_204_Buddy",
+      "dbfId": 101973,
+      "goldenId": "BG24_HERO_204_Buddy_G",
+      "goldenDbfId": 101974,
+      "name": "强化医疗机",
+      "text": "在你购买一个随从后，购买的随从每拥有一个额外关键词，本随从获得+3/+3。",
+      "goldenText": "在你购买一个随从后，购买的随从每拥有一个额外关键词，本随从获得+6/+6。",
+      "attack": 3,
+      "health": 3,
+      "techLevel": 1,
+      "races": [
+        "MECHANICAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG24_HERO_204",
+      "heroName": "强化机器人"
+    },
+    {
+      "id": "BG31_HERO_006_Buddy",
+      "dbfId": 122342,
+      "goldenId": "BG31_HERO_006_Buddy_G",
+      "goldenDbfId": 122343,
+      "name": "宇宙档案馆",
+      "text": "每当你购买\n消耗（0）枚铸币的酒馆法术牌时，获取一张它的复制。",
+      "goldenText": "每当你购买\n消耗（0）枚铸币的酒馆法术牌时，获取两张它的复制。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 1,
+      "races": [
+        "MECHANICAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG31_HERO_006",
+      "heroName": "大主教奥萨尔"
+    },
+    {
+      "id": "TB_BaconShop_HERO_01_Buddy",
+      "dbfId": 77479,
+      "goldenId": "TB_BaconShop_HERO_01_Buddy_G",
+      "goldenDbfId": 77538,
+      "name": "军情七处斥候",
+      "text": "在你购买一张牌后，获得+2/+2。",
+      "goldenText": "在你购买一张牌后，获得+4/+4。",
+      "attack": 2,
+      "health": 2,
+      "techLevel": 1,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_01",
+      "heroName": "艾德温·范克里夫"
+    },
+    {
+      "id": "TB_BaconShop_HERO_25_Buddy",
+      "dbfId": 77510,
+      "goldenId": "TB_BaconShop_HERO_25_Buddy_G",
+      "goldenDbfId": 77546,
+      "name": "破土杂兵",
+      "text": "每当你的英雄即将受到伤害时，回溯该伤害并获得等同于伤害量的属性值。",
+      "goldenText": "每当你的英雄即将受到伤害时，回溯该伤害并获得等同于伤害量两倍的属性值。",
+      "attack": 5,
+      "health": 5,
+      "techLevel": 1,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_25",
+      "heroName": "巫妖巴兹亚尔"
+    },
+    {
+      "id": "TB_BaconShop_HERO_38_Buddy",
+      "dbfId": 77508,
+      "goldenId": "TB_BaconShop_HERO_38_Buddy_G",
+      "goldenDbfId": 77712,
+      "name": "疯狂的猴子",
+      "text": "当你出售本随从时，喂给你的随从1根香蕉。在你施放2个法术后，提升此效果。（还剩2个！）",
+      "goldenText": "当你出售本随从时，喂给你的随从2根香蕉。在你施放2个法术后，提升此效果。（还剩2个！）",
+      "attack": 1,
+      "health": 4,
+      "techLevel": 1,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_38",
+      "heroName": "穆克拉"
+    },
+    {
+      "id": "TB_BaconShop_HERO_41_Buddy",
+      "dbfId": 77825,
+      "goldenId": "TB_BaconShop_HERO_41_Buddy_G",
+      "goldenDbfId": 77826,
+      "name": "高级探墓员",
+      "text": "嘲讽。亡语：使你最右边的随从变为金色。",
+      "goldenText": "嘲讽。亡语：使你最右边的两个随从变为金色。",
+      "attack": 5,
+      "health": 1,
+      "techLevel": 1,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE",
+        "TAUNT"
+      ],
+      "heroId": "TB_BaconShop_HERO_41",
+      "heroName": "雷诺·杰克逊"
+    },
+    {
+      "id": "TB_BaconShop_HERO_53_Buddy",
+      "dbfId": 77855,
+      "goldenId": "TB_BaconShop_HERO_53_Buddy_G",
+      "goldenDbfId": 77856,
+      "name": "踏梦者瓦莉瑟瑞娅",
+      "text": "每当一条龙进入你的战队或酒馆时，获得+1/+1。",
+      "goldenText": "每当一条龙进入你的战队或酒馆时，获得+2/+2。",
+      "attack": 6,
+      "health": 4,
+      "techLevel": 1,
+      "races": [
+        "DRAGON"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_53",
+      "heroName": "伊瑟拉"
+    },
+    {
+      "id": "TB_BaconShop_HERO_76_Buddy",
+      "dbfId": 77447,
+      "goldenId": "TB_BaconShop_HERO_76_Buddy_G",
+      "goldenDbfId": 77532,
+      "name": "空气之灵",
+      "text": "亡语：随机使一个友方随从获得风怒，圣盾和嘲讽。",
+      "goldenText": "亡语：随机使2个友方随从获得风怒，圣盾和嘲讽。",
+      "attack": 5,
+      "health": 2,
+      "techLevel": 1,
+      "races": [
+        "ELEMENTAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE"
+      ],
+      "heroId": "TB_BaconShop_HERO_76",
+      "heroName": "奥拉基尔"
+    },
+    {
+      "id": "BG20_HERO_280_Buddy",
+      "dbfId": 77796,
+      "goldenId": "BG20_HERO_280_Buddy_G",
+      "goldenDbfId": 77797,
+      "name": "活体梦魇",
+      "text": "在你购买一张牌后，酒馆中的随从在本回合中拥有+2/+2。",
+      "goldenText": "在你购买一张牌后，酒馆中的随从在本回合中拥有+4/+4。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 2,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG20_HERO_280",
+      "heroName": "库尔特鲁斯·陨烬"
+    },
+    {
+      "id": "BG22_HERO_002_Buddy",
+      "dbfId": 77884,
+      "goldenId": "BG22_HERO_002_Buddy_G",
+      "goldenDbfId": 77885,
+      "name": "霜狼军官",
+      "text": "在你的回合结束时，使你最左边的随从获得+10攻击力。",
+      "goldenText": "在你的回合结束时，使你最左边的随从获得+20攻击力。",
+      "attack": 7,
+      "health": 4,
+      "techLevel": 2,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG22_HERO_002",
+      "heroName": "德雷克塔尔"
+    },
+    {
+      "id": "BG25_HERO_103_Buddy",
+      "dbfId": 101459,
+      "goldenId": "BG25_HERO_103_Buddy_G",
+      "goldenDbfId": 101460,
+      "name": "阴暗构造体",
+      "text": "每当一个友方随从死亡，获得其最大属性值。（每场战斗限一次。）",
+      "goldenText": "每当一个友方随从死亡，获得其最大属性值。（每场战斗限两次。）",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 2,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG25_HERO_103",
+      "heroName": "塔隆·血魔"
+    },
+    {
+      "id": "BG27_HERO_801_Buddy",
+      "dbfId": 113557,
+      "goldenId": "BG27_HERO_801_Buddy_G",
+      "goldenDbfId": 113558,
+      "name": "维拉努斯，风暴之王的坐骑",
+      "text": "在你的回合结束时，将本随从左侧的随从变形成为高一级的随从（最高不超过7级！）",
+      "goldenText": "在你的回合结束时，将本随从左侧的随从变形成为高两级的随从（最高不超过7级）",
+      "attack": 5,
+      "health": 2,
+      "techLevel": 2,
+      "races": [
+        "DRAGON"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG27_HERO_801",
+      "heroName": "风暴之王托里姆"
+    },
+    {
+      "id": "BG31_HERO_005_Buddy",
+      "dbfId": 122327,
+      "goldenId": "BG31_HERO_005_Buddy_G",
+      "goldenDbfId": 122328,
+      "name": "迷你泽里克",
+      "text": "战吼：选择一个酒馆中的随从，变形成为它的复制。",
+      "goldenText": "战吼：选择一个酒馆中的随从，变形成为它的金色复制。",
+      "attack": 1,
+      "health": 1,
+      "techLevel": 2,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "BG31_HERO_005",
+      "heroName": "克隆大师泽里克"
+    },
+    {
+      "id": "TB_BaconShop_HERO_02_Buddy",
+      "dbfId": 77494,
+      "goldenId": "TB_BaconShop_HERO_02_Buddy_G",
+      "goldenDbfId": 77730,
+      "name": "迦拉克隆的使徒",
+      "text": "战吼：将酒馆中的牌替换为高一级的牌。",
+      "goldenText": "战吼：将酒馆中的牌替换为高2级的牌。",
+      "attack": 2,
+      "health": 4,
+      "techLevel": 2,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "TB_BaconShop_HERO_02",
+      "heroName": "迦拉克隆"
+    },
+    {
+      "id": "TB_BaconShop_HERO_08_Buddy",
+      "dbfId": 77626,
+      "goldenId": "TB_BaconShop_HERO_08_Buddy_G",
+      "goldenDbfId": 77731,
+      "name": "日蚀伊利达雷",
+      "text": "你的第一个攻击的\n随从拥有仅在一次攻击中有效的“攻击时免疫”。",
+      "goldenText": "你的前两个攻击的\n随从拥有仅在一次攻击中有效的“攻击时免疫”。",
+      "attack": 6,
+      "health": 3,
+      "techLevel": 2,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_08",
+      "heroName": "伊利丹·怒风"
+    },
+    {
+      "id": "TB_BaconShop_HERO_15_Buddy",
+      "dbfId": 77495,
+      "goldenId": "TB_BaconShop_HERO_15_Buddy_G",
+      "goldenDbfId": 77543,
+      "name": "走失的卡尔",
+      "text": "在你使用你的英雄技能后，使你的圣盾随从获得+2攻击力。",
+      "goldenText": "在你使用你的英雄技能后，使你的圣盾随从获得+4攻击力。",
+      "attack": 3,
+      "health": 4,
+      "techLevel": 2,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_15",
+      "heroName": "堕落的乔治"
+    },
+    {
+      "id": "TB_BaconShop_HERO_22_Buddy",
+      "dbfId": 77841,
+      "goldenId": "TB_BaconShop_HERO_22_Buddy_G",
+      "goldenDbfId": 77842,
+      "name": "阿尔福斯",
+      "text": "在一个友方随从复生后，使其获得本随从的攻击力。",
+      "goldenText": "在一个友方随从复生后，使其获得本随从的双倍攻击力。",
+      "attack": 8,
+      "health": 4,
+      "techLevel": 2,
+      "races": [
+        "UNDEAD",
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_22",
+      "heroName": "巫妖王"
+    },
+    {
+      "id": "TB_BaconShop_HERO_29_Buddy",
+      "dbfId": 77475,
+      "goldenId": "TB_BaconShop_HERO_29_Buddy_G",
+      "goldenDbfId": 77728,
+      "name": "克苏恩的触手",
+      "text": "在一个不同的友方随从获得属性值后，直到下个回合，获得+1/+1。",
+      "goldenText": "在一个不同的友方随从获得属性值后，直到下个回合，获得+2/+2。",
+      "attack": 3,
+      "health": 3,
+      "techLevel": 2,
+      "races": [
+        "ABERRATION"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_29",
+      "heroName": "克苏恩"
+    },
+    {
+      "id": "TB_BaconShop_HERO_36_Buddy",
+      "dbfId": 77477,
+      "goldenId": "TB_BaconShop_HERO_36_Buddy_G",
+      "goldenDbfId": 77608,
+      "name": "帽商艾舍尔",
+      "text": "在你出售一个随从后，获得两顶+1/+1的帽子。帽子会在出售时传递给一个友方随从。",
+      "goldenText": "在你出售一个随从后，获得四顶+1/+1的帽子。帽子会在出售时传递给一个友方随从。",
+      "attack": 2,
+      "health": 2,
+      "techLevel": 2,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_36",
+      "heroName": "舞者达瑞尔"
+    },
+    {
+      "id": "TB_BaconShop_HERO_45_Buddy",
+      "dbfId": 77470,
+      "goldenId": "TB_BaconShop_HERO_45_Buddy_G",
+      "goldenDbfId": 77726,
+      "name": "铁杆匪徒",
+      "text": "每场战斗中，在你消灭第二个随从后，获取一张它的原始版复制。",
+      "goldenText": "每场战斗中，在你消灭第二个随从后，获取2张它的原始版复制。",
+      "attack": 4,
+      "health": 6,
+      "techLevel": 2,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_45",
+      "heroName": "至尊盗王拉法姆"
+    },
+    {
+      "id": "TB_BaconShop_HERO_52_Buddy",
+      "dbfId": 77782,
+      "goldenId": "TB_BaconShop_HERO_52_Buddy_G",
+      "goldenDbfId": 77783,
+      "name": "希奈丝特拉",
+      "text": "每当友方随从\n在战斗阶段获得攻击力时，使其永久获得+1生命值。",
+      "goldenText": "每当友方随从\n在战斗阶段获得攻击力时，使其永久获得+2生命值。",
+      "attack": 2,
+      "health": 6,
+      "techLevel": 2,
+      "races": [
+        "DRAGON"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_52",
+      "heroName": "死亡之翼"
+    },
+    {
+      "id": "TB_BaconShop_HERO_55_Buddy",
+      "dbfId": 77786,
+      "goldenId": "TB_BaconShop_HERO_55_Buddy_G",
+      "goldenDbfId": 77787,
+      "name": "闪鳍预言者",
+      "text": "战吼：将酒馆中的随从变形成为相同等级的鱼人。",
+      "goldenText": "战吼：将酒馆中的随从变形成为高一级的鱼人。",
+      "attack": 4,
+      "health": 3,
+      "techLevel": 2,
+      "races": [
+        "MURLOC"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "TB_BaconShop_HERO_55",
+      "heroName": "菌菇术士弗洛格尔"
+    },
+    {
+      "id": "TB_BaconShop_HERO_64_Buddy",
+      "dbfId": 77472,
+      "goldenId": "TB_BaconShop_HERO_64_Buddy_G",
+      "goldenDbfId": 77535,
+      "name": "达戈维克·黏趾",
+      "text": "在你的回合结束时，随机使一个友方金色随从获得+5/+5。",
+      "goldenText": "在你的回合结束时，随机使一个友方金色随从获得+10/+10。",
+      "attack": 5,
+      "health": 5,
+      "techLevel": 2,
+      "races": [
+        "PIRATE"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_64",
+      "heroName": "尤朵拉船长"
+    },
+    {
+      "id": "BG20_HERO_100_Buddy",
+      "dbfId": 77876,
+      "goldenId": "BG20_HERO_100_Buddy_G",
+      "goldenDbfId": 77877,
+      "name": "冰嚎，强力猛狼",
+      "text": "在一个友方随从消灭敌人后，永久获得+3生命值。",
+      "goldenText": "在一个友方随从消灭敌人后，永久获得+6生命值。",
+      "attack": 6,
+      "health": 2,
+      "techLevel": 3,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG20_HERO_100",
+      "heroName": "洛卡拉"
+    },
+    {
+      "id": "BG20_HERO_101_Buddy",
+      "dbfId": 77851,
+      "goldenId": "BG20_HERO_101_Buddy_G",
+      "goldenDbfId": 77852,
+      "name": "幼年雷象",
+      "text": "每当你使用一张攻击力小于本随从的随从牌，使其获得+1/+1并提升此效果。",
+      "goldenText": "每当你使用一张攻击力小于本随从的随从牌，使其获得+2/+2并提升此效果。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 3,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG20_HERO_101",
+      "heroName": "泽瑞拉"
+    },
+    {
+      "id": "BG20_HERO_103_Buddy",
+      "dbfId": 77478,
+      "goldenId": "BG20_HERO_103_Buddy_G",
+      "goldenDbfId": 77536,
+      "name": "亡首圣贤",
+      "text": "在你获取一张鲜血宝石后，额外获取一张该宝石的复制。",
+      "goldenText": "在你获取一张鲜血宝石后，额外获取2张该宝石的复制。",
+      "attack": 3,
+      "health": 7,
+      "techLevel": 3,
+      "races": [
+        "UNDEAD",
+        "QUILBOAR"
+      ],
+      "textRequiredTribes": [
+        "QUILBOAR"
+      ],
+      "mechanics": [],
+      "heroId": "BG20_HERO_103",
+      "heroName": "亡语者布莱克松"
+    },
+    {
+      "id": "BG21_HERO_010_Buddy",
+      "dbfId": 77870,
+      "goldenId": "BG21_HERO_010_Buddy_G",
+      "goldenDbfId": 77871,
+      "name": "典狱官塞尔沃特",
+      "text": "在你的回合开始时，获取一张下一个对手的伙伴。",
+      "goldenText": "在你的回合开始时，获取2张下一个对手的伙伴。",
+      "attack": 2,
+      "health": 6,
+      "techLevel": 3,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG21_HERO_010",
+      "heroName": "斯卡布斯·刀油"
+    },
+    {
+      "id": "BG22_HERO_200_Buddy",
+      "dbfId": 82600,
+      "goldenId": "BG22_HERO_200_Buddy_G",
+      "goldenDbfId": 82603,
+      "name": "潜水清扫机",
+      "text": "在你使用一张机械牌后，获得+3/+3。",
+      "goldenText": "在你使用一张机械牌后，获得+6/+6。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 3,
+      "races": [
+        "MECHANICAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG22_HERO_200",
+      "heroName": "伊妮·积雷"
+    },
+    {
+      "id": "BG22_HERO_305_Buddy",
+      "dbfId": 77890,
+      "goldenId": "BG22_HERO_305_Buddy_G",
+      "goldenDbfId": 77891,
+      "name": "雏龙群",
+      "text": "每当你召唤一条雏龙，永久获得+2/+2。",
+      "goldenText": "每当你召唤一条雏龙，永久获得+4/+4。",
+      "attack": 4,
+      "health": 2,
+      "techLevel": 3,
+      "races": [
+        "DRAGON"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG22_HERO_305",
+      "heroName": "奥妮克希亚"
+    },
+    {
+      "id": "BG26_HERO_101_Buddy",
+      "dbfId": 114598,
+      "goldenId": "BG26_HERO_101_Buddy_G",
+      "goldenDbfId": 114599,
+      "name": "辉金水手",
+      "text": "圣盾。每当酒馆刷新时，总会额外提供一个海盗。",
+      "goldenText": "圣盾。每当酒馆刷新时，总会额外提供2个海盗。",
+      "attack": 4,
+      "health": 5,
+      "techLevel": 3,
+      "races": [
+        "PIRATE"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DIVINE_SHIELD"
+      ],
+      "heroId": "BG26_HERO_101",
+      "heroName": "霍格船长"
+    },
+    {
+      "id": "BG26_HERO_104_Buddy",
+      "dbfId": 113629,
+      "goldenId": "BG26_HERO_104_Buddy_G",
+      "goldenDbfId": 113630,
+      "name": "摇滚犀牛阿卡里",
+      "text": "每2个回合，在回合结束时获取你最左边的手牌的一张原始版复制。（还剩2回合！）",
+      "goldenText": "在每个回合结束时，获取你最左边的手牌的一张原始版复制。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 3,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG26_HERO_104",
+      "heroName": "摇滚教父沃恩"
+    },
+    {
+      "id": "BG28_HERO_800_Buddy",
+      "dbfId": 113650,
+      "goldenId": "BG28_HERO_800_Buddy_G",
+      "goldenDbfId": 113651,
+      "name": "遗物学会侍从",
+      "text": "每回合一次：在你施放酒馆法术后，获取一张它的新复制。",
+      "goldenText": "每回合一次：在你施放酒馆法术后，获取2张它的新复制。",
+      "attack": 6,
+      "health": 4,
+      "techLevel": 3,
+      "races": [
+        "ELEMENTAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG28_HERO_800",
+      "heroName": "泰瑟兰·血望者"
+    },
+    {
+      "id": "BG32_HERO_001_Buddy",
+      "dbfId": 122335,
+      "goldenId": "BG32_HERO_001_Buddy_G",
+      "goldenDbfId": 122336,
+      "name": "玛洛恩",
+      "text": "在本局对战中，你每花费3枚铸币，便拥有+1+1。",
+      "goldenText": "在本局对战中，你每花费3枚铸币，便拥有+2+2。",
+      "attack": 1,
+      "health": 1,
+      "techLevel": 3,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG32_HERO_001",
+      "heroName": "森林之王塞纳留斯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_37_Buddy",
+      "dbfId": 77798,
+      "goldenId": "TB_BaconShop_HERO_37_Buddy_G",
+      "goldenDbfId": 77799,
+      "name": "基尔里克",
+      "text": "嘲讽。亡语：随机获取一张恶魔牌。",
+      "goldenText": "嘲讽。亡语：随机获取2张恶魔牌。",
+      "attack": 3,
+      "health": 6,
+      "techLevel": 3,
+      "races": [
+        "DEMON"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE",
+        "TAUNT"
+      ],
+      "heroId": "TB_BaconShop_HERO_37",
+      "heroName": "加拉克苏斯大王"
+    },
+    {
+      "id": "TB_BaconShop_HERO_39_Buddy",
+      "dbfId": 77819,
+      "goldenId": "TB_BaconShop_HERO_39_Buddy_G",
+      "goldenDbfId": 77820,
+      "name": "泰坦守护者",
+      "text": "每当你手牌中或场上的不同的友方随从获得生命值时，本随从也会获得。",
+      "goldenText": "每当你手牌中或场上的不同的友方随从获得生命值时，本随从会获得双倍。",
+      "attack": 5,
+      "health": 2,
+      "techLevel": 3,
+      "races": [
+        "ELEMENTAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_39",
+      "heroName": "疯狂金字塔"
+    },
+    {
+      "id": "TB_BaconShop_HERO_43_Buddy",
+      "dbfId": 77784,
+      "goldenId": "TB_BaconShop_HERO_43_Buddy_G",
+      "goldenDbfId": 77785,
+      "name": "布莱恩的宝贝蛋",
+      "text": "嘲讽。亡语：召唤并获取一个随机战吼随从。",
+      "goldenText": "嘲讽。亡语：召唤并获取2个随机战吼随从。",
+      "attack": 0,
+      "health": 3,
+      "techLevel": 3,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE",
+        "TAUNT",
+        "BATTLECRY"
+      ],
+      "heroId": "TB_BaconShop_HERO_43",
+      "heroName": "恐龙大师布莱恩"
+    },
+    {
+      "id": "TB_BaconShop_HERO_59_Buddy",
+      "dbfId": 77468,
+      "goldenId": "TB_BaconShop_HERO_59_Buddy_G",
+      "goldenDbfId": 78112,
+      "name": "恶魔猎手斯克里布",
+      "text": "每当酒馆刷新时，会额外提供一个更高等级的随从。",
+      "goldenText": "每当酒馆刷新时，会额外提供两个更高等级的随从。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 3,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_59",
+      "heroName": "阿兰娜·逐星"
+    },
+    {
+      "id": "TB_BaconShop_HERO_70_Buddy",
+      "dbfId": 77807,
+      "goldenId": "TB_BaconShop_HERO_70_Buddy_G",
+      "goldenDbfId": 77808,
+      "name": "小克",
+      "text": "在你的回合开始时，获取生命值最低的对手的战队中的一个原始版随从。",
+      "goldenText": "在你的回合开始时，获取生命值最低的对手的战队中的2个原始版随从。",
+      "attack": 5,
+      "health": 4,
+      "techLevel": 3,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_70",
+      "heroName": "比格沃斯先生"
+    },
+    {
+      "id": "TB_BaconShop_HERO_78_Buddy",
+      "dbfId": 77780,
+      "goldenId": "TB_BaconShop_HERO_78_Buddy_G",
+      "goldenDbfId": 77781,
+      "name": "冰雪元素",
+      "text": "每当酒馆刷新时，总会额外提供一个冻结的元素。",
+      "goldenText": "每当酒馆刷新时，总会额外提供2个冻结的元素。",
+      "attack": 5,
+      "health": 4,
+      "techLevel": 3,
+      "races": [
+        "ELEMENTAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_78",
+      "heroName": "齐恩瓦拉"
+    },
+    {
+      "id": "TB_BaconShop_HERO_92_Buddy",
+      "dbfId": 77857,
+      "goldenId": "TB_BaconShop_HERO_92_Buddy_G",
+      "goldenDbfId": 77858,
+      "name": "亚煞极幼体",
+      "text": "在你召唤一个你当前等级的随从后，使你的随从获得+1/+1。",
+      "goldenText": "在你召唤一个你当前等级的随从后，使你的随从获得+2/+2。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 3,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_92",
+      "heroName": "亚煞极"
+    },
+    {
+      "id": "BG20_HERO_102_Buddy",
+      "dbfId": 77813,
+      "goldenId": "BG20_HERO_102_Buddy_G",
+      "goldenDbfId": 77814,
+      "name": "德拉诺什·萨鲁法尔",
+      "text": "在你购买一个随从后，获得其一半的属性值。",
+      "goldenText": "在你购买一个随从后，获得其属性值。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG20_HERO_102",
+      "heroName": "萨鲁法尔大王"
+    },
+    {
+      "id": "BG20_HERO_201_Buddy",
+      "dbfId": 77849,
+      "goldenId": "BG20_HERO_201_Buddy_G",
+      "goldenDbfId": 77850,
+      "name": "加德林大师",
+      "text": "战斗开始时：使本随从左边的随从获得等同于其攻击力的生命值。",
+      "goldenText": "战斗开始时：使相邻的随从获得等同于其攻击力的生命值。",
+      "attack": 7,
+      "health": 6,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG20_HERO_201",
+      "heroName": "沃金"
+    },
+    {
+      "id": "BG20_HERO_242_Buddy",
+      "dbfId": 77790,
+      "goldenId": "BG20_HERO_242_Buddy_G",
+      "goldenDbfId": 77791,
+      "name": "科多兽宝宝",
+      "text": "战吼：刷新酒馆，使其中的随从变为每个等级一个。",
+      "goldenText": "战吼：刷新酒馆，使其中的随从变为每个等级一个。",
+      "attack": 3,
+      "health": 6,
+      "techLevel": 4,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "BG20_HERO_242",
+      "heroName": "古夫·符文图腾"
+    },
+    {
+      "id": "BG20_HERO_282_Buddy",
+      "dbfId": 77878,
+      "goldenId": "BG20_HERO_282_Buddy_G",
+      "goldenDbfId": 77879,
+      "name": "怪物",
+      "text": "在一个友方随从死亡后，获得其攻击力。",
+      "goldenText": "在一个友方随从死亡后，获得其攻击力，获得两次。",
+      "attack": 5,
+      "health": 10,
+      "techLevel": 4,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG20_HERO_282",
+      "heroName": "塔姆辛·罗姆"
+    },
+    {
+      "id": "BG21_HERO_030_Buddy",
+      "dbfId": 77874,
+      "goldenId": "BG21_HERO_030_Buddy_G",
+      "goldenDbfId": 77875,
+      "name": "载人飓风机甲",
+      "text": "战斗开始时：复制你最左边的两个亡语（其他飓风机甲的除外）。",
+      "goldenText": "战斗开始时：复制你最左边的两个亡语，复制两次（其他飓风机甲的除外）。",
+      "attack": 6,
+      "health": 4,
+      "techLevel": 4,
+      "races": [
+        "MECHANICAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE"
+      ],
+      "heroId": "BG21_HERO_030",
+      "heroName": "斯尼德"
+    },
+    {
+      "id": "BG22_HERO_003_Buddy",
+      "dbfId": 77886,
+      "goldenId": "BG22_HERO_003_Buddy_G",
+      "goldenDbfId": 77887,
+      "name": "雷矛军官",
+      "text": "在你的回合结束时，使你最右边的随从获得+10生命值。",
+      "goldenText": "在你的回合结束时，使你最右边的随从获得+20生命值。",
+      "attack": 4,
+      "health": 7,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG22_HERO_003",
+      "heroName": "范达尔·雷矛"
+    },
+    {
+      "id": "BG23_HERO_305_Buddy",
+      "dbfId": 98650,
+      "goldenId": "BG23_HERO_305_Buddy_G",
+      "goldenDbfId": 98651,
+      "name": "垂滴的蜡烛巨龙",
+      "text": "战吼：刷新酒馆，使其中的随从变为每个对手的战队中等级最高的随从。",
+      "goldenText": "战吼：刷新酒馆，使其中的随从变为每个对手的战队中等级最高的随从。",
+      "attack": 7,
+      "health": 5,
+      "techLevel": 4,
+      "races": [
+        "ELEMENTAL",
+        "DRAGON"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "BG23_HERO_305",
+      "heroName": "劫匪之王托瓦格尔"
+    },
+    {
+      "id": "BG23_HERO_306_Buddy",
+      "dbfId": 98660,
+      "goldenId": "BG23_HERO_306_Buddy_G",
+      "goldenDbfId": 98661,
+      "name": "纳萨诺斯·凋零者",
+      "text": "战吼：出售一个\n友方随从，将其属性值均等分配到其相邻随从身上。",
+      "goldenText": "战吼：出售一个友方随从，将其双倍属性值均等分配到其相邻随从身上。",
+      "attack": 6,
+      "health": 7,
+      "techLevel": 4,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "BG23_HERO_306",
+      "heroName": "希尔瓦娜斯·风行者"
+    },
+    {
+      "id": "BG24_HERO_100_Buddy",
+      "dbfId": 101435,
+      "goldenId": "BG24_HERO_100_Buddy_G",
+      "goldenDbfId": 101441,
+      "name": "阴蔽的权贵",
+      "text": "当你出售本随从时，发现一个任务。完成该任务即可获取一袋8枚装的铸币。",
+      "goldenText": "当你出售本随从时，发现一个任务。完成该任务即可获取一袋16枚装的铸币。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG24_HERO_100",
+      "heroName": "德纳修斯大帝"
+    },
+    {
+      "id": "BG25_HERO_100_Buddy",
+      "dbfId": 101442,
+      "goldenId": "BG25_HERO_100_Buddy_G",
+      "goldenDbfId": 101443,
+      "name": "烂肠",
+      "text": "亡语：召唤并获取一个随机亡灵造物。",
+      "goldenText": "亡语：召唤并获取2个随机亡灵造物。",
+      "attack": 6,
+      "health": 2,
+      "techLevel": 4,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE"
+      ],
+      "heroId": "BG25_HERO_100",
+      "heroName": "普崔塞德教授"
+    },
+    {
+      "id": "BG28_HERO_400_Buddy",
+      "dbfId": 113559,
+      "goldenId": "BG28_HERO_400_Buddy_G",
+      "goldenDbfId": 113560,
+      "name": "对子六",
+      "text": "在你的回合开始时，投一枚6面骰。发现一张等级对应点数的酒馆法术牌。",
+      "goldenText": "在你的回合开始时，投两枚6面骰，发现等级分别对应点数的两张酒馆法术牌。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 4,
+      "races": [
+        "MECHANICAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG28_HERO_400",
+      "heroName": "蛇眼"
+    },
+    {
+      "id": "BG31_HERO_003_Buddy",
+      "dbfId": 122331,
+      "goldenId": "BG31_HERO_003_Buddy_G",
+      "goldenDbfId": 122332,
+      "name": "外域阳光元素",
+      "text": "战吼：发现一张\n任意等级的消耗（3）枚或以上铸币的酒馆法术牌。",
+      "goldenText": "战吼：发现两张\n任意等级的消耗（3）枚或以上铸币的酒馆法术牌。",
+      "attack": 5,
+      "health": 5,
+      "techLevel": 4,
+      "races": [
+        "ELEMENTAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "BG31_HERO_003",
+      "heroName": "预言者努波顿"
+    },
+    {
+      "id": "BG31_HERO_802_Buddy",
+      "dbfId": 122329,
+      "goldenId": "BG31_HERO_802_Buddy_G",
+      "goldenDbfId": 122330,
+      "name": "普罗比斯",
+      "text": "磁力。在你将本随从磁力吸附到机械上后，将目标机械变为\n金色。",
+      "goldenText": "磁力。在你将本随从磁力吸附到机械上后，将目标机械变为\n金色。",
+      "attack": 8,
+      "health": 4,
+      "techLevel": 4,
+      "races": [
+        "MECHANICAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "MAGNETIC"
+      ],
+      "heroId": "BG31_HERO_802",
+      "heroName": "阿塔尼斯"
+    },
+    {
+      "id": "BG32_HERO_002_Buddy",
+      "dbfId": 122325,
+      "goldenId": "BG32_HERO_002_Buddy_G",
+      "goldenDbfId": 122326,
+      "name": "拉链",
+      "text": "亡语：获取一张有用的卡牌。",
+      "goldenText": "亡语：获取2张有用的卡牌。",
+      "attack": 5,
+      "health": 5,
+      "techLevel": 4,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE"
+      ],
+      "heroId": "BG32_HERO_002",
+      "heroName": "扣子"
+    },
+    {
+      "id": "TB_BaconShop_HERO_10_Buddy",
+      "dbfId": 77847,
+      "goldenId": "TB_BaconShop_HERO_10_Buddy_G",
+      "goldenDbfId": 77848,
+      "name": "锈水大亨",
+      "text": "在你的回合结束时，你的铸币上限\n提高1枚。",
+      "goldenText": "在你的回合结束时，你的铸币上限\n提高2枚。",
+      "attack": 6,
+      "health": 5,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_10",
+      "heroName": "贸易亲王加里维克斯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_14_Buddy",
+      "dbfId": 77629,
+      "goldenId": "TB_BaconShop_HERO_14_Buddy_G",
+      "goldenDbfId": 77732,
+      "name": "长者塔格瓦格",
+      "text": "战斗开始时：如果你控制着4个不同类型的随从，则获得你的随从中最高的攻击力和生命值。",
+      "goldenText": "战斗开始时：如果你控制着4个不同类型的随从，则获得你的随从中最高的攻击力和生命值的双倍。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_14",
+      "heroName": "瓦托格尔女王"
+    },
+    {
+      "id": "TB_BaconShop_HERO_17_Buddy",
+      "dbfId": 77805,
+      "goldenId": "TB_BaconShop_HERO_17_Buddy_G",
+      "goldenDbfId": 77806,
+      "name": "源质松鼠炸弹",
+      "text": "亡语：在本场战斗中每有一个你的机械死亡，随机对一个敌方随从造成4点伤害。",
+      "goldenText": "亡语：在本场战斗中每有一个你的机械死亡，随机对一个敌方随从造成8点伤害。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 4,
+      "races": [
+        "MECHANICAL",
+        "BEAST"
+      ],
+      "textRequiredTribes": [
+        "MECHANICAL"
+      ],
+      "mechanics": [
+        "DEATHRATTLE"
+      ],
+      "heroId": "TB_BaconShop_HERO_17",
+      "heroName": "米尔菲丝·法力风暴"
+    },
+    {
+      "id": "TB_BaconShop_HERO_23_Buddy",
+      "dbfId": 77827,
+      "goldenId": "TB_BaconShop_HERO_23_Buddy_G",
+      "goldenDbfId": 77828,
+      "name": "污物投掷者",
+      "text": "战吼：随机获取一张战吼随从牌。",
+      "goldenText": "战吼：随机获取2张战吼随从牌。",
+      "attack": 5,
+      "health": 5,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "TB_BaconShop_HERO_23",
+      "heroName": "沙德沃克"
+    },
+    {
+      "id": "TB_BaconShop_HERO_34_Buddy",
+      "dbfId": 77817,
+      "goldenId": "TB_BaconShop_HERO_34_Buddy_G",
+      "goldenDbfId": 77818,
+      "name": "迷你憎恶",
+      "text": "在你的回合结束时，使本随从左边的随从获得+1生命值。（你的英雄每缺失一点生命值都会提升！）",
+      "goldenText": "在你的回合结束时，使相邻的随从获得+1生命值。（你的英雄每缺失一点生命值都会提升！）",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 4,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_34",
+      "heroName": "帕奇维克"
+    },
+    {
+      "id": "TB_BaconShop_HERO_49_Buddy",
+      "dbfId": 77803,
+      "goldenId": "TB_BaconShop_HERO_49_Buddy_G",
+      "goldenDbfId": 77804,
+      "name": "玛格努斯·法力风暴",
+      "text": "每回合中，\n有两次刷新免费。（还剩0次！）",
+      "goldenText": "每回合中，\n有四次刷新免费。（还剩0次！）",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_49",
+      "heroName": "米尔豪斯·法力风暴"
+    },
+    {
+      "id": "TB_BaconShop_HERO_50_Buddy",
+      "dbfId": 77835,
+      "goldenId": "TB_BaconShop_HERO_50_Buddy_G",
+      "goldenDbfId": 77836,
+      "name": "老练的猎人",
+      "text": "在你的回合开始时，获取一张上一个对手的伙伴。",
+      "goldenText": "在你的回合开始时，获取2张上一个对手的伙伴。",
+      "attack": 5,
+      "health": 3,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_50",
+      "heroName": "苔丝·格雷迈恩"
+    },
+    {
+      "id": "TB_BaconShop_HERO_56_Buddy",
+      "dbfId": 77448,
+      "goldenId": "TB_BaconShop_HERO_56_Buddy_G",
+      "goldenDbfId": 77533,
+      "name": "瓦拉斯塔兹",
+      "text": "进击：随机获取一张龙牌。",
+      "goldenText": "进击：随机获取2张龙牌。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 4,
+      "races": [
+        "DRAGON"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_56",
+      "heroName": "阿莱克丝塔萨"
+    },
+    {
+      "id": "TB_BaconShop_HERO_57_Buddy",
+      "dbfId": 77512,
+      "goldenId": "TB_BaconShop_HERO_57_Buddy_G",
+      "goldenDbfId": 77549,
+      "name": "克罗米",
+      "text": "每回合中，有一次有用的刷新！（还剩1次！）",
+      "goldenText": "每回合中，有两次有用的刷新！（还剩2次！）",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_57",
+      "heroName": "诺兹多姆"
+    },
+    {
+      "id": "TB_BaconShop_HERO_702_Buddy",
+      "dbfId": 98690,
+      "goldenId": "TB_BaconShop_HERO_702_Buddy_G",
+      "goldenDbfId": 98693,
+      "name": "渊誓囚魂者",
+      "text": "亡语：随机召唤\n2个亡灵。",
+      "goldenText": "亡语：随机召唤\n4个亡灵。",
+      "attack": 2,
+      "health": 2,
+      "techLevel": 4,
+      "races": [
+        "UNDEAD"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "DEATHRATTLE"
+      ],
+      "heroId": "TB_BaconShop_HERO_702",
+      "heroName": "典狱长"
+    },
+    {
+      "id": "TB_BaconShop_HERO_72_Buddy",
+      "dbfId": 77511,
+      "goldenId": "TB_BaconShop_HERO_72_Buddy_G",
+      "goldenDbfId": 77547,
+      "name": "巴罗夫的扈从",
+      "text": "在你使用一张“铸币”后，获得1枚铸币。",
+      "goldenText": "在你使用一张“铸币”后，获得2枚铸币。",
+      "attack": 5,
+      "health": 4,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_72",
+      "heroName": "巴罗夫领主"
+    },
+    {
+      "id": "TB_BaconShop_HERO_74_Buddy",
+      "dbfId": 77493,
+      "goldenId": "TB_BaconShop_HERO_74_Buddy_G",
+      "goldenDbfId": 77541,
+      "name": "常青绿植",
+      "text": "在你的回合结束时，随机获取一张你当前等级的随从牌。",
+      "goldenText": "在你的回合结束时，随机获取两张你当前等级的随从牌。",
+      "attack": 8,
+      "health": 5,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_74",
+      "heroName": "林地守护者欧穆"
+    },
+    {
+      "id": "TB_BaconShop_HERO_75_Buddy",
+      "dbfId": 77823,
+      "goldenId": "TB_BaconShop_HERO_75_Buddy_G",
+      "goldenDbfId": 77824,
+      "name": "护灯人",
+      "text": "在你的回合结束时，\n随机获取2张能使随从获得属性值的酒馆法术牌。",
+      "goldenText": "在你的回合结束时，\n随机获取4张能使随从获得属性值的酒馆法术牌。",
+      "attack": 6,
+      "health": 4,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_75",
+      "heroName": "拉卡尼休"
+    },
+    {
+      "id": "TB_BaconShop_HERO_90_Buddy",
+      "dbfId": 77829,
+      "goldenId": "TB_BaconShop_HERO_90_Buddy_G",
+      "goldenDbfId": 77830,
+      "name": "布尔斯",
+      "text": "在你发现一个随从后，使其获得+2/+2并提升此效果。",
+      "goldenText": "在你发现一个随从后，使其获得+4/+4并提升此效果。",
+      "attack": 6,
+      "health": 7,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_90",
+      "heroName": "希拉斯·暗月"
+    },
+    {
+      "id": "TB_BaconShop_HERO_91_Buddy",
+      "dbfId": 77859,
+      "goldenId": "TB_BaconShop_HERO_91_Buddy_G",
+      "goldenDbfId": 77860,
+      "name": "弗里斯杰",
+      "text": "当你出售本随从时，从你只有一个的其他随从中发现一张原始版复制。",
+      "goldenText": "当你出售本随从时，从你只有一个的其他随从中发现一张原始版复制，发现两次。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 4,
+      "races": [
+        "ELEMENTAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_91",
+      "heroName": "了不起的杰弗里斯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_93_Buddy",
+      "dbfId": 77811,
+      "goldenId": "TB_BaconShop_HERO_93_Buddy_G",
+      "goldenDbfId": 77812,
+      "name": "恩佐斯幼体",
+      "text": "战吼：使一个友方亡语随从变为金色。",
+      "goldenText": "战吼：使所有友方亡语随从变为金色。",
+      "attack": 8,
+      "health": 4,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY",
+        "DEATHRATTLE"
+      ],
+      "heroId": "TB_BaconShop_HERO_93",
+      "heroName": "恩佐斯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_94_Buddy",
+      "dbfId": 77845,
+      "goldenId": "TB_BaconShop_HERO_94_Buddy_G",
+      "goldenDbfId": 77846,
+      "name": "奖券收集者",
+      "text": "当你出售本随从时，发现一个下一等级的暗月奖品。",
+      "goldenText": "当你出售本随从时，发现2个下一等级的暗月奖品。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_94",
+      "heroName": "提克特斯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_95_Buddy",
+      "dbfId": 77502,
+      "goldenId": "TB_BaconShop_HERO_95_Buddy_G",
+      "goldenDbfId": 77545,
+      "name": "游荡树人",
+      "text": "每当一个友方嘲讽随从受到攻击时，使你的随从永久获得+1/+1。",
+      "goldenText": "每当一个友方嘲讽随从受到攻击时，使你的随从永久获得+2/+2。",
+      "attack": 3,
+      "health": 9,
+      "techLevel": 4,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_95",
+      "heroName": "格雷布"
+    },
+    {
+      "id": "BG22_HERO_201_Buddy",
+      "dbfId": 82604,
+      "goldenId": "BG22_HERO_201_Buddy_G",
+      "goldenDbfId": 82606,
+      "name": "水下大厨",
+      "text": "战吼：获取等级1，3和5的随机随从牌各一张。",
+      "goldenText": "战吼：随机获取等级1，3和5的随从牌各两张。",
+      "attack": 4,
+      "health": 3,
+      "techLevel": 5,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "BG22_HERO_201",
+      "heroName": "费林大使"
+    },
+    {
+      "id": "BG23_HERO_201_Buddy",
+      "dbfId": 98635,
+      "goldenId": "BG23_HERO_201_Buddy_G",
+      "goldenDbfId": 98636,
+      "name": "塔穆佐",
+      "text": "在战斗中，在你召唤一个随从后，使其属性值翻倍。",
+      "goldenText": "在战斗中，在你召唤一个随从后，使其属性值变为三倍。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 5,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG23_HERO_201",
+      "heroName": "厄祖玛特"
+    },
+    {
+      "id": "BG25_HERO_105_Buddy",
+      "dbfId": 101349,
+      "goldenId": "BG25_HERO_105_Buddy_G",
+      "goldenDbfId": 101350,
+      "name": "星探",
+      "text": "战吼：使一个伙伴变为金色。",
+      "goldenText": "战吼：使2个伙伴变为金色。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 5,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "BG25_HERO_105",
+      "heroName": "乐队经理精英牛头人酋长"
+    },
+    {
+      "id": "BG30_HERO_304_Buddy",
+      "dbfId": 122323,
+      "goldenId": "BG30_HERO_304_Buddy_G",
+      "goldenDbfId": 122324,
+      "name": "神奇的搬运工",
+      "text": "在你的回合\n结束时，获取一张有用的卡牌。",
+      "goldenText": "在你的回合结束时，获取2张有用的卡牌。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 5,
+      "races": [
+        "PIRATE"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG30_HERO_304",
+      "heroName": "经理马林"
+    },
+    {
+      "id": "BG33_HERO_000_Buddy",
+      "dbfId": 123075,
+      "goldenId": "BG33_HERO_000_Buddy_G",
+      "goldenDbfId": 123076,
+      "name": "石壳守卫",
+      "text": "每回合中，你使用的\n第一张三连奖励会发现金色随从。（还剩1张！）",
+      "goldenText": "每回合中，你使用的\n前两张三连奖励会发现金色随从。（还剩2张！）",
+      "attack": 5,
+      "health": 5,
+      "techLevel": 5,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG33_HERO_001",
+      "heroName": "洛，在世传奇"
+    },
+    {
+      "id": "TB_BaconShop_HERO_11_Buddy",
+      "dbfId": 77821,
+      "goldenId": "TB_BaconShop_HERO_11_Buddy_G",
+      "goldenDbfId": 77822,
+      "name": "鲁西弗隆",
+      "text": "你的回合结束效果额外触发一次。",
+      "goldenText": "你的回合结束效果额外触发2次。",
+      "attack": 6,
+      "health": 5,
+      "techLevel": 5,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_11",
+      "heroName": "炎魔之王拉格纳罗斯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_18_Buddy",
+      "dbfId": 77815,
+      "goldenId": "TB_BaconShop_HERO_18_Buddy_G",
+      "goldenDbfId": 77816,
+      "name": "海象人海盗",
+      "text": "战吼，亡语，进击：随机获取一张\n悬赏令。",
+      "goldenText": "战吼，亡语，进击：随机获取2张悬赏令。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 5,
+      "races": [
+        "PIRATE"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY",
+        "DEATHRATTLE"
+      ],
+      "heroId": "TB_BaconShop_HERO_18",
+      "heroName": "海盗帕奇斯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_28_Buddy",
+      "dbfId": 77507,
+      "goldenId": "TB_BaconShop_HERO_28_Buddy_G",
+      "goldenDbfId": 77603,
+      "name": "发条助手",
+      "text": "战吼：发现一张比当前酒馆等级高一级的随从牌。",
+      "goldenText": "战吼：发现两张比当前酒馆等级高一级的随从牌。",
+      "attack": 3,
+      "health": 3,
+      "techLevel": 5,
+      "races": [
+        "MECHANICAL"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [
+        "BATTLECRY"
+      ],
+      "heroId": "TB_BaconShop_HERO_28",
+      "heroName": "永恒者托奇"
+    },
+    {
+      "id": "TB_BaconShop_HERO_35_Buddy",
+      "dbfId": 77853,
+      "goldenId": "TB_BaconShop_HERO_35_Buddy_G",
+      "goldenDbfId": 77854,
+      "name": "尤格-萨隆侍战者",
+      "text": "在你的回合开始时，转动尤格-萨隆的命运之轮。",
+      "goldenText": "在你的回合开始时，转动尤格-萨隆的命运之轮并使其效果翻倍。",
+      "attack": 6,
+      "health": 4,
+      "techLevel": 5,
+      "races": [
+        "MURLOC"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_35",
+      "heroName": "尤格-萨隆"
+    },
+    {
+      "id": "TB_BaconShop_HERO_68_Buddy",
+      "dbfId": 77833,
+      "goldenId": "TB_BaconShop_HERO_68_Buddy_G",
+      "goldenDbfId": 77834,
+      "name": "鲨鱼饵",
+      "text": "当你出售本随从时，复原你的英雄技能。",
+      "goldenText": "当你出售本随从时，复原你的英雄技能。",
+      "attack": 5,
+      "health": 3,
+      "techLevel": 5,
+      "races": [
+        "BEAST",
+        "PIRATE"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_68",
+      "heroName": "天空上尉库拉格"
+    },
+    {
+      "id": "TB_BaconShop_HERO_71_Buddy",
+      "dbfId": 77792,
+      "goldenId": "TB_BaconShop_HERO_71_Buddy_G",
+      "goldenDbfId": 77793,
+      "name": "詹迪斯的学徒",
+      "text": "在你使用一张在本回合中使用过的随从牌后，使你的随从获得等同于你当前等级的属性值。",
+      "goldenText": "在你使用一张在本回合中使用过的随从牌后，使你的随从获得等同于你当前等级两倍的属性值。",
+      "attack": 5,
+      "health": 6,
+      "techLevel": 5,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_71",
+      "heroName": "詹迪斯·巴罗夫"
+    },
+    {
+      "id": "BG28_HERO_801_Buddy",
+      "dbfId": 113631,
+      "goldenId": "BG28_HERO_801_Buddy_G",
+      "goldenDbfId": 113632,
+      "name": "九蛙",
+      "text": "在你购买随从牌后，随机获取一张相同等级的酒馆法术牌。（还剩9张！）",
+      "goldenText": "在你购买随从牌后，随机获取2张相同等级的酒馆法术牌。（还剩9张！）",
+      "attack": 9,
+      "health": 9,
+      "techLevel": 6,
+      "races": [
+        "BEAST"
+      ],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG28_HERO_801",
+      "heroName": "荷利戴医生"
+    },
+    {
+      "id": "BG31_HERO_811_Buddy",
+      "dbfId": 122333,
+      "goldenId": "BG31_HERO_811_Buddy_G",
+      "goldenDbfId": 122334,
+      "name": "断角",
+      "text": "当你出售本随从时，发现一个异虫随从并将其属性值变为6/6，该随从不会变异。",
+      "goldenText": "当你出售本随从时，发现两个异虫随从并将其属性值变为6/6。这两个异虫不会变异。",
+      "attack": 4,
+      "health": 4,
+      "techLevel": 6,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "BG31_HERO_811",
+      "heroName": "刀锋女王凯瑞甘"
+    },
+    {
+      "id": "TB_BaconShop_HERO_16_Buddy",
+      "dbfId": 77774,
+      "goldenId": "TB_BaconShop_HERO_16_Buddy_G",
+      "goldenDbfId": 77775,
+      "name": "零食商人",
+      "text": "在你的回合结束时，使一个等级3的随从获得本随从的属性值。",
+      "goldenText": "在你的回合结束时，使一个等级3的随从获得本随从的属性值，触发两次。",
+      "attack": 6,
+      "health": 6,
+      "techLevel": 6,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_16",
+      "heroName": "挂机的阿凯"
+    },
+    {
+      "id": "TB_BaconShop_HERO_27_Buddy",
+      "dbfId": 77724,
+      "goldenId": "TB_BaconShop_HERO_27_Buddy_G",
+      "goldenDbfId": 77725,
+      "name": "解冻的勇士",
+      "text": "在你的回合结束时，随机将酒馆中被冻结的一个随从变为金色。",
+      "goldenText": "在你的回合结束时，随机将酒馆中被冻结的2个随从变为金色。",
+      "attack": 4,
+      "health": 5,
+      "techLevel": 6,
+      "races": [],
+      "textRequiredTribes": [],
+      "mechanics": [],
+      "heroId": "TB_BaconShop_HERO_27",
+      "heroName": "辛达苟萨"
+    }
+  ]
+}

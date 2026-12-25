@@ -1,4 +1,7 @@
+import artIdsRaw from '../data/art-ids.json';
 import trinketsRaw from '../data/trinkets-catalog.json';
+
+const EXISTING_ART_IDS = new Set<string>(artIdsRaw as string[]);
 import { getEffectiveHeroId, getMinionRaces, hasKeyword, hasTribe } from './enchantments';
 import { drawMinionFromPool, drawSpellFromPool, getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby } from './pool';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from './recruit';
@@ -87,6 +90,7 @@ const TRIBE_FALLBACK_ART: Record<string, string> = {
 };
 
 export function getTrinketArtCardId(t: TrinketDef, catalog: ActiveCatalog): string {
+  if (EXISTING_ART_IDS.has(t.id)) return t.id;
   if (t.id === 'BG30_MagicItem_418') return 'BG_LOE_077'; // 铜须肖像
   const m = t.text.match(/获取一张([\u4e00-\u9fff·\-A-Za-z0-9]{2,16}?)(?:和一张|[。，\n]|$)/);
   if (m) {

@@ -424,8 +424,18 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
           ctx.enqueueChoice(ctx.player, {
             kind: 'DISCOVER_MINION',
             title: `时空扭曲仪式：发现等级 7 随从（${i + 1}/2）`,
-            options: picks.map((d, j) => ({
-              id: `t7_${i}_${j}`,
+            options: picks.map((d) => ({
+              id: `t7_${i}_${d.id}`,
+              kind: 'MINION' as const,
+              cardId: d.id,
+              label: d.name,
+              description: d.text,
+              techLevel: 7,
+              attack: d.attack,
+              health: d.health,
+            })),
+            allEligibleOptions: legalT7.map((d) => ({
+              id: `t7_${i}_${d.id}`,
               kind: 'MINION' as const,
               cardId: d.id,
               label: d.name,

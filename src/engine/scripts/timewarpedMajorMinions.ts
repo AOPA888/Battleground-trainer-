@@ -625,8 +625,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       for (let t = 0; t < times; t++) {
         for (const m of [...ctx.friendlyBoard]) {
           if (m.uid === self.uid) continue;
-          const sc = _twMajorAllScriptsRef[m.cardId];
-          if (sc?.onDeathrattle) sc.onDeathrattle(ctx, m, 0);
+          const idx = ctx.friendlyBoard.indexOf(m);
+          if (idx >= 0 && ctx.hasDeathrattle(m)) {
+            ctx.triggerDeathrattles(ctx.side, m, idx + 1, 1);
+          }
         }
       }
       ctx.emit('BUFF', `时空扭曲陆行鸟：触发了所有友方亡语！`, { side: ctx.side, actorUid: self.uid });

@@ -35,6 +35,7 @@ export interface RecruitContext {
     sourceCardId?: string;
     sourceName?: string;
     options: ChoiceOption[];
+    allEligibleOptions?: ChoiceOption[];
     effectKey: string;
     effectData?: Record<string, number | string | boolean>;
   }) => void;
@@ -76,6 +77,8 @@ export interface CombatContext {
   summonFromHandInCombat: (side: 'A' | 'B', handCardUid: string) => MinionInstance | null;
   getPlayerHand: (side: 'A' | 'B') => HandCard[];
   getCombatDeaths: (side: 'A' | 'B') => number;
+  hasDeathrattle: (minion: MinionInstance) => boolean;
+  triggerDeathrattles: (side: 'A' | 'B', minion: MinionInstance, insertIdx: number, mult?: number) => void;
 }
 
 export interface MinionScript {

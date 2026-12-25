@@ -1,6 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ALL_LIVE_TRIBES_10, APM_BANNED_HERO_IDS, TRIBE_COLORS, TRIBE_LABELS_ZH, getHeroLobbyIneligibilityReason, isHeroAvailableInSeason, isHeroLegalForLobby, rollRandomTribesForHero } from '../engine/constants';
+import { getMinionDef } from '../engine/enchantments';
+import { isMinionLegalForLobby } from '../engine/pool';
+import { isBuddyLegalForLobby } from '../engine/scripts/buddies';
 import { isTimewarpedCardLegalForLobby } from '../engine/timewarped';
+
+const APM_HERO_DERIVATIVE_IDS = [
+  'TB_BaconShop_HP_105t', // 恩佐斯的鱼
+  'TB_BaconShop_HP_033t', // 馆长融合怪
+  'BG31_HERO_802pt',      // 巨像（星灵）
+  'BG31_HERO_802pt1',     // 航母（星灵）
+  'BG31_HERO_802pt4',     // 不朽者（星灵）
+  'BG31_HERO_802pt5',     // 虚空辉光舰（星灵）
+  'BG31_HERO_802pt7',     // 母舰（星灵）
+] as const;
 import type { ActiveCatalog, AidDifficulty, HeroSelectMode, MatchConfig } from '../engine/types';
 import { locCardName, locCardText, locDifficulty, locHeroName, locHeroPowerName, locHeroPowerText, locTribe, matchesCardSearch, useLanguage } from '../i18n';
 import {
@@ -103,7 +116,7 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
   const [apmStartGold, setApmStartGold] = useState<number>(10);
   const [apmStartBoard, setApmStartBoard] = useState<Array<{ cardId: string; isGolden: boolean }>>([]);
   const [apmStartSpells, setApmStartSpells] = useState<string[]>([]);
-  const [apmPoolTab, setApmPoolTab] = useState<'NORMAL' | 'TIMEWARP' | 'TIMEWARP_SPELL'>('NORMAL');
+  const [apmPoolTab, setApmPoolTab] = useState<'NORMAL' | 'TIER7' | 'DERIVATIVE' | 'BUDDY' | 'TIMEWARP' | 'TIMEWARP_SPELL'>('NORMAL');
   const [apmMinionSearch, setApmMinionSearch] = useState<string>('');
   const [apmTierFilter, setApmTierFilter] = useState<number>(0);
   const [apmTribeFilter, setApmTribeFilter] = useState<string>('ALL');
@@ -214,6 +227,43 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
       })
       .sort((a, b) => a.techLevel - b.techLevel || locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
   }, [catalog.minions, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch, lang]);
+
+  const apmAvailableTier7Minions = useMemo(() => {
+    const activeSet = tribeMode === 'manual' && selectedTribes.length === 5 ? selectedTribes : null;
+    return catalog.tier7Minions
+      .filter((m) => {
+        if (activeSet && !isMinionLegalForLobby(m, activeSet)) return false;
+        if (!matchesTribeFilter(m.races)) return false;
+        if (!matchesCardSearch(apmMinionSearch, m.id, m.name, m.text)) return false;
+        return true;
+      })
+      .sort((a, b) => locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
+  }, [catalog.tier7Minions, tribeMode, selectedTribes, apmTribeFilter, apmMinionSearch, lang]);
+
+  const apmAvailableDerivatives = useMemo(() => {
+    return APM_HERO_DERIVATIVE_IDS
+      .map((id) => catalog.tokenById[id])
+      .filter((d): d is NonNullable<typeof d> => {
+        if (!d) return false;
+        const races = d.races ?? [];
+        if (!matchesTribeFilter(races)) return false;
+        if (!matchesCardSearch(apmMinionSearch, d.id, d.name, d.text)) return false;
+        return true;
+      });
+  }, [catalog.tokenById, apmTribeFilter, apmMinionSearch]);
+
+  const apmAvailableBuddies = useMemo(() => {
+    const activeSet = tribeMode === 'manual' && selectedTribes.length === 5 ? selectedTribes : null;
+    return catalog.buddies
+      .filter((b) => {
+        if (activeSet && !isBuddyLegalForLobby(b, activeSet)) return false;
+        if (!matchesTribeFilter(b.races)) return false;
+        if (apmTierFilter > 0 && b.techLevel !== apmTierFilter) return false;
+        if (!matchesCardSearch(apmMinionSearch, b.id, b.name, b.text)) return false;
+        return true;
+      })
+      .sort((a, b) => a.techLevel - b.techLevel || locCardName(a.id, a.name, lang).localeCompare(locCardName(b.id, b.name, lang), lang === 'en' ? 'en' : 'zh-CN'));
+  }, [catalog.buddies, tribeMode, selectedTribes, apmTribeFilter, apmTierFilter, apmMinionSearch, lang]);
 
   const apmAvailableTimewarpMinions = useMemo(() => {
     const activeSet = tribeMode === 'manual' && selectedTribes.length === 5 ? selectedTribes : [...ALL_LIVE_TRIBES_10];
@@ -759,15 +809,19 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     </div>
                   ) : (
                     apmStartBoard.map((item, idx) => {
-                      const m = catalog.minionById[item.cardId] ?? catalog.timewarpedMinionById[item.cardId];
+                      const m = getMinionDef(catalog, item.cardId);
                       const isTw = !!catalog.timewarpedMinionById[item.cardId] && !catalog.minionById[item.cardId];
+                      const isT7 = !!catalog.tier7ById[item.cardId];
+                      const isBuddy = !!catalog.buddyById[item.cardId];
+                      const isDeriv = !isTw && !isT7 && !isBuddy && !catalog.minionById[item.cardId];
                       if (!m) return null;
                       const mName = locCardName(m.id, m.name, lang);
+                      const badge = isTw ? '⏳' : isT7 ? '★7' : isBuddy ? t('伙', 'B') : isDeriv ? t('衍', 'D') : `★${m.techLevel}`;
                       return (
-                        <div key={`${item.cardId}_${idx}`} className={`apm-slot-card ${item.isGolden ? 'is-golden' : ''} ${isTw ? 'is-timewarp' : ''}`}>
+                        <div key={`${item.cardId}_${idx}`} className={`apm-slot-card ${item.isGolden ? 'is-golden' : ''} ${isTw || isT7 ? 'is-timewarp' : ''}`}>
                           <div className="apm-slot-art">
                             <CardArt cardId={m.id} name={mName} />
-                            <span className="apm-slot-tier">{isTw ? '⏳' : `★${m.techLevel}`}</span>
+                            <span className="apm-slot-tier">{badge}</span>
                           </div>
                           <div className="apm-slot-name" title={mName}>{mName}</div>
                           <div className="apm-slot-actions">
@@ -836,6 +890,36 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                   </button>
                   <button
                     type="button"
+                    className={`pill-btn apm-tw-tab ${apmPoolTab === 'TIER7' ? 'active' : ''}`}
+                    onClick={() => {
+                      setApmPoolTab('TIER7');
+                      setApmTierFilter(0);
+                    }}
+                  >
+                    {t(`🌟 七本随从（${apmAvailableTier7Minions.length}）`, `🌟 Tier 7 (${apmAvailableTier7Minions.length})`)}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${apmPoolTab === 'DERIVATIVE' ? 'active' : ''}`}
+                    onClick={() => {
+                      setApmPoolTab('DERIVATIVE');
+                      setApmTierFilter(0);
+                    }}
+                  >
+                    {t(`🧬 英雄衍生物（${apmAvailableDerivatives.length}）`, `🧬 Derivatives (${apmAvailableDerivatives.length})`)}
+                  </button>
+                  <button
+                    type="button"
+                    className={`pill-btn ${apmPoolTab === 'BUDDY' ? 'active' : ''}`}
+                    onClick={() => {
+                      setApmPoolTab('BUDDY');
+                      setApmTierFilter(0);
+                    }}
+                  >
+                    {t(`🤝 英雄伙伴（${apmAvailableBuddies.length}）`, `🤝 Buddies (${apmAvailableBuddies.length})`)}
+                  </button>
+                  <button
+                    type="button"
                     className={`pill-btn apm-tw-tab ${apmPoolTab === 'TIMEWARP' ? 'active' : ''}`}
                     onClick={() => {
                       setApmPoolTab('TIMEWARP');
@@ -897,15 +981,21 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                     placeholder={
                       apmPoolTab === 'NORMAL'
                         ? t('搜索普通酒馆随从名称或效果（如 铜须、海盗、元素）...', 'Search Tavern minions (e.g. Brann, Pirate, Elemental)...')
-                        : apmPoolTab === 'TIMEWARP'
-                          ? t('搜索时空酒馆随从名称或效果...', 'Search Timewarped minions...')
-                          : t(`搜索时空法术名称或效果（已选 ${apmStartSpells.length}/10）...`, `Search Timewarped spells (${apmStartSpells.length}/10)...`)
+                        : apmPoolTab === 'TIER7'
+                          ? t('搜索七本随从名称或效果（如 缝合、杉德尔、最后的生物）...', 'Search Tier 7 minions...')
+                          : apmPoolTab === 'DERIVATIVE'
+                            ? t('搜索英雄衍生物（恩佐斯的鱼、融合怪、星灵机械）...', 'Search hero derivatives (Fish, Amalgam, Protoss)...')
+                            : apmPoolTab === 'BUDDY'
+                              ? t('搜索官方伙伴名称或效果（如 星探、副厨师长、鲨鱼饵）...', 'Search Buddies (e.g. Talent Scout, Sous Chef)...')
+                              : apmPoolTab === 'TIMEWARP'
+                                ? t('搜索时空酒馆随从名称或效果...', 'Search Timewarped minions...')
+                                : t(`搜索时空法术名称或效果（已选 ${apmStartSpells.length}/10）...`, `Search Timewarped spells (${apmStartSpells.length}/10)...`)
                     }
                     value={apmMinionSearch}
                     onChange={(e) => setApmMinionSearch(e.target.value)}
                   />
                   <div className="pill-row">
-                    {apmPoolTab === 'NORMAL'
+                    {apmPoolTab === 'NORMAL' || apmPoolTab === 'BUDDY'
                       ? [0, 1, 2, 3, 4, 5, 6].map((lv) => (
                           <button
                             key={lv}
@@ -916,20 +1006,22 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                             {lv === 0 ? t('全部', 'All') : t(`${lv}本`, `T${lv}`)}
                           </button>
                         ))
-                      : ([
-                          [0, t('全部', 'All')],
-                          [3, t('小时空', 'Minor')],
-                          [5, t('大时空', 'Major')],
-                        ] as const).map(([lv, label]) => (
-                          <button
-                            key={lv}
-                            type="button"
-                            className={`pill-btn ${apmTierFilter === lv ? 'active' : ''}`}
-                            onClick={() => setApmTierFilter(lv)}
-                          >
-                            {label}
-                          </button>
-                        ))}
+                      : apmPoolTab === 'TIER7' || apmPoolTab === 'DERIVATIVE'
+                        ? null
+                        : ([
+                            [0, t('全部', 'All')],
+                            [3, t('小时空', 'Minor')],
+                            [5, t('大时空', 'Major')],
+                          ] as const).map(([lv, label]) => (
+                            <button
+                              key={lv}
+                              type="button"
+                              className={`pill-btn ${apmTierFilter === lv ? 'active' : ''}`}
+                              onClick={() => setApmTierFilter(lv)}
+                            >
+                              {label}
+                            </button>
+                          ))}
                   </div>
                 </div>
 
@@ -956,24 +1048,46 @@ export const SetupScreen: React.FC<SetupScreenProps> = ({
                           </button>
                         );
                       })
-                    : (apmPoolTab === 'NORMAL' ? apmAvailableNormalMinions : apmAvailableTimewarpMinions).map((m) => {
+                    : (apmPoolTab === 'NORMAL'
+                        ? apmAvailableNormalMinions
+                        : apmPoolTab === 'TIER7'
+                          ? apmAvailableTier7Minions
+                          : apmPoolTab === 'DERIVATIVE'
+                            ? apmAvailableDerivatives
+                            : apmPoolTab === 'BUDDY'
+                              ? apmAvailableBuddies
+                              : apmAvailableTimewarpMinions
+                      ).map((m) => {
                         const isTw = apmPoolTab === 'TIMEWARP';
+                        const isT7 = apmPoolTab === 'TIER7';
+                        const isDeriv = apmPoolTab === 'DERIVATIVE';
+                        const isBuddy = apmPoolTab === 'BUDDY';
                         const isMinorTw = isTw && 'timewarpTier' in m && m.timewarpTier === 'MINOR';
-                        const twLabel = isTw ? (isMinorTw ? t('小时空', 'Minor') : t('大时空', 'Major')) : null;
+                        const badgeText = isTw
+                          ? isMinorTw ? t('小', 'm') : t('大', 'M')
+                          : isT7
+                            ? '★7'
+                            : isDeriv
+                              ? t('衍生', 'Deriv')
+                              : isBuddy
+                                ? t(`伙${m.techLevel}`, `B${m.techLevel}`)
+                                : `★${m.techLevel}`;
+                        const atk = m.attack ?? 1;
+                        const hp = m.health ?? 1;
                         const mName = locCardName(m.id, m.name, lang);
                         const mText = locCardText(m.id, m.text, false, lang);
                         return (
                           <button
                             key={m.id}
                             type="button"
-                            className={`apm-minion-tile ${isTw ? 'is-timewarp' : ''}`}
+                            className={`apm-minion-tile ${isTw || isT7 ? 'is-timewarp' : ''}`}
                             disabled={apmStartBoard.length >= 7}
                             onClick={() => addApmMinion(m.id)}
-                            title={`${mName} (${twLabel ?? `T${m.techLevel}`} ${m.attack}/${m.health})\n${mText}`}
+                            title={`${mName} (${badgeText} ${atk}/${hp})\n${mText}`}
                           >
                             <div className="apm-minion-tile-art">
                               <CardArt cardId={m.id} name={mName} />
-                              <span className="apm-slot-tier">{twLabel ? (isMinorTw ? t('小', 'm') : t('大', 'M')) : `★${m.techLevel}`}</span>
+                              <span className="apm-slot-tier">{badgeText}</span>
                             </div>
                             <div className="apm-minion-tile-name">{mName}</div>
                           </button>

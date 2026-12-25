@@ -12,9 +12,96 @@ import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { applyDarkGiftToMinion, attachDarkGiftsToOptions } from '../timewarped';
 import { applyTrinketOnPurchase, enqueueTrinketChoice } from '../trinkets';
-import type { ActiveCatalog, ChoiceOption, MinionInstance } from '../types';
+import type { ActiveCatalog, ChoiceOption, CopiedDeathrattleEntry, MinionInstance, StitchedSnapshotItem } from '../types';
 import { addPermBuff, buffAllFriendly, buffRandomFriendly, findAnyMinionByUid, findMinionByUid } from './helpers';
-import type { HeroScript, RecruitContext } from './registry';
+import type { HeroScript, MinionScript, RecruitContext } from './registry';
+
+let _nzothFishAllScriptsRef: Record<string, MinionScript> = {};
+export function setNzothFishAllScriptsRef(ref: Record<string, MinionScript>): void {
+  _nzothFishAllScriptsRef = ref;
+}
+
+/**
+ * 恩佐斯的鱼 (TB_BaconShop_HP_105t) 作为随从级监听：
+ * - 对任意英雄生效（偷到/复制到鱼也能正常记录）
+ * - 场上每一条存活的鱼独立记录
+ * - 严格禁止记录另一条恩佐斯的鱼的亡语！
+ * - 完整记录先天亡语、缝合怪被吃快照、磁力亡语以及邪恶仪式/梦魇/黑暗之赐/硬币/塔姆辛等后天亡语
+ */
+export const NZOTH_FISH_SCRIPT: MinionScript = {
+  id: 'TB_BaconShop_HP_105t',
+  onFriendlyMinionDiedInCombat: (ctx, self, dead) => {
+    if (dead.uid === self.uid) return;
+    if (dead.cardId === 'TB_BaconShop_HP_105t') return; // 严禁鱼记录鱼！
+    const selfHp = computeEffectiveStats(self, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog).health;
+    if (selfHp <= 0 || self.markedForDeath) return;
+
+    const gained: CopiedDeathrattleEntry[] = [];
+    const deadStats = computeEffectiveStats(dead, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
+
+    // 1) Innate card Deathrattle (special handling for Stitched Salvager snapshot)
+    if (dead.cardId === 'BG31_999') {
+      if (typeof dead.customData.stitchedList === 'string') {
+        try {
+          const parsed = JSON.parse(dead.customData.stitchedList) as StitchedSnapshotItem[];
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const safeSnap = parsed.filter((it) => it && it.cardId !== 'BG31_999');
+            if (safeSnap.length > 0) {
+              gained.push({ kind: 'CARD', cardId: 'BG31_999', isGolden: dead.isGolden, stitchedList: safeSnap });
+            }
+          }
+        } catch {
+          // ignore malformed snapshot
+        }
+      }
+    } else if (_nzothFishAllScriptsRef[dead.cardId]?.onDeathrattle) {
+      gained.push({ kind: 'CARD', cardId: dead.cardId, isGolden: dead.isGolden });
+    }
+
+    // 2) Magnetic attachment Deathrattles
+    for (const att of dead.magneticAttachments ?? []) {
+      if (_nzothFishAllScriptsRef[att.cardId]?.onDeathrattle) {
+        gained.push({ kind: 'CARD', cardId: att.cardId, isGolden: att.isGolden });
+      }
+    }
+
+    // 3) Granted Deathrattles (do NOT copy extraDeathrattlesJson to avoid any indirect Fish->Fish chain)
+    const skelDRs = Number(dead.customData.extraSkeletonDeathrattles ?? 0);
+    if (skelDRs > 0) gained.push({ kind: 'SKELETON', count: skelDRs });
+    const elemDRs = Number(dead.customData.extraElemDeathrattles ?? 0);
+    if (elemDRs > 0) gained.push({ kind: 'ELEM', count: elemDRs });
+    const nmStacks = Number(dead.customData.nightmareStacks ?? 0);
+    if (nmStacks > 0) gained.push({ kind: 'NIGHTMARE', count: nmStacks, isGolden: false });
+    const nmGoldenStacks = Number(dead.customData.nightmareGoldenStacks ?? 0);
+    if (nmGoldenStacks > 0) gained.push({ kind: 'NIGHTMARE', count: nmGoldenStacks, isGolden: true });
+    if (dead.customData.extraCoinDeathrattle) gained.push({ kind: 'COIN' });
+    if (dead.customData._tamsinDr) gained.push({ kind: 'TAMSIN', atk: Math.max(0, deadStats.attack), hp: Math.max(0, deadStats.maxHealth) });
+    if (dead.customData.dgFreshPerspective) gained.push({ kind: 'DG_FRESH' });
+    if (dead.customData.dgMysticEssence) gained.push({ kind: 'DG_MYSTIC' });
+    if (dead.customData.dgOffensiveSacrifice) gained.push({ kind: 'DG_OFFENSE', atk: Math.max(0, deadStats.attack) });
+    if (dead.customData.dgDefensiveSacrifice) gained.push({ kind: 'DG_DEFENSE', hp: Math.max(0, deadStats.maxHealth) });
+    if (dead.customData.dgGolemancy) gained.push({ kind: 'DG_GOLEM', atk: Math.max(1, deadStats.attack), hp: Math.max(1, deadStats.maxHealth) });
+
+    if (gained.length === 0) return;
+
+    let list: CopiedDeathrattleEntry[] = [];
+    if (typeof self.customData.extraDeathrattlesJson === 'string') {
+      try {
+        const parsed = JSON.parse(self.customData.extraDeathrattlesJson);
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        list = [];
+      }
+    }
+    const copies = self.isGolden ? 2 : 1;
+    for (let i = 0; i < copies; i++) {
+      for (const entry of gained) list.push(entry);
+    }
+    self.customData.extraDeathrattlesJson = JSON.stringify(list);
+    const deadName = getMinionDef(ctx.catalog, dead.cardId)?.name ?? dead.cardId;
+    ctx.emit('DEATHRATTLE', `恩佐斯的鱼复制了 ${deadName} 的亡语！`, { side: ctx.side, actorUid: self.uid });
+  },
+};
 
 function cardNameById(catalog: ActiveCatalog, cardId: string): string {
   return getMinionDef(catalog, cardId)?.name ?? cardId;
@@ -515,39 +602,13 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     },
   },
 
-  // 17. 恩佐斯 - 开局拥有2/2恩佐斯的鱼
+  // 17. 恩佐斯 - 开局拥有2/2恩佐斯的鱼（亡语记录逻辑已下沉至随从脚本 NZOTH_FISH_SCRIPT）
   TB_BaconShop_HERO_93: {
     id: 'TB_BaconShop_HERO_93',
     isPassive: true,
     onGameInit: (player, catalog) => {
       const fish = createMinionInstance(`nzoth_fish_${player.id}`, catalog, 'TB_BaconShop_HP_105t', false);
       player.board.push(fish);
-    },
-    onFriendlyDiedInCombat: (ctx, dead) => {
-      const fish = ctx.friendlyBoard.find(
-        (m) =>
-          m.cardId === 'TB_BaconShop_HP_105t' &&
-          computeEffectiveStats(m, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog).health > 0,
-      );
-      if (!fish || dead.uid === fish.uid) return;
-      const def = getMinionDef(ctx.catalog, dead.cardId);
-      if (def?.mechanics?.includes('DEATHRATTLE') || def?.text?.includes('亡语')) {
-        let list: Array<{ cardId: string; isGolden?: boolean } | string> = [];
-        if (typeof fish.customData.extraDeathrattlesJson === 'string') {
-          try {
-            const parsed = JSON.parse(fish.customData.extraDeathrattlesJson);
-            if (Array.isArray(parsed)) list = parsed;
-          } catch {
-            list = [];
-          }
-        }
-        const copies = fish.isGolden ? 2 : 1;
-        for (let i = 0; i < copies; i++) {
-          list.push({ cardId: dead.cardId, isGolden: dead.isGolden });
-        }
-        fish.customData.extraDeathrattlesJson = JSON.stringify(list);
-        ctx.emit('DEATHRATTLE', `恩佐斯的鱼复制了 ${def.name} 的亡语！`, { side: ctx.side, actorUid: fish.uid });
-      }
     },
   },
 
@@ -626,6 +687,16 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
             title: '风暴之王托里姆：发现一个等级7随从（花掉60铸币后解锁）',
             sourceCardId: 'BG27_HERO_801',
             options: picks.map((m) => ({
+              id: m.id,
+              kind: 'MINION',
+              cardId: m.id,
+              label: m.name,
+              description: m.text,
+              techLevel: 7,
+              attack: m.attack,
+              health: m.health,
+            })),
+            allEligibleOptions: t7.map((m) => ({
               id: m.id,
               kind: 'MINION',
               cardId: m.id,

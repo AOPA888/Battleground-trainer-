@@ -88,6 +88,22 @@ const SYNTHETIC_FALLBACKS = {
     n: 'Darkmoon Prize',
     t: 'Discover a Darkmoon Prize.',
   },
+  TB_BaconShop_HP_105t: {
+    n: "Fish of N'Zoth",
+    t: "After a friendly Deathrattle minion dies in combat, gain its Deathrattle.",
+  },
+  TB_BaconShop_HP_033t: {
+    n: 'Amalgam',
+    t: 'This has all minion types.',
+  },
+  BG23_HERO_201pt: {
+    n: "Ozumat's Tentacle",
+    t: '',
+  },
+  BG22_HERO_305t: {
+    n: 'Whelp',
+    t: '',
+  },
 };
 
 async function main() {
@@ -121,11 +137,13 @@ async function main() {
   const synced = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'synced-bg-catalog.json'), 'utf8'));
   const tw = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'timewarped-catalog.json'), 'utf8'));
   const trinkets = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'trinkets-catalog.json'), 'utf8'));
+  const buddiesPath = path.join(DATA_DIR, 'buddies-catalog.json');
+  const buddiesData = fs.existsSync(buddiesPath) ? JSON.parse(fs.readFileSync(buddiesPath, 'utf8')) : { buddies: [] };
   const questsSrc = fs.readFileSync(path.join(ROOT, 'src', 'engine', 'quests.ts'), 'utf8');
   const loaderSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'catalogLoader.ts'), 'utf8');
 
   const out = {};
-  const stats = { heroes: 0, minions: 0, spells: 0, tokens: 0, tw: 0, t7: 0, trinkets: 0, quests: 0, missing: [] };
+  const stats = { heroes: 0, minions: 0, spells: 0, tokens: 0, tw: 0, t7: 0, trinkets: 0, quests: 0, buddies: 0, missing: [] };
 
   const resolveGoldenText = (def) => {
     let gCard = null;
@@ -207,6 +225,13 @@ async function main() {
     if (putEntry(tr.id, tr.dbfId)) stats.trinkets++;
     else stats.missing.push(`trinket:${tr.id}(${tr.name})`);
   }
+  for (const b of buddiesData.buddies || []) {
+    if (putEntry(b.id, b.dbfId, { goldenId: b.goldenId, goldenDbfId: b.goldenDbfId })) stats.buddies++;
+    else stats.missing.push(`buddy:${b.id}(${b.name})`);
+  }
+  for (const tid of ['TB_BaconShop_HP_105t', 'TB_BaconShop_HP_033t', 'BG23_HERO_201pt', 'BG22_HERO_305t', 'BG35_150t', 'BG33_890t', 'BG_UNG_999t2t1', 'BG34_Giant_324t', 'BG33_300', 'BG35_151', 'BG28_801', 'BG27_HERO_801p']) {
+    if (!out[tid]) putEntry(tid);
+  }
   for (const m of questsSrc.matchAll(/'(BG\d+_(?:Quest|Reward)_[A-Za-z0-9_]+)'/g)) {
     const qid = m[1];
     if (!out[qid]) {
@@ -237,6 +262,7 @@ async function main() {
     tw: stats.tw,
     t7: stats.t7,
     trinkets: stats.trinkets,
+    buddies: stats.buddies,
     quests: stats.quests,
     missingCount: stats.missing.length,
   });

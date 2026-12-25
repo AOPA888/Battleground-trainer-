@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { TRIBE_LABELS_ZH } from '../engine/constants';
-import { createMinionInstance } from '../engine/enchantments';
+import { createMinionInstance, getMinionDef } from '../engine/enchantments';
 import type { ActiveCatalog, PendingChoice, PlayerState } from '../engine/types';
 import { locCardName, locCardText, locChoiceTitle, locDarkGift, locHeroPowerName, locHeroPowerText, locQuestSublabel, locTribe, matchesCardSearch, useLanguage } from '../i18n';
 import { CardArt } from './CardArt';
@@ -41,9 +41,10 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
         return false;
       }
       if (tribeFilter !== 'ALL_FILTER' && opt.kind === 'MINION' && opt.cardId) {
-        const def = catalog.minionById[opt.cardId];
-        if (tribeFilter === 'NEUTRAL') return (def?.races.length ?? 0) === 0;
-        return !!def && (def.races.includes(tribeFilter) || def.races.includes('ALL'));
+        const def = getMinionDef(catalog, opt.cardId);
+        const races = def && 'races' in def && Array.isArray(def.races) ? def.races : [];
+        if (tribeFilter === 'NEUTRAL') return races.length === 0;
+        return !!def && (races.includes(tribeFilter) || races.includes('ALL'));
       }
       return true;
     });

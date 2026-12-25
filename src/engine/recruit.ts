@@ -19,6 +19,7 @@ import {
   getBountyMultiplier,
   getEndOfTurnMultiplier,
   getFriendlyTargetSpellMultiplier,
+  getMinionDef,
   getMinionName,
   getMinionRaces,
   getMinionTechLevel,
@@ -312,11 +313,11 @@ export function buildRecruitContext(
       }
     },
     enqueueChoice: (p, choice) => {
-      const eligible = _eligibleByDrawn.get(choice.options);
+      const eligible = choice.allEligibleOptions ?? _eligibleByDrawn.get(choice.options);
       p.pendingChoices.push({
         uid: makeUid(state, 'ch'),
         ...choice,
-        ...(eligible && state.config.maxCapMode ? { allEligibleOptions: eligible } : {}),
+        allEligibleOptions: eligible && state.config.maxCapMode ? eligible : undefined,
       });
     },
     refreshShopInternal: (p, free = false) => {
@@ -1617,6 +1618,12 @@ export function isValidTarget(
       return !!friendly;
     case 'friendly_non_golden_minion':
       return !!friendly && !friendly.isGolden;
+    case 'friendly_non_golden_buddy':
+      return (
+        !!friendly &&
+        !friendly.isGolden &&
+        (Boolean(catalog.buddyById[friendly.cardId]) || friendly.cardId.includes('_Buddy'))
+      );
     case 'friendly_non_golden_le4':
       return !!friendly && !friendly.isGolden && getMinionTechLevel(friendly, catalog) <= 4;
     case 'friendly_non_golden_le6':
@@ -1664,8 +1671,10 @@ export function isValidTarget(
       return (!!friendly && hasTribe(friendly, 'UNDEAD', catalog)) || (!!shop && hasTribe(shop, 'UNDEAD', catalog));
     case 'friendly_aberration':
       return !!friendly && hasTribe(friendly, 'ABERRATION', catalog);
-    case 'friendly_battlecry':
-      return !!friendly && !!catalog.minionById[friendly.cardId]?.mechanics?.includes('BATTLECRY');
+    case 'friendly_battlecry': {
+      const def = getMinionDef(catalog, friendly?.cardId ?? '');
+      return !!friendly && Boolean(def?.mechanics?.includes('BATTLECRY'));
+    }
     case 'friendly_without_divine_shield':
       return !!friendly && !hasKeyword(friendly, 'DIVINE_SHIELD');
     case 'friendly_without_reborn':
@@ -1732,13 +1741,29 @@ export function playHandCard(
     const tier = Math.min(6, card.discoverTier ?? Math.min(6, player.tavernTier + 1));
     const options = buildDiscoverMinionOptions(state, catalog, tier, 3, undefined, tier);
     if (options.length === 0) return { ok: true };
+    const stoneShellQuota = player.board.reduce(
+      (sum, m) => sum + (m.cardId === 'BG33_HERO_000_Buddy' ? (m.isGolden ? 2 : 1) : 0),
+      0,
+    );
+    const usedThisTurn =
+      player.persistentData.stoneShellUsedTurn === state.turn
+        ? Number(player.persistentData.stoneShellUsedCount ?? 0)
+        : 0;
+    const isGoldenDiscover = stoneShellQuota > usedThisTurn;
+    if (isGoldenDiscover) {
+      player.persistentData.stoneShellUsedTurn = state.turn;
+      player.persistentData.stoneShellUsedCount = usedThisTurn + 1;
+    }
     ctx.enqueueChoice(player, {
       kind: 'DISCOVER_MINION',
-      title: `三连奖励：发现一个等级 ${tier} 的随从`,
+      title: isGoldenDiscover
+        ? `石壳守卫·三连奖励：发现一个金色等级 ${tier} 的随从`
+        : `三连奖励：发现一个等级 ${tier} 的随从`,
       options,
       effectKey: 'DISCOVER_MINION_KEEP',
+      effectData: isGoldenDiscover ? { goldenDiscover: true } : undefined,
     });
-    logRecruit(state, player, `开启三连奖励（发现等级 ${tier}）`);
+    logRecruit(state, player, `开启三连奖励（发现${isGoldenDiscover ? '金色' : ''}等级 ${tier}）`);
     return { ok: true };
   }
 
@@ -1777,6 +1802,11 @@ export function playHandCard(
     if (card.spellBonusHp) player.persistentData._tempHandSpellHp = prevTH + card.spellBonusHp;
     try {
       ctx.castSpellEffect(player, card.cardId, opts?.targetUid, false);
+      const customCoinValue = Number(card.customData?.coinValue ?? 0);
+      if (card.cardId === 'BG28_810' && customCoinValue > 1) {
+        player.gold += customCoinValue - 1;
+        logRecruit(state, player, `${card.nameOverride ?? '一袋铸币'}：额外获得 ${customCoinValue - 1} 枚铸币！`);
+      }
       // If generated spell explicitly counts as a Tavern Spell (时空扭曲血缚野猪人 BG34_PreMadeChamp_076)
       if (card.customData?.countsAsTavernSpell && !catalog.spellById[card.cardId]) {
         player.turnCounters.spellsCast += 1;
@@ -2228,6 +2258,22 @@ export function useHeroPower(
   player.heroPowerUsedThisTurn = true;
   if (heroSc.oneTimePerGame) player.heroPowerCustomData.usedOnce = true;
 
+  // 走失的卡尔 (TB_BaconShop_HERO_15_Buddy): 在你使用你的英雄技能后，使你的圣盾随从获得+2攻击力（金色+4）
+  const karls = player.board.filter((m) => m.cardId === 'TB_BaconShop_HERO_15_Buddy');
+  for (const karl of karls) {
+    const atkBonus = karl.isGolden ? 4 : 2;
+    for (const ally of player.board) {
+      if (hasKeyword(ally, 'DIVINE_SHIELD')) {
+        ally.permanentEnchantments.push({
+          id: `karl_${state.turn}_${Math.random().toString(36).slice(2, 6)}`,
+          sourceName: '走失的卡尔',
+          attack: atkBonus,
+          health: 0,
+        });
+      }
+    }
+  }
+
   logRecruit(state, player, `使用英雄技能：${catalog.heroById[effHeroId]?.heroPowerName ?? ''}`);
   return { ok: true };
 }
@@ -2515,7 +2561,8 @@ export function resolvePendingChoice(
         }
       }
     }
-    const added = ctx.addMinionToHand(player, opt.cardId, false, { checkTriple: true });
+    const asGolden = Boolean(choice.effectData?.goldenDiscover);
+    const added = ctx.addMinionToHand(player, opt.cardId, asGolden, { checkTriple: !asGolden });
     if (!added) {
       returnMinionToPool(state, opt.cardId, 1);
     }

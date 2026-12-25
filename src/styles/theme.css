@@ -1310,6 +1310,7 @@ select:focus {
   justify-content: center;
   position: relative;
   padding-bottom: 20px;
+  padding-right: 310px;
   z-index: 20;
 }
 
@@ -1318,19 +1319,32 @@ select:focus {
   align-items: flex-end;
   gap: 14px;
   position: relative;
-  z-index: 22;
+  z-index: 24;
 }
 
-/* Fanned Hearthstone Hand Arc */
+.hs-hero-left-extras {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.hs-trinket-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Fanned Hearthstone Hand Arc (Desktop: steady classic fan in bottom-right pocket, zero whole-hand shrink/enlarge) */
 .hs-hand-fan {
   position: fixed;
   bottom: -14px;
-  right: 168px;
+  right: 152px;
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
   z-index: 35;
   pointer-events: none;
+  transform: none;
 }
 
 .hs-hand-card-slot {
@@ -1341,9 +1355,21 @@ select:focus {
   transition: transform 0.16s ease, z-index 0s;
 }
 
+.hs-hand-fan.hand-crowded .hs-hand-card-slot {
+  margin-left: -48px;
+}
+
+.hs-hand-fan.hand-full .hs-hand-card-slot {
+  margin-left: -68px;
+}
+
+.hs-hand-card-slot:first-child {
+  margin-left: 0 !important;
+}
+
 .hs-hand-card-slot:hover {
-  z-index: 60 !important;
-  transform: translateY(-64px) rotate(0deg) scale(1.38) !important;
+  z-index: 80 !important;
+  transform: translateY(-64px) rotate(0deg) scale(1.32) !important;
 }
 
 /* Bottom-Right 10-Coin Gold Tray */
@@ -4077,15 +4103,19 @@ select:focus {
   .hs-bottom-stage {
     height: 126px;
     padding-bottom: 12px;
+    padding-right: 240px;
+  }
+
+  .hs-player-hero-cluster {
+    transform: scale(0.84);
+    transform-origin: center bottom;
   }
 
   .hs-hand-fan {
-    right: 132px;
-    bottom: -10px;
-  }
-
-  .hs-hand-card-slot {
-    margin-left: -30px;
+    right: 124px;
+    bottom: -12px;
+    transform: scale(0.68);
+    transform-origin: right bottom;
   }
 
   .hs-gold-tray {
@@ -4389,50 +4419,72 @@ select:focus {
   }
 
   .hs-bottom-stage {
-    height: 124px;
-    padding-bottom: 10px;
-    justify-content: flex-start;
-    padding-left: 2px;
+    height: auto;
+    min-height: 186px;
+    padding: 4px 6px 104px 6px;
+    justify-content: center;
+    align-items: flex-end;
   }
 
   .hs-player-hero-cluster {
     gap: 8px;
-    transform: scale(0.74);
-    transform-origin: left bottom;
+    transform: scale(0.72);
+    transform-origin: center bottom;
+    z-index: 38;
+  }
+
+  .hs-hero-left-extras {
+    gap: 6px;
   }
 
   .hs-hand-fan {
     position: fixed;
     left: 4px;
-    right: 84px;
-    bottom: 2px;
+    right: 92px;
+    bottom: 4px;
+    height: 92px;
+    transform: none !important;
     justify-content: flex-start;
     overflow-x: auto;
-    overflow-y: visible;
-    padding: 14px 18px 4px 8px;
+    overflow-y: hidden;
+    padding: 2px 12px 2px 6px;
     pointer-events: auto;
     touch-action: pan-x;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
+    z-index: 35;
+  }
+
+  .hs-hand-fan:hover {
+    transform: none !important;
+    bottom: 4px;
+    z-index: 35;
   }
 
   .hs-hand-fan::-webkit-scrollbar {
     display: none;
   }
 
-  .hs-hand-card-slot {
-    margin-left: -10px;
+  .hs-hand-card-slot,
+  .hs-hand-fan.hand-crowded .hs-hand-card-slot,
+  .hs-hand-fan.hand-full .hs-hand-card-slot {
+    margin-left: -14px;
     flex-shrink: 0;
     touch-action: pan-x;
+    transform: none !important;
   }
 
   .hs-hand-card-slot:first-child {
     margin-left: 0;
   }
 
+  .hs-hand-card-slot:hover {
+    transform: translateY(-4px) rotate(0deg) scale(1.04) !important;
+  }
+
   .hs-hand-card-slot .hs-card-hand {
-    width: 76px;
-    height: 108px;
+    width: 64px;
+    height: 86px;
     transform: none;
   }
 
@@ -6710,6 +6762,15 @@ select:focus {
 
   .hs-scout-scroll {
     max-width: min(472px, calc(100vw - 104px));
+  }
+}
+
+@media (max-width: 1366px) and (min-width: 1025px) and (min-height: 541px) {
+  .hs-hand-fan {
+    transform: scale(0.82);
+    transform-origin: right bottom;
+    right: 146px;
+    bottom: -12px;
   }
 }
 

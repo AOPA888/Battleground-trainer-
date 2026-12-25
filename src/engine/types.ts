@@ -148,6 +148,52 @@ export interface TimewarpSession {
   favoredTribes: string[];
 }
 
+export interface SyncedBuddyDef {
+  id: string;
+  dbfId: number;
+  goldenId?: string | null;
+  goldenDbfId?: number | null;
+  name: string;
+  text: string;
+  goldenText: string;
+  attack: number;
+  health: number;
+  techLevel: number;
+  races: string[];
+  textRequiredTribes?: string[];
+  mechanics: string[];
+  heroId?: string;
+  heroName?: string;
+}
+
+export interface StitchedSnapshotItem {
+  cardId: string;
+  isGolden: boolean;
+  atk: number;
+  hp: number;
+  kws: Keyword[];
+  races?: string[];
+  dsLayers?: number;
+  rebornFull?: boolean;
+  magneticAttachments?: Array<{ cardId: string; isGolden: boolean; attack: number; health: number; keywords: Keyword[] }>;
+  customData?: Record<string, number | string | boolean>;
+  nameOverride?: string;
+  textOverride?: string;
+}
+
+export type CopiedDeathrattleEntry =
+  | { kind: 'CARD'; cardId: string; isGolden?: boolean; stitchedList?: StitchedSnapshotItem[] }
+  | { kind: 'SKELETON'; count: number }
+  | { kind: 'ELEM'; count: number }
+  | { kind: 'NIGHTMARE'; count: number; isGolden?: boolean }
+  | { kind: 'COIN' }
+  | { kind: 'TAMSIN'; atk: number; hp: number }
+  | { kind: 'DG_FRESH' }
+  | { kind: 'DG_MYSTIC' }
+  | { kind: 'DG_OFFENSE'; atk: number }
+  | { kind: 'DG_DEFENSE'; hp: number }
+  | { kind: 'DG_GOLEM'; atk: number; hp: number };
+
 export interface ActiveCatalog {
   meta: SyncedCatalog['meta'];
   activeTribes: string[];
@@ -159,6 +205,8 @@ export interface ActiveCatalog {
   minionById: Record<string, SyncedMinionDef>;
   spellById: Record<string, SyncedSpellDef>;
   tokenById: Record<string, SyncedTokenDef>;
+  buddies: SyncedBuddyDef[];
+  buddyById: Record<string, SyncedBuddyDef>;
   timewarpedMinor: TimewarpedCardDef[];
   timewarpedMajor: TimewarpedCardDef[];
   timewarpedById: Record<string, TimewarpedCardDef>;
@@ -615,6 +663,7 @@ export type TargetRequirement =
   | 'any_other_undead'
   | 'friendly_aberration'
   | 'friendly_non_golden_minion'
+  | 'friendly_non_golden_buddy'
   | 'friendly_non_golden_le4'
   | 'friendly_non_golden_le6'
   | 'other_friendly_non_golden_murloc'

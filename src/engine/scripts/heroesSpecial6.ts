@@ -1,6 +1,7 @@
 import { computeEffectiveStats, createMinionInstance, getMinionName } from '../enchantments';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import type { ChoiceOption, Keyword, MinionInstance, PlayerState } from '../types';
+import { getLegalEtcBuddies } from './buddies';
 import { addPermBuff, buffAllFriendly } from './helpers';
 import type { CombatContext, HeroScript, MinionScript, RecruitContext, SpellScript } from './registry';
 
@@ -583,18 +584,9 @@ export const SPECIAL6_MINION_SCRIPTS: Record<string, MinionScript> = {
   },
 };
 
-/* ================================================================
-   ETC 伙伴池
-   ================================================================ */
 
-const ETC_BUDDY_POOL: { cardId: string; name: string; minTier: number; desc: string }[] = [
-  { cardId: 'BG28_849', name: '旅店大厨（伙伴）', minTier: 2, desc: '战吼：使你的随从获得 +2/+2 并获取一张酒馆币。' },
-  { cardId: 'BG33_815', name: '藏宝大副（伙伴）', minTier: 2, desc: '战吼：获取 2 枚铸币。' },
-  { cardId: 'BG26_ICC_901', name: '达卡莱学徒（伙伴）', minTier: 3, desc: '你的回合结束效果额外触发一次。' },
-  { cardId: 'BG_LOE_077', name: '铜须学徒（伙伴）', minTier: 4, desc: '你的战吼额外触发一次。' },
-  { cardId: 'BG25_008', name: '永恒侍从（伙伴）', minTier: 2, desc: '亡灵伙伴：稳定补强战力。' },
-  { cardId: 'BG32_330', name: '斥候助手（伙伴）', minTier: 2, desc: '鱼人伙伴：手牌召唤联动。' },
-];
+
+
 
 /* ================================================================
    6 大特殊英雄主脚本
@@ -678,20 +670,34 @@ export const HERO_SCRIPTS_SPECIAL_6: Record<string, HeroScript> = {
     },
   },
 
-  // 3. 乐队经理精英牛头人酋长 (3g, 2本解锁, 任意局)
+  // 3. 乐队经理精英牛头人酋长 (3g, 2本解锁, 任意局 — 真实官方单人非娜迦伙伴池，含星探，按星级和本局种族过滤)
   BG25_HERO_105: {
     id: 'BG25_HERO_105',
     heroPowerCost: 3,
     unlockTier: 2,
     onHeroPower: (ctx) => {
-      const legal = ETC_BUDDY_POOL.filter((b) => b.minTier <= ctx.player.tavernTier);
-      const picks = sampleWithoutReplacement(ctx.rng, legal.length >= 3 ? legal : ETC_BUDDY_POOL, 3);
+      const legal = getLegalEtcBuddies(ctx.state, ctx.catalog, Math.max(1, ctx.player.tavernTier));
+      if (legal.length === 0) return false;
+      const picks = sampleWithoutReplacement(ctx.rng, legal, Math.min(3, legal.length));
       const opts: ChoiceOption[] = picks.map((b) => ({
-        id: b.cardId,
-        kind: 'CUSTOM',
-        cardId: b.cardId,
+        id: b.id,
+        kind: 'MINION',
+        cardId: b.id,
         label: b.name,
-        description: b.desc,
+        description: `${b.attack}/${b.health} · ${b.techLevel}本 · ${b.text}`,
+        attack: b.attack,
+        health: b.health,
+        techLevel: b.techLevel,
+      }));
+      const allOpts: ChoiceOption[] = legal.map((b) => ({
+        id: b.id,
+        kind: 'MINION',
+        cardId: b.id,
+        label: b.name,
+        description: `${b.attack}/${b.health} · ${b.techLevel}本 · ${b.text}`,
+        attack: b.attack,
+        health: b.health,
+        techLevel: b.techLevel,
       }));
       ctx.enqueueChoice(ctx.player, {
         kind: 'DISCOVER_MINION',
@@ -699,6 +705,7 @@ export const HERO_SCRIPTS_SPECIAL_6: Record<string, HeroScript> = {
         sourceCardId: 'BG25_HERO_105',
         sourceName: '乐队经理精英牛头人酋长',
         options: opts,
+        allEligibleOptions: allOpts,
         effectKey: 'etc_buddy_pick',
       });
       return true;
@@ -960,7 +967,7 @@ export function resolveSpecial6HeroChoice(
   }
   if (effectKey === 'etc_buddy_pick') {
     const pickId = option.cardId ?? option.id;
-    if (ctx.catalog.minionById[pickId]) {
+    if (ctx.catalog.buddyById[pickId] || ctx.catalog.minionById[pickId]) {
       ctx.addMinionToHand(ctx.player, pickId, false, { checkTriple: true, allowOverflow: true });
     } else if (ctx.catalog.spellById[pickId]) {
       ctx.addSpellToHand(ctx.player, pickId, undefined, { allowOverflow: true });

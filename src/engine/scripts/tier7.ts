@@ -170,7 +170,7 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
       ctx.addCombatBuff(ctx.side, summoned, st.attack * mult, st.maxHealth * mult, '坚韧的科多兽');
     },
   },
-  BG31_999: { // 缝合回收者 (16/4 UNDEAD) 战斗开始时：消灭本随从左边的随从。（金色：消灭相邻的随从。）亡语：召唤被消灭随从的完全相同的复制。
+  BG31_999: { // 缝合回收者 (16/4 UNDEAD) 战斗开始时：消灭本随从左边的随从（另一只缝合回收者除外）。（金色：消灭相邻的随从。）亡语：召唤被消灭随从的完全相同的复制。
     id: 'BG31_999',
     onStartOfCombat: (ctx, self) => {
       const idx = ctx.friendlyBoard.indexOf(self);
@@ -178,20 +178,16 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
       const targets: import('../types').MinionInstance[] = [];
       if (idx > 0) targets.push(ctx.friendlyBoard[idx - 1]);
       if (self.isGolden && idx < ctx.friendlyBoard.length - 1) targets.push(ctx.friendlyBoard[idx + 1]);
-      const stitched: Array<{
-        cardId: string;
-        isGolden: boolean;
-        atk: number;
-        hp: number;
-        kws: import('../types').Keyword[];
-        races?: string[];
-        dsLayers?: number;
-        rebornFull?: boolean;
-      }> = [];
+      const stitched: import('../types').StitchedSnapshotItem[] = [];
       for (const adj of targets) {
         if (!adj || adj.cardId === 'BG31_999' || adj.markedForDeath) continue;
         const st = computeEffectiveStats(adj, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
         const kws = getMinionKeywords(adj);
+        const safeCustom: Record<string, number | string | boolean> = {};
+        for (const [k, v] of Object.entries(adj.customData ?? {})) {
+          if (k === 'killedByUid' || k === 'killedBySide' || k === 'stitchedList') continue;
+          safeCustom[k] = v;
+        }
         stitched.push({
           cardId: adj.cardId,
           isGolden: adj.isGolden,
@@ -201,6 +197,10 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
           races: adj.racesOverride ? [...adj.racesOverride] : undefined,
           dsLayers: adj.divineShieldLayers,
           rebornFull: adj.rebornFullHealth,
+          magneticAttachments: adj.magneticAttachments?.map((a) => ({ ...a, keywords: [...a.keywords] })),
+          customData: Object.keys(safeCustom).length > 0 ? safeCustom : undefined,
+          nameOverride: adj.nameOverride,
+          textOverride: adj.textOverride,
         });
         adj.markedForDeath = true;
         ctx.emit('DEATH', `缝合回收者吞噬了相邻随从并准备亡语重召`, { side: ctx.side, actorUid: self.uid, targetUid: adj.uid });
@@ -211,29 +211,25 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
     },
     onDeathrattle: (ctx, self, idx) => {
       if (typeof self.customData.stitchedList !== 'string') return;
-      let list: Array<{
-        cardId: string;
-        isGolden: boolean;
-        atk: number;
-        hp: number;
-        kws: import('../types').Keyword[];
-        races?: string[];
-        dsLayers?: number;
-        rebornFull?: boolean;
-      }> = [];
+      let list: import('../types').StitchedSnapshotItem[] = [];
       try {
         list = JSON.parse(self.customData.stitchedList);
       } catch {
         return;
       }
       list.forEach((item, i) => {
+        if (!item || item.cardId === 'BG31_999') return;
         ctx.summonAt(ctx.side, item.cardId, idx + i, item.isGolden, {
           baseAttack: item.atk,
           baseHealth: item.hp,
-          baseKeywords: item.kws,
-          racesOverride: item.races,
+          baseKeywords: [...item.kws],
+          racesOverride: item.races ? [...item.races] : undefined,
           divineShieldLayers: item.dsLayers,
           rebornFullHealth: item.rebornFull,
+          magneticAttachments: item.magneticAttachments?.map((a) => ({ ...a, keywords: [...a.keywords] })),
+          customData: item.customData ? { ...item.customData } : {},
+          nameOverride: item.nameOverride,
+          textOverride: item.textOverride,
         });
       });
     },
