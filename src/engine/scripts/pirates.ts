@@ -1,7 +1,47 @@
 import { computeEffectiveStats, hasTribe } from '../enchantments';
+import { isMinionLegalForLobby } from '../pool';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
+import type { PlayerState } from '../types';
 import { addPermBuff, buffAllFriendly, buffRandomFriendly, findAnyMinionByUid, findMinionByUid, pickRandomBountyId, scale } from './helpers';
-import type { MinionScript } from './registry';
+import type { MinionScript, RecruitContext } from './registry';
+
+export function openLockedChestInHand(ctx: RecruitContext, player: PlayerState, chestIndex: number): void {
+  if (chestIndex < 0 || chestIndex >= player.hand.length) return;
+  player.hand.splice(chestIndex, 1);
+  const tribalMinions = ctx.catalog.minions.filter(
+    (d) => d.races.length > 0 && d.techLevel <= player.tavernTier && isMinionLegalForLobby(d, ctx.state.activeTribes),
+  );
+  const picked = pickRandom(ctx.rng, tribalMinions);
+  if (picked) {
+    ctx.addMinionToHand(player, picked.id, true, { checkTriple: false, allowOverflow: true });
+    ctx.log(`上锁宝箱开启！获得金色 ${picked.name}`);
+  }
+}
+
+export function advanceOrGrantLockedChest(ctx: RecruitContext, player: PlayerState, decrement = 1): void {
+  const existingIdx = player.hand.findIndex((h) => h.cardId === 'BG36_520t');
+  if (existingIdx >= 0) {
+    const existing = player.hand[existingIdx];
+    if (!existing.customData) existing.customData = { turnsLeft: 5 };
+    const nextLeft = Number(existing.customData.turnsLeft ?? 5) - decrement;
+    if (nextLeft <= 0) {
+      openLockedChestInHand(ctx, player, existingIdx);
+    } else {
+      existing.customData.turnsLeft = nextLeft;
+      existing.textOverride = `无法使用。${nextLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+    }
+    return;
+  }
+  ctx.addCardToHand(player, {
+    uid: ctx.nextUid('chest'),
+    kind: 'CUSTOM_SPELL',
+    cardId: 'BG36_520t',
+    cost: 0,
+    nameOverride: '上锁宝箱',
+    textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
+    customData: { turnsLeft: 5 },
+  });
+}
 
 /**
  * Milestone 1 - Pirates (Patch 37.2 live pool)
@@ -45,21 +85,7 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
   BG36_520: {
     id: 'BG36_520',
     onBattlecry: (ctx, self) => {
-      const existing = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
-      if (existing && existing.customData) {
-        existing.customData.turnsLeft = Math.max(0, Number(existing.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
-        existing.textOverride = `无法使用。${existing.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
-        return;
-      }
-      ctx.addCardToHand(ctx.player, {
-        uid: ctx.nextUid('chest'),
-        kind: 'CUSTOM_SPELL',
-        cardId: 'BG36_520t',
-        cost: 0,
-        nameOverride: '上锁宝箱',
-        textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
-        customData: { turnsLeft: 5 },
-      });
+      advanceOrGrantLockedChest(ctx, ctx.player, scale(1, self.isGolden));
     },
   },
   // T3: 冲浪的希尔梵 (3/5) 回合结束时：使相邻随从获得+2攻击力。每有一个友方金色随从，重复一次。
@@ -102,22 +128,7 @@ export const PIRATE_SCRIPTS: Record<string, MinionScript> = {
       });
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      const existing = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
-      if (existing) {
-        if (!existing.customData) existing.customData = { turnsLeft: 5 };
-        existing.customData.turnsLeft = Math.max(0, Number(existing.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
-        existing.textOverride = `无法使用。${existing.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
-        return;
-      }
-      ctx.addCardToHand(ctx.player, {
-        uid: ctx.nextUid('chest'),
-        kind: 'CUSTOM_SPELL',
-        cardId: 'BG36_520t',
-        cost: 0,
-        nameOverride: '上锁宝箱',
-        textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
-        customData: { turnsLeft: 5 },
-      });
+      advanceOrGrantLockedChest(ctx, ctx.player, scale(1, self.isGolden));
     },
   },
   // T3: 佩吉·斯特迪伯 (2/2) 每当一张卡牌被置入你的手牌，使另一个友方海盗获得+2/+2。（金色：触发两次）

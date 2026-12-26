@@ -1,7 +1,7 @@
 import { HERO_TRIGGER_TURN_DEADLINE, NON_TRIPLABLE_CARD_IDS, SECOND_HP_TO_HERO_ID, isHeroLegalForLobby } from './constants';
 import { createMinionInstance, extractKeywordsFromMechanics, getBattlecryMultiplier, getEffectiveHeroId, getMinionRaces, hasTribe } from './enchantments';
 import { nextInt, pickRandom, sampleWithoutReplacement } from './rng';
-import { addPermBuff, buffAllFriendly, buffTavernCurrent, buffTavernPermanent, findAnyMinionByUid, findMinionByUid } from './scripts/helpers';
+import { addPermBuff, buffAllFriendly, buffTavernCurrent, buffTavernPermanent, findAnyMinionByUid, findMinionByUid, findOwnedMinionByUid } from './scripts/helpers';
 import type { CardScriptRegistry, RecruitContext } from './scripts/registry';
 import type {
   ActionResult,
@@ -960,7 +960,7 @@ export function enqueueDarkmoonPrizeT3Choice(ctx: RecruitContext): void {
 }
 
 export function enqueueDarkGiftChoice(ctx: RecruitContext, targetUid: string, title = '选择一项黑暗之赐'): void {
-  const target = findAnyMinionByUid(ctx.player, targetUid);
+  const target = findOwnedMinionByUid(ctx.player, targetUid) ?? findAnyMinionByUid(ctx.player, targetUid);
   const pool = filterDarkGiftsForContext(
     {
       turn: ctx.state.turn,
@@ -1237,9 +1237,12 @@ export function resolveTimewarpChoice(
   }
 
   if (effectKey === 'DARK_GIFT_PICK') {
-    const t = findMinionByUid(ctx.player, String(effectData?.targetUid ?? ''));
+    const t = findOwnedMinionByUid(ctx.player, String(effectData?.targetUid ?? ''));
     if (t) {
       applyDarkGiftToMinion(ctx, t, option.id);
+      if (!t.isGolden) {
+        ctx.checkAndResolveTriple(ctx.player, t.cardId);
+      }
     }
     return true;
   }
@@ -1324,12 +1327,17 @@ export function resolveTimewarpChoice(
     returnUnchosen();
     const isGoldenNoReward = Boolean(effectData?.goldenNoReward);
     const m = ctx.addMinionToHand(ctx.player, option.cardId, isGoldenNoReward, {
-      checkTriple: !isGoldenNoReward,
+      checkTriple: false,
       allowOverflow: true,
       overrides: isGoldenNoReward ? { grantsTripleReward: false } : undefined,
     });
     const giftId = typeof option.customPayload?.darkGiftId === 'string' ? option.customPayload.darkGiftId : undefined;
-    if (m) applyDarkGiftToMinion(ctx, m, giftId);
+    if (m) {
+      applyDarkGiftToMinion(ctx, m, giftId);
+      if (!isGoldenNoReward && !m.isGolden) {
+        ctx.checkAndResolveTriple(ctx.player, m.cardId);
+      }
+    }
     return true;
   }
 

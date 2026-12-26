@@ -404,9 +404,9 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
   },
   BG37_Giant_886: { // 时空扭曲暴行祭礼: 选择一个随从获取原始版复制并选黑暗之赐
     id: 'BG37_Giant_886',
-    needsTarget: 'friendly_minion',
+    needsTarget: 'any_minion',
     onCast: (ctx, _id, targetUid) => {
-      const t = findMinionByUid(ctx.player, targetUid) ?? ctx.player.board[0];
+      const t = findAnyMinionByUid(ctx.player, targetUid) ?? ctx.player.board[0];
       if (!t) return;
       const copy = ctx.addMinionToHand(ctx.player, t.cardId, false, { checkTriple: false, allowOverflow: true });
       if (copy) {

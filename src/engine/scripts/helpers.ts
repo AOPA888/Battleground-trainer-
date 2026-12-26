@@ -127,6 +127,16 @@ export function findShopMinionByUid(player: PlayerState, uid?: string): MinionIn
   return offer?.minion ?? null;
 }
 
+export function findHandMinionByUid(player: PlayerState, uid?: string): MinionInstance | null {
+  if (!uid) return null;
+  const hc = player.hand.find((h) => h.kind === 'MINION' && h.minion?.uid === uid);
+  return hc?.minion ?? null;
+}
+
+export function findOwnedMinionByUid(player: PlayerState, uid?: string): MinionInstance | null {
+  return findMinionByUid(player, uid) ?? findHandMinionByUid(player, uid);
+}
+
 export function findAnyMinionByUid(player: PlayerState, uid?: string): MinionInstance | null {
   return findMinionByUid(player, uid) ?? findShopMinionByUid(player, uid);
 }

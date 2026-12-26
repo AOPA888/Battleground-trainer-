@@ -64,9 +64,10 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         (m) =>
           m.techLevel <= ctx.player.tavernTier &&
           m.races.includes('MECHANICAL') &&
-          (m.mechanics.includes('MAGNETIC') || m.text.includes('磁力')),
+          m.mechanics.includes('MAGNETIC') &&
+          isMinionLegalForLobby(m, ctx.state.activeTribes),
       );
-      let opts: ChoiceOption[] = sampleWithoutReplacement(ctx.rng, magMechs, Math.min(3, magMechs.length)).map((m) => ({
+      const mapOpt = (m: typeof magMechs[number]): ChoiceOption => ({
         id: m.id,
         kind: 'MINION',
         cardId: m.id,
@@ -75,7 +76,8 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         techLevel: m.techLevel,
         attack: m.attack,
         health: m.health,
-      }));
+      });
+      let opts: ChoiceOption[] = sampleWithoutReplacement(ctx.rng, magMechs, Math.min(3, magMechs.length)).map(mapOpt);
       if (opts.length < 3) {
         const used = new Set(opts.map((o) => o.cardId));
         opts.push(
@@ -106,6 +108,7 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
         title: '米尔菲丝·法力风暴：发现一个磁力机械',
         sourceCardId: 'TB_BaconShop_HERO_17',
         options: opts,
+        allEligibleOptions: magMechs.length > 0 ? magMechs.map(mapOpt) : undefined,
         effectKey: 'extra_hero_discover_to_hand',
       });
       return true;

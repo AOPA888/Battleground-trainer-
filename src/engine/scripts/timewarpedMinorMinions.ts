@@ -9,6 +9,7 @@ import {
 } from '../enchantments';
 import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
 import { getLegalEtcBuddies } from './buddies';
+import { advanceOrGrantLockedChest } from './pirates';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions, hasAnyValidTarget, isValidTarget } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { attachDarkGiftsToOptions, isTimewarpedCardLegalForLobby } from '../timewarped';
@@ -1102,18 +1103,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG37_Giant_230',
     isRally: true,
     onBattlecry: (ctx, self) => {
-      const chest = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
-      if (chest) {
-        if (!chest.customData) chest.customData = { turnsLeft: 5 };
-        chest.customData.turnsLeft = Math.max(0, Number(chest.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
-        chest.textOverride = `无法使用。${chest.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
-      } else {
-        ctx.addSpellToHand(ctx.player, 'BG36_520t', {
-          nameOverride: '上锁宝箱',
-          textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
-          customData: { turnsLeft: 5 },
-        });
-      }
+      advanceOrGrantLockedChest(ctx, ctx.player, scale(1, self.isGolden));
     },
     onAttack: (ctx, self) => {
       const chest = ctx.getPlayerHand(ctx.side).find((h) => h.cardId === 'BG36_520t');
@@ -1154,18 +1144,7 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       }
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      const chest = ctx.player.hand.find((h) => h.cardId === 'BG36_520t');
-      if (chest) {
-        if (!chest.customData) chest.customData = { turnsLeft: 5 };
-        chest.customData.turnsLeft = Math.max(0, Number(chest.customData.turnsLeft ?? 5) - scale(1, self.isGolden));
-        chest.textOverride = `无法使用。${chest.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
-      } else {
-        ctx.addSpellToHand(ctx.player, 'BG36_520t', {
-          nameOverride: '上锁宝箱',
-          textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
-          customData: { turnsLeft: 5 },
-        });
-      }
+      advanceOrGrantLockedChest(ctx, ctx.player, scale(1, self.isGolden));
     },
   },
   BG34_Giant_001: { // 时空扭曲卖艺者: 战吼亡语下回合获得1枚铸币

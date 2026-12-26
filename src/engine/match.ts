@@ -5,6 +5,7 @@ import { initPools, isMinionLegalForLobby, returnEliminatedPlayerToPools, return
 import { buildRecruitContext, createDefaultTurnCounters, makeUid, rollShopOffers, runEndOfTurnEffects } from './recruit';
 import { createRngState, pickRandom, sampleWithoutReplacement, shuffleInPlace } from './rng';
 import { simulateCombat } from './combat';
+import { advanceOrGrantLockedChest, openLockedChestInHand } from './scripts/pirates';
 import {
   enqueueDarkmoonPrizeT3Choice,
   enqueueMajorTrinketChoice,
@@ -700,16 +701,11 @@ export function startRecruitTurn(
     const ctx = buildRecruitContext(state, p, catalog, registry);
     for (let i = p.hand.length - 1; i >= 0; i--) {
       const hc = p.hand[i];
-      if (hc.cardId === 'BG36_520t' && hc.customData) {
+      if (hc.cardId === 'BG36_520t') {
+        if (!hc.customData) hc.customData = { turnsLeft: 5 };
         const left = Number(hc.customData.turnsLeft ?? 5) - 1;
         if (left <= 0) {
-          p.hand.splice(i, 1);
-          const tribalMinions = catalog.minions.filter((d) => d.races.length > 0 && d.techLevel <= p.tavernTier && isMinionLegalForLobby(d, state.activeTribes));
-          const picked = pickRandom(state.rng, tribalMinions);
-          if (picked) {
-            ctx.addMinionToHand(p, picked.id, true, { checkTriple: false });
-            ctx.log(`上锁宝箱开启！获得金色 ${picked.name}`);
-          }
+          openLockedChestInHand(ctx, p, i);
         } else {
           hc.customData.turnsLeft = left;
           hc.textOverride = `无法使用。${left}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
@@ -960,8 +956,14 @@ function applyPermanentDeltas(
           }
         }
         if (hc.cardId === 'BG36_520t' && 'turnsLeft' in hc.customData) {
-          hc.customData.turnsLeft = Math.max(0, Number(hc.customData.turnsLeft ?? 5));
-          hc.textOverride = `无法使用。${hc.customData.turnsLeft}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+          const left = Number(hc.customData.turnsLeft ?? 5);
+          if (left <= 0) {
+            const hcIdx = player.hand.findIndex((x) => x.uid === hc.uid);
+            if (hcIdx >= 0) openLockedChestInHand(ctx, player, hcIdx);
+          } else {
+            hc.customData.turnsLeft = left;
+            hc.textOverride = `无法使用。${left}回合后，打开宝箱并随机获取一张具有类型的金色随从牌！`;
+          }
         }
       }
       continue;
@@ -1171,18 +1173,7 @@ export function endHumanRecruitAndRunCombats(
             textOverride: `发现一个等级 ${Math.min(6, p.tavernTier + 1)} 的随从。`,
           });
         } else if (c.cardId === 'BG36_520t') {
-          const existing = p.hand.find((h) => h.cardId === 'BG36_520t');
-          if (!existing) {
-            ctx.addCardToHand(p, {
-              uid: ctx.nextUid('chest'),
-              kind: 'CUSTOM_SPELL',
-              cardId: 'BG36_520t',
-              cost: 0,
-              nameOverride: '上锁宝箱',
-              textOverride: '无法使用。5回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
-              customData: { turnsLeft: 5 },
-            });
-          }
+          advanceOrGrantLockedChest(ctx, p, 1);
         } else if (c.kind === 'SPELL') {
           ctx.addSpellToHand(p, c.cardId);
         } else {

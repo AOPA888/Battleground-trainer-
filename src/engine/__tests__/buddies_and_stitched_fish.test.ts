@@ -6,7 +6,7 @@ import { createMatch, selectHumanHero } from '../match';
 import { createRngState } from '../rng';
 import { M1_SCRIPT_REGISTRY } from '../scripts';
 import { getLegalEtcBuddies, isBuddyLegalForLobby } from '../scripts/buddies';
-import { isValidTarget, playHandCard, useHeroPower } from '../recruit';
+import { isValidTarget, playHandCard, resolvePendingChoice, useHeroPower } from '../recruit';
 import { getTrinketArtCardId, TRINKET_BY_ID } from '../trinkets';
 import type { MatchConfig } from '../types';
 import artIdsRaw from '../../data/art-ids.json';
@@ -332,5 +332,82 @@ describe("Buddies, E.T.C., Stitched Salvager, Fish of N'Zoth, and Macaw", () => 
     expect(dr1.isGolden).toBe(true);
     expect(dr2.isGolden).toBe(true);
     expect(nonDr.isGolden).toBe(false);
+  });
+
+  it('Millificent Hero Power only offers real MAGNETIC mechs (no 豆哥 BG31_177 / 硬锤 BG37_019)', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const state = createMatch(makeCfg({ seed, preselectedHeroId: 'TB_BaconShop_HERO_17' }), catalog, M1_SCRIPT_REGISTRY);
+      selectHumanHero(state, 'TB_BaconShop_HERO_17', catalog, M1_SCRIPT_REGISTRY);
+      const human = state.players.find((p) => p.isHuman)!;
+      human.tavernTier = 6;
+      human.gold = 10;
+      expect(useHeroPower(state, human, catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+      const opts = human.pendingChoices[0].options;
+      expect(opts.length).toBe(3);
+      for (const opt of opts) {
+        const def = catalog.minionById[opt.cardId!];
+        expect(def.mechanics.includes('MAGNETIC'), `Non-magnetic offered: ${opt.cardId} ${def.name}`).toBe(true);
+        expect(opt.cardId).not.toBe('BG31_177');
+        expect(opt.cardId).not.toBe('BG37_019');
+      }
+    }
+  });
+
+  it('Locked Chest (BG36_520t) opens immediately when turnsLeft hits 0 (incl. Brann double trigger)', () => {
+    const state = createMatch(
+      makeCfg({ seed: 601, activeTribes: ['PIRATE', 'BEAST', 'DEMON', 'ELEMENTAL', 'MECHANICAL'], preselectedHeroId: 'TB_BaconShop_HERO_01' }),
+      catalog,
+      M1_SCRIPT_REGISTRY,
+    );
+    selectHumanHero(state, 'TB_BaconShop_HERO_01', catalog, M1_SCRIPT_REGISTRY);
+    const human = state.players.find((p) => p.isHuman)!;
+    human.tavernTier = 4;
+    human.board = [createMinionInstance('brann1', catalog, 'BG_LOE_077', false)];
+    human.hand = [
+      {
+        uid: 'chest_1',
+        kind: 'CUSTOM_SPELL',
+        cardId: 'BG36_520t',
+        cost: 0,
+        nameOverride: '上锁宝箱',
+        textOverride: '无法使用。1回合后，打开宝箱并随机获取一张具有类型的金色随从牌！',
+        customData: { turnsLeft: 1 },
+      },
+      {
+        uid: 'h_blaster',
+        kind: 'MINION',
+        cardId: 'BG36_520',
+        cost: 3,
+        minion: createMinionInstance('bl1', catalog, 'BG36_520', false),
+      },
+    ];
+    expect(playHandCard(state, human, 'h_blaster', catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+    // 1st battlecry opens chest into a Golden minion; 2nd battlecry grants a fresh 5-turn chest (never 0 turns!)
+    expect(human.hand.some((h) => h.kind === 'MINION' && h.minion?.isGolden)).toBe(true);
+    const remainingChests = human.hand.filter((h) => h.cardId === 'BG36_520t');
+    expect(remainingChests.every((c) => Number(c.customData?.turnsLeft ?? 0) > 0)).toBe(true);
+    expect(remainingChests.length).toBe(1);
+    expect(Number(remainingChests[0].customData?.turnsLeft)).toBe(5);
+  });
+
+  it('BG37_Giant_886 applies Dark Gift to hand copy and triples immediately with 2 existing copies', () => {
+    const state = createMatch(makeCfg({ seed: 701, preselectedHeroId: 'TB_BaconShop_HERO_01' }), catalog, M1_SCRIPT_REGISTRY);
+    selectHumanHero(state, 'TB_BaconShop_HERO_01', catalog, M1_SCRIPT_REGISTRY);
+    const human = state.players.find((p) => p.isHuman)!;
+    const m1 = createMinionInstance('dm1', catalog, 'BG_ICC_026t', false);
+    const m2 = createMinionInstance('dm2', catalog, 'BG_ICC_026t', false);
+    human.board = [m1, m2];
+    human.hand = [{ uid: 'h_886', kind: 'SPELL', cardId: 'BG37_Giant_886', cost: 2 }];
+
+    expect(playHandCard(state, human, 'h_886', catalog, M1_SCRIPT_REGISTRY, { targetUid: m1.uid }).ok).toBe(true);
+    expect(human.pendingChoices.length).toBe(1);
+    expect(human.pendingChoices[0].kind).toBe('DARK_GIFT');
+    const giftOptId = human.pendingChoices[0].options[0].id;
+    expect(resolvePendingChoice(state, human, giftOptId, catalog, M1_SCRIPT_REGISTRY).ok).toBe(true);
+
+    // Must triple all 3 copies into a Golden minion in hand AND preserve the chosen Dark Gift!
+    const goldenInHand = human.hand.find((h) => h.kind === 'MINION' && h.cardId === 'BG_ICC_026t' && h.minion?.isGolden);
+    expect(goldenInHand).toBeDefined();
+    expect(Boolean(goldenInHand?.minion?.customData.darkGiftLabel)).toBe(true);
   });
 });
