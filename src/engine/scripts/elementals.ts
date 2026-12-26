@@ -1,4 +1,5 @@
 import { countDistinctBonusKeywords, hasTribe } from '../enchantments';
+import { isMinionLegalForLobby } from '../pool';
 import { pickRandom } from '../rng';
 import { addPermBuff, buffAllFriendly, buffTavernCurrent, buffTavernPermanent, pickElementalInvocationId, scale } from './helpers';
 import type { MinionScript } from './registry';
@@ -114,7 +115,7 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
     id: 'BGS_123',
     onBattlecry: (ctx, self) => {
       const pool = ctx.catalog.minions.filter(
-        (m) => m.races.includes('ELEMENTAL') && m.techLevel <= ctx.player.tavernTier && m.id !== self.cardId,
+        (m) => m.races.includes('ELEMENTAL') && m.techLevel <= ctx.player.tavernTier && m.id !== self.cardId && isMinionLegalForLobby(m, ctx.state.activeTribes),
       );
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) {
@@ -228,7 +229,9 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
   BGS_121: {
     id: 'BGS_121',
     onDeathrattle: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => m.races.includes('ELEMENTAL') && m.techLevel <= ctx.friendlyPlayer.tavernTier);
+      const pool = ctx.catalog.minions.filter(
+        (m) => m.races.includes('ELEMENTAL') && m.techLevel <= ctx.friendlyPlayer.tavernTier && isMinionLegalForLobby(m, ctx.activeTribes),
+      );
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) {
         const pick = pickRandom(ctx.rng, pool);
@@ -236,7 +239,9 @@ export const ELEMENTAL_SCRIPTS: Record<string, MinionScript> = {
       }
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => (m.races.includes('ELEMENTAL') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.minions.filter(
+        (m) => (m.races.includes('ELEMENTAL') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes),
+      );
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) {
         const pick = pickRandom(ctx.rng, pool);

@@ -1,5 +1,5 @@
 import { hasTribe } from '../enchantments';
-import { isSpellLegalForLobby, returnMinionToPool } from '../pool';
+import { isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
@@ -103,7 +103,9 @@ export const DEMON_SCRIPTS: Record<string, MinionScript> = {
       if (done) {
         self.missionCompleted = true;
         const count = scale(1, self.isGolden);
-        const demons = ctx.catalog.minions.filter((m) => m.races.includes('DEMON') && m.techLevel <= ctx.friendlyPlayer.tavernTier);
+        const demons = ctx.catalog.minions.filter(
+          (m) => m.races.includes('DEMON') && m.techLevel <= ctx.friendlyPlayer.tavernTier && isMinionLegalForLobby(m, ctx.activeTribes),
+        );
         for (let i = 0; i < count; i++) {
           const pick = pickRandom(ctx.rng, demons);
           if (pick) ctx.queueHandCard(ctx.side, { kind: 'MINION', cardId: pick.id, isGolden: true });

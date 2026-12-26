@@ -685,9 +685,19 @@ export function buildRecruitContext(
         }
       }
       if (target.customData.dgPolarization) {
-        const legalMechs = catalog.minions.filter(
-          (c) => c.techLevel <= p.tavernTier && isMinionLegalForLobby(c, state.activeTribes) && c.races.includes('MECHANICAL'),
+        const legalMagMechs = catalog.minions.filter(
+          (c) =>
+            c.techLevel <= p.tavernTier &&
+            isMinionLegalForLobby(c, state.activeTribes) &&
+            c.races.includes('MECHANICAL') &&
+            c.mechanics.includes('MAGNETIC'),
         );
+        const legalMechs =
+          legalMagMechs.length > 0
+            ? legalMagMechs
+            : catalog.minions.filter(
+                (c) => c.techLevel <= p.tavernTier && isMinionLegalForLobby(c, state.activeTribes) && c.races.includes('MECHANICAL'),
+              );
         const mechs = legalMechs.length > 0
           ? legalMechs
           : catalog.minions.filter((c) => c.techLevel <= p.tavernTier && c.races.includes('MECHANICAL'));

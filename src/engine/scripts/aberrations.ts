@@ -1,5 +1,5 @@
 import { computeEffectiveStats, hasTribe } from '../enchantments';
-import { isSpellLegalForLobby } from '../pool';
+import { isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
 import { addPermBuff, buffAllFriendly, scale } from './helpers';
@@ -220,7 +220,9 @@ export const ABERRATION_SCRIPTS: Record<string, MinionScript> = {
   BG36_308: { // 无面行动者 (4/2) 出售时：随机获取2张畸变怪。使用其中一张时弃掉另一张。（金色两对：获取4张，用2弃2）
     id: 'BG36_308',
     onSell: (ctx, self) => {
-      const pool = ctx.catalog.minions.filter((m) => (m.races.includes('ABERRATION') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.minions.filter(
+        (m) => (m.races.includes('ABERRATION') || m.races.includes('ALL')) && m.techLevel <= ctx.player.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes),
+      );
       const pairs = scale(1, self.isGolden);
       for (let pairIdx = 0; pairIdx < pairs; pairIdx++) {
         const grp = ctx.nextUid('ld');
@@ -385,7 +387,9 @@ export function resolveAberrationChoice(
   if (effectKey === 'BG36_312_DISCARD') {
     const n = ctx.discardHandCard(ctx.player, option.handUid, false);
     if (n > 0) {
-      const pool = ctx.catalog.minions.filter((m) => m.races.includes('ABERRATION') && m.techLevel <= ctx.player.tavernTier);
+      const pool = ctx.catalog.minions.filter(
+        (m) => m.races.includes('ABERRATION') && m.techLevel <= ctx.player.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes),
+      );
       for (let i = 0; i < Number(effectData?.count ?? 1); i++) {
         const p = pickRandom(ctx.rng, pool);
         if (p) ctx.addMinionToHand(ctx.player, p.id, false);

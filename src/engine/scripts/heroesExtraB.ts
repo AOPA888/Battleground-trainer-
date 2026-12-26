@@ -7,7 +7,7 @@ import {
   hasTribe,
 } from '../enchantments';
 import { getHumanOpponent } from '../match';
-import { drawMinionFromPool, isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
+import { drawMinionFromPool, isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool, returnShopToPools } from '../pool';
 import { applyTavernBuffsToMinion, buildDiscoverMinionOptions, sellMinion } from '../recruit';
 import { nextFloat, nextInt, pickRandom, sampleWithoutReplacement } from '../rng';
 import {
@@ -356,6 +356,7 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       );
       if (spells.length === 0) return false;
       const count = Math.max(4, ctx.player.shop.length || 5);
+      returnShopToPools(ctx.state, ctx.player, false);
       ctx.player.shopFrozen = false;
       ctx.player.shop = [];
       for (let i = 0; i < count; i++) {
@@ -984,7 +985,10 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
       if (cnt >= 9) {
         ctx.friendlyPlayer.persistentData.iniDead = 0;
         const mechs = ctx.catalog.minions.filter(
-          (m) => m.techLevel <= ctx.friendlyPlayer.tavernTier && (m.races.includes('MECHANICAL') || m.races.includes('ALL')),
+          (m) =>
+            m.techLevel <= ctx.friendlyPlayer.tavernTier &&
+            isMinionLegalForLobby(m, ctx.activeTribes) &&
+            (m.races.includes('MECHANICAL') || m.races.includes('ALL')),
         );
         const pick = pickRandom(
           ctx.rng,
@@ -1261,7 +1265,7 @@ export function resolveExtraHeroChoiceB(
       }
     }
     const cardId = option.cardId ?? option.id;
-    const m = ctx.addMinionToHand(ctx.player, cardId, false, { lockedTurns: 6 });
+    const m = ctx.addMinionToHand(ctx.player, cardId, false, { lockedTurns: 6, checkTriple: false });
     if (m) {
       const giftId = typeof option.customPayload?.darkGiftId === 'string' ? option.customPayload.darkGiftId : undefined;
       const label = applyDarkGiftToMinion(ctx, m, giftId);

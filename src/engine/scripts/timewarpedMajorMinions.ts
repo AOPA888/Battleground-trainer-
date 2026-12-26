@@ -1227,7 +1227,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       );
       for (let i = 0; i < count; i++) {
         const picked = pickRandom(ctx.rng, pool.length > 0 ? pool : ctx.catalog.tier7Minions);
-        if (picked) ctx.addMinionToHand(ctx.player, picked.id, false, { checkTriple: false });
+        if (picked) ctx.addMinionToHand(ctx.player, picked.id, false, { checkTriple: true });
       }
     },
   },
@@ -1538,7 +1538,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const used = Number(self.customData.cultistUsed ?? 0);
       if (used >= scale(3, self.isGolden)) return;
       self.customData.cultistUsed = used + 1;
-      if (discarded.kind === 'MINION') ctx.addMinionToHand(ctx.player, discarded.cardId, false, { checkTriple: false });
+      if (discarded.kind === 'MINION') ctx.addMinionToHand(ctx.player, discarded.cardId, false, { checkTriple: true });
       else ctx.addSpellToHand(ctx.player, discarded.cardId);
     },
   },

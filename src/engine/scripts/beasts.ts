@@ -196,7 +196,9 @@ export const BEAST_SCRIPTS: Record<string, MinionScript> = {
   BG36_204: {
     id: 'BG36_204',
     onAttack: (ctx, self) => {
-      const beasts = ctx.catalog.minions.filter((m) => m.races.includes('BEAST') && m.techLevel <= ctx.friendlyPlayer.tavernTier);
+      const beasts = ctx.catalog.minions.filter(
+        (m) => m.races.includes('BEAST') && m.techLevel <= ctx.friendlyPlayer.tavernTier && isMinionLegalForLobby(m, ctx.activeTribes),
+      );
       const n = scale(1, self.isGolden);
       for (let i = 0; i < n; i++) {
         const p = pickRandom(ctx.rng, beasts);

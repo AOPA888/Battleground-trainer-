@@ -1,4 +1,5 @@
 import { computeEffectiveStats, createMinionInstance, getMinionName } from '../enchantments';
+import { isMinionLegalForLobby } from '../pool';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import type { ChoiceOption, Keyword, MinionInstance, PlayerState } from '../types';
 import { getLegalEtcBuddies } from './buddies';
@@ -287,9 +288,15 @@ export const SPECIAL6_MINION_SCRIPTS: Record<string, MinionScript> = {
       const bunkers = Number(self.customData.fortifiedBunker ?? 0) * (self.isGolden ? 2 : 1);
       if (bunkers <= 0) return;
       const magMechs = ctx.catalog.minions.filter(
-        (m) => m.techLevel <= ctx.player.tavernTier && m.races.includes('MECHANICAL') && m.mechanics.includes('MAGNETIC'),
+        (m) =>
+          m.techLevel <= ctx.player.tavernTier &&
+          m.races.includes('MECHANICAL') &&
+          m.mechanics.includes('MAGNETIC') &&
+          isMinionLegalForLobby(m, ctx.state.activeTribes),
       );
-      const fallbackMechs = ctx.catalog.minions.filter((m) => m.races.includes('MECHANICAL') && m.techLevel <= ctx.player.tavernTier);
+      const fallbackMechs = ctx.catalog.minions.filter(
+        (m) => m.races.includes('MECHANICAL') && m.techLevel <= ctx.player.tavernTier && isMinionLegalForLobby(m, ctx.state.activeTribes),
+      );
       const pool = magMechs.length > 0 ? magMechs : fallbackMechs;
       for (let i = 0; i < bunkers; i++) {
         const pick = pickRandom(ctx.rng, pool);

@@ -469,7 +469,7 @@ export function applyDarkGiftToMinion(ctx: RecruitContext, minion: MinionInstanc
       }
       break;
     case 'dg_double_vision':
-      ctx.addMinionToHand(ctx.player, minion.cardId, minion.isGolden, { checkTriple: false });
+      ctx.addMinionToHand(ctx.player, minion.cardId, minion.isGolden, { checkTriple: !minion.isGolden, allowOverflow: true });
       break;
     case 'dg_toreths_blessing':
       addPermBuff(ctx, minion, 0, 0, '黑暗之赐·托雷斯的祝福', ['DIVINE_SHIELD']);

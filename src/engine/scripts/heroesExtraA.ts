@@ -405,14 +405,16 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
         }
       }
       if (!target) return false;
-      const races = getMinionRaces(target, ctx.catalog).filter((r) => r !== 'NEUTRAL');
+      const races = getMinionRaces(target, ctx.catalog).filter((r) => r !== 'NEUTRAL' && r !== 'INVALID');
       const pot = String(ctx.player.heroPowerCustomData.cookiePot ?? '')
         .split(',')
         .filter(Boolean);
-      pot.push(races[0] ?? 'ANY');
+      pot.push(races.length > 0 ? races.join('|') : 'ANY');
       if (pot.length >= 3) {
         ctx.player.heroPowerCustomData.cookiePot = '';
-        const chosenRaces = new Set(pot.filter((r) => r !== 'ANY'));
+        const chosenRaces = new Set(
+          pot.flatMap((entry) => entry.split('|')).filter((r) => r && r !== 'ANY'),
+        );
         const opts =
           chosenRaces.size > 0
             ? buildDiscoverMinionOptions(
@@ -1313,11 +1315,14 @@ export function resolveExtraHeroChoiceA(
   if (effectKey === 'extra_hero_discover_dark_gift') {
     returnUnchosen();
     const cardId = option.cardId ?? option.id;
-    const m = ctx.addMinionToHand(ctx.player, cardId, false);
+    const m = ctx.addMinionToHand(ctx.player, cardId, false, { checkTriple: false });
     if (m) {
       const giftId = typeof option.customPayload?.darkGiftId === 'string' ? option.customPayload.darkGiftId : undefined;
       const label = applyDarkGiftToMinion(ctx, m, giftId);
       ctx.log(`黑暗之赐：${cardNameById(ctx.catalog, cardId)} 获得了 ${label}！`);
+      if (!m.isGolden) {
+        ctx.checkAndResolveTriple(ctx.player, m.cardId);
+      }
     } else {
       returnMinionToPool(ctx.state, cardId, 1);
     }
