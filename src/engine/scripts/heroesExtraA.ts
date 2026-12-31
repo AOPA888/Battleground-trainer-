@@ -1,4 +1,4 @@
-import { NON_TRIPLABLE_CARD_IDS, isHeroLegalForLobby, isHeroLegalForMidgameDiscover } from '../constants';
+import { MAX_HAND_SIZE, NON_TRIPLABLE_CARD_IDS, isHeroLegalForLobby, isHeroLegalForMidgameDiscover } from '../constants';
 import {
   computeEffectiveStats,
   createMinionInstance,
@@ -7,7 +7,7 @@ import {
   getMinionRaces,
   hasTribe,
 } from '../enchantments';
-import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
+import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool, returnSpellToPool } from '../pool';
 import { buildDiscoverMinionOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import { applyDarkGiftToMinion, attachDarkGiftsToOptions } from '../timewarped';
@@ -735,6 +735,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     id: 'TB_BaconShop_HERO_39',
     heroPowerCost: 2,
     onHeroPower: (ctx) => {
+      if (ctx.player.hand.length >= MAX_HAND_SIZE) return false;
       const minions = ctx.player.shop.filter((o) => o.kind === 'MINION' && o.minion);
       const offer = pickRandom(ctx.rng, minions);
       if (!offer || !offer.minion) return false;
@@ -953,9 +954,17 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
       }
     },
     onHeroPower: (ctx) => {
-      if (ctx.player.shop.length === 0) return false;
+      if (ctx.player.shop.length === 0 || ctx.player.hand.length >= MAX_HAND_SIZE) return false;
       const items = ctx.player.shop.splice(0);
       for (const offer of items) {
+        if (ctx.player.hand.length >= MAX_HAND_SIZE) {
+          if (offer.kind === 'MINION') {
+            if (!offer.minion?.isToken) returnMinionToPool(ctx.state, offer.cardId, offer.minion?.isGolden ? 3 : 1);
+          } else {
+            returnSpellToPool(ctx.state, offer.cardId, 1);
+          }
+          continue;
+        }
         if (offer.kind === 'MINION' && offer.minion) {
           ctx.addCardToHand(ctx.player, {
             uid: ctx.nextUid('h'),
@@ -1224,6 +1233,7 @@ export const HERO_SCRIPTS_EXTRA_A: Record<string, HeroScript> = {
     heroPowerCost: 1,
     needsTarget: 'shop_minion',
     onHeroPower: (ctx, targetUid) => {
+      if (ctx.player.hand.length >= MAX_HAND_SIZE) return false;
       const idx = ctx.player.shop.findIndex((o) => o.kind === 'MINION' && o.minion?.uid === targetUid);
       if (idx < 0) return false;
       const offer = ctx.player.shop.splice(idx, 1)[0];

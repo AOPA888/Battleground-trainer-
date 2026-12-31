@@ -79,7 +79,7 @@ function addRandomSpellOfTier(ctx: RecruitContext, tier: number): void {
   if (pick) ctx.addSpellToHand(ctx.player, pick.id);
 }
 
-const HELPFUL_CARD_SPELLS = ['BG28_810', 'BG28_825', 'BG28_519', 'BG28_845', 'BG28_880'];
+const HELPFUL_CARD_SPELLS = ['BG28_810', 'BG28_825', 'BG28_897', 'BG28_845', 'BG28_827'];
 
 export function resolveBuddyChoice(
   ctx: RecruitContext,
@@ -348,7 +348,10 @@ export const BUDDY_SCRIPTS: Record<string, MinionScript> = {
         if (o.kind === 'MINION' && o.minion) {
           const targetTier = Math.min(6, getMinionTechLevel(o.minion, ctx.catalog) + bump);
           const pick = pickRandom(ctx.rng, getLegalMinions(ctx, (m) => m.techLevel === targetTier));
-          if (pick) o.minion = ctx.createMinion(pick.id, false);
+          if (pick) {
+            o.cardId = pick.id;
+            o.minion = ctx.createMinion(pick.id, false);
+          }
         }
       }
     },
@@ -913,6 +916,7 @@ export const BUDDY_SCRIPTS: Record<string, MinionScript> = {
   TB_BaconShop_HERO_10_Buddy: { // 锈水大亨
     id: 'TB_BaconShop_HERO_10_Buddy',
     onEndOfTurn: (ctx, self) => {
+      ctx.player.bonusMaxGold += scale(1, self.isGolden);
       ctx.player.maxGold = Math.min(30, ctx.player.maxGold + scale(1, self.isGolden));
     },
   },
@@ -967,9 +971,14 @@ export const BUDDY_SCRIPTS: Record<string, MinionScript> = {
     id: 'TB_BaconShop_HERO_34_Buddy',
     onEndOfTurn: (ctx, self) => {
       const idx = ctx.player.board.indexOf(self);
-      if (idx <= 0) return;
-      const missing = Math.max(1, 30 - ctx.player.health);
-      addPermBuff(ctx, ctx.player.board[idx - 1], 0, missing * scale(1, self.isGolden), '迷你憎恶');
+      if (idx < 0) return;
+      const missing = Math.max(1, ctx.player.maxHealth - ctx.player.health);
+      const targets = self.isGolden
+        ? [ctx.player.board[idx - 1], ctx.player.board[idx + 1]].filter(Boolean)
+        : [ctx.player.board[idx - 1]].filter(Boolean);
+      for (const t of targets) {
+        addPermBuff(ctx, t, 0, missing, '迷你憎恶');
+      }
     },
   },
   TB_BaconShop_HERO_49_Buddy: { // 玛格努斯·法力风暴

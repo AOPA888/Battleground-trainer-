@@ -175,7 +175,7 @@ export interface StitchedSnapshotItem {
   races?: string[];
   dsLayers?: number;
   rebornFull?: boolean;
-  magneticAttachments?: Array<{ cardId: string; isGolden: boolean; attack: number; health: number; keywords: Keyword[] }>;
+  magneticAttachments?: Array<{ cardId: string; isGolden: boolean; attack: number; health: number; keywords: Keyword[]; isMirroredCopy?: boolean }>;
   customData?: Record<string, number | string | boolean>;
   nameOverride?: string;
   textOverride?: string;
@@ -257,7 +257,7 @@ export interface MinionInstance {
   missionProgress: number;
   missionCompleted: boolean;
   grantsTripleReward?: boolean;
-  magneticAttachments?: Array<{ cardId: string; isGolden: boolean; attack: number; health: number; keywords: Keyword[] }>;
+  magneticAttachments?: Array<{ cardId: string; isGolden: boolean; attack: number; health: number; keywords: Keyword[]; isMirroredCopy?: boolean }>;
   customData: Record<string, number | string | boolean>;
   /** Tracks original recruit-phase uid inside combat clones for permanent-in-combat buffs */
   originUid?: string;
@@ -386,6 +386,15 @@ export interface BoardSnapshotSummary {
   }>;
 }
 
+export interface CombatHistoryEntry {
+  turn: number;
+  opponentName: string;
+  opponentHeroId: string;
+  isGhost?: boolean;
+  outcome: 'WIN' | 'TIE' | 'LOSS';
+  damage: number;
+}
+
 export interface PlayerState {
   id: string;
   seatIndex: number;
@@ -427,6 +436,8 @@ export interface PlayerState {
   triplesCount: number;
   winStreak: number;
   lastOpponentId: string | null;
+  /** Most recent up to 3 combats for this player (newest first), used by the left leaderboard hover tooltip. */
+  recentCombats?: CombatHistoryEntry[];
   lastKnownBoard: BoardSnapshotSummary | null;
   /** Last board actually seen by the human player in direct combat (for lobby hover scouting) */
   scoutedByHumanBoard?: BoardSnapshotSummary | null;
@@ -573,13 +584,7 @@ export interface GameState {
   spellPoolMax: Record<string, number>;
   pairings: MatchPairing[];
   lastHumanCombat: CombatResult | null;
-  lastCombatHistory: Array<{
-    turn: number;
-    opponentName: string;
-    opponentHeroId: string;
-    outcome: 'WIN' | 'TIE' | 'LOSS';
-    damage: number;
-  }>;
+  lastCombatHistory: CombatHistoryEntry[];
   recruitLog: string[];
   seasonalData: Record<string, unknown>;
 }

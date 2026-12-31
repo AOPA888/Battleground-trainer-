@@ -183,8 +183,19 @@ export const HERO_SCRIPTS: Record<string, HeroScript> = {
       );
       const pick = pickRandom(ctx.rng, pool);
       if (!pick) return;
-      const target = pickRandom(ctx.rng, ctx.player.board);
-      ctx.castSpellEffect(ctx.player, pick.id, target?.uid, true);
+      const spSc = ctx.registry.spells[pick.id];
+      const req = spSc?.needsTarget;
+      let targetUid: string | undefined;
+      if (req && req !== 'none') {
+        const validBoard = ctx.player.board.filter((m) => isValidTarget(ctx.player, req, m.uid, ctx.catalog));
+        const validShop = ctx.player.shop
+          .filter((o) => o.kind === 'MINION' && o.minion && isValidTarget(ctx.player, req, o.minion.uid, ctx.catalog))
+          .map((o) => o.minion!);
+        const legal = [...validBoard, ...validShop];
+        if (legal.length === 0) return;
+        targetUid = pickRandom(ctx.rng, legal)?.uid;
+      }
+      ctx.castSpellEffect(ctx.player, pick.id, targetUid, true);
       ctx.log(`谜之匣随机施放了【${pick.name}】`);
     },
   },

@@ -1,6 +1,6 @@
 import { computeEffectiveStats, countDistinctBonusKeywords, getBattlecryMultiplier, getMinionName, hasTribe } from '../enchantments';
 import { isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
-import { buildDiscoverMinionOptions } from '../recruit';
+import { buildDiscoverMinionOptions, isValidTarget } from '../recruit';
 import { pickRandom } from '../rng';
 import type { ChoiceOption } from '../types';
 import { addPermBuff, buffAllFriendly, scale } from './helpers';
@@ -285,8 +285,21 @@ export const MURLOC_SCRIPTS: Record<string, MinionScript> = {
     onEndOfTurn: (ctx, self) => {
       const sp = ctx.player.hand.find((h) => h.kind === 'SPELL' && ctx.catalog.spellById[h.cardId]);
       if (!sp) return;
+      const spSc = ctx.registry.spells[sp.cardId];
+      const req = spSc?.needsTarget;
+      let targetUid: string | undefined;
+      if (req && req !== 'none') {
+        if (isValidTarget(ctx.player, req, self.uid, ctx.catalog)) {
+          targetUid = self.uid;
+        } else {
+          targetUid =
+            ctx.player.board.find((m) => isValidTarget(ctx.player, req, m.uid, ctx.catalog))?.uid ??
+            ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion && isValidTarget(ctx.player, req, o.minion.uid, ctx.catalog))?.minion?.uid;
+          if (!targetUid) return;
+        }
+      }
       for (let i = 0; i < scale(1, self.isGolden); i++) {
-        ctx.castSpellEffect(ctx.player, sp.cardId, self.uid, false);
+        ctx.castSpellEffect(ctx.player, sp.cardId, targetUid, false);
       }
     },
   },

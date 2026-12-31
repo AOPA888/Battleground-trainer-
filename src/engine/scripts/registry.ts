@@ -175,7 +175,7 @@ export interface MinionScript {
   /** Also fired during combat when a card is added to player's hand */
   onCardAddedToHandInCombat?: (ctx: CombatContext, self: MinionInstance) => void;
   /** Optional custom handler for `onDeathrattle` triggered outside combat (e.g. 噬渊施法者) */
-  onOutOfCombatDeathrattle?: (ctx: RecruitContext, self: MinionInstance) => void;
+  onOutOfCombatDeathrattle?: (ctx: RecruitContext, self: MinionInstance, deathIndex?: number) => void;
   /** Optional flag for minions that trigger on attack (for 血吻督军) */
   isRally?: boolean;
   /** Called when a friendly minion gains permanent stats in recruit (时空扭曲雏龙走私商/士兵/中士) */

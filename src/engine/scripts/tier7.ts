@@ -181,7 +181,15 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
       const stitched: import('../types').StitchedSnapshotItem[] = [];
       for (const adj of targets) {
         if (!adj || adj.cardId === 'BG31_999' || adj.markedForDeath) continue;
-        const st = computeEffectiveStats(adj, ctx.friendlyPlayer, ctx.friendlyBoard, true, ctx.catalog);
+        // Snapshot raw base + enchantments (NOT dynamic global auras like Undead Army / Goldrinn) so resummoning never double-counts auras
+        const snapAtk =
+          adj.baseAttack +
+          adj.permanentEnchantments.reduce((s, e) => s + e.attack, 0) +
+          adj.combatEnchantments.reduce((s, e) => s + e.attack, 0);
+        const snapHp =
+          adj.baseHealth +
+          adj.permanentEnchantments.reduce((s, e) => s + e.health, 0) +
+          adj.combatEnchantments.reduce((s, e) => s + e.health, 0);
         const kws = getMinionKeywords(adj);
         const safeCustom: Record<string, number | string | boolean> = {};
         for (const [k, v] of Object.entries(adj.customData ?? {})) {
@@ -191,8 +199,8 @@ export const TIER7_SCRIPTS: Record<string, MinionScript> = {
         stitched.push({
           cardId: adj.cardId,
           isGolden: adj.isGolden,
-          atk: st.attack,
-          hp: st.maxHealth,
+          atk: Math.max(0, snapAtk),
+          hp: Math.max(1, snapHp),
           kws,
           races: adj.racesOverride ? [...adj.racesOverride] : undefined,
           dsLayers: adj.divineShieldLayers,

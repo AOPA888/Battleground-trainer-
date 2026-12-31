@@ -51,14 +51,22 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
   }, [choice.allEligibleOptions, search, tribeFilter, catalog.minionById]);
 
   if (hidden) {
+    const localizedTitle = locChoiceTitle(choice.title, lang);
     return (
       <div style={{ position: 'fixed', bottom: 166, right: 20, zIndex: 160 }}>
         <button className="btn-primary" style={{ padding: '8px 20px', borderRadius: 999 }} onClick={() => setHidden(false)}>
-          {t(`显示：${choice.title}`, `Show: ${choice.title}`)}
+          {t(`显示：${localizedTitle}`, `Show: ${localizedTitle}`)}
         </button>
       </div>
     );
   }
+
+  const isGoldenChoice = Boolean(
+    choice.effectData?.isGolden ||
+      choice.effectData?.golden ||
+      choice.effectData?.goldenDiscover ||
+      choice.effectData?.goldenNoReward,
+  );
 
   return (
     <div className="modal-backdrop">
@@ -116,10 +124,10 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                 const cid = opt.cardId ?? '';
                 const isMinion = opt.kind === 'MINION';
                 const drawnCount = choice.options.some((o) => o.cardId === cid) ? 1 : 0;
-                const rem = isMinion && minionPool ? (minionPool[cid] ?? 0) + drawnCount : null;
-                const def = isMinion ? catalog.minionById[cid] : undefined;
+                const rem = isMinion && minionPool && cid in minionPool ? (minionPool[cid] ?? 0) + drawnCount : null;
+                const def = isMinion ? getMinionDef(catalog, cid) : undefined;
                 const optName = locCardName(cid, opt.label, lang);
-                const optDesc = locCardText(cid, opt.description, false, lang);
+                const optDesc = locCardText(cid, opt.description, isGoldenChoice, lang);
                 return (
                   <button
                     key={opt.id}
@@ -171,6 +179,8 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
               }
               if (choice.effectKey === 'TW_DISCOVER_DR_REBORN') {
                 extraNotes.push({ text: t('✨ 附加效果：复生', '✨ Bonus: Reborn'), tone: 'bonus' });
+              } else if (choice.effectKey === 'TW_ZEUS_TRANSFORM') {
+                extraNotes.push({ text: t('保留当前属性值', 'Keeps current stats'), tone: 'bonus' });
               } else if (choice.effectKey === 'TW_EVOLVE_T6') {
                 extraNotes.push({ text: t('⚡ 变身并设为 40/40', '⚡ Transform & set to 40/40'), tone: 'bonus' });
               } else if (choice.effectKey === 'BG34_330_DISCOVER') {
@@ -195,7 +205,7 @@ export const DiscoverModal: React.FC<DiscoverModalProps> = ({
                       kind={opt.kind}
                       cardId={opt.cardId}
                       catalog={catalog}
-                      minion={opt.kind === 'MINION' ? createMinionInstance(`disc_prev_${opt.cardId}`, catalog, opt.cardId, false) : undefined}
+                      minion={opt.kind === 'MINION' ? createMinionInstance(`disc_prev_${opt.cardId}`, catalog, opt.cardId, isGoldenChoice) : undefined}
                       player={player}
                       cost={opt.kind === 'SPELL' ? opt.cost : undefined}
                       size="discover"

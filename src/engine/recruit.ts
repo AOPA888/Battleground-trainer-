@@ -273,7 +273,8 @@ export function buildRecruitContext(
         if (!isSubCast && sc.isBounty) {
           repeat = Math.max(repeat, getBountyMultiplier(p.board));
         }
-        const targetsFriendly = !!targetUid && p.board.some((m) => m.uid === targetUid);
+        const targetsFriendly =
+          Boolean(sc.needsTarget && sc.needsTarget !== 'none' && targetUid && p.board.some((m) => m.uid === targetUid));
         if (!isSubCast && targetsFriendly) {
           repeat = Math.max(repeat, getFriendlyTargetSpellMultiplier(p.board));
         }
@@ -290,7 +291,7 @@ export function buildRecruitContext(
           } else {
             runTrinketsOnCastSpell(ctx, false);
           }
-          if (targetUid && !spellCardId.startsWith('BG20_GEM')) {
+          if (sc.needsTarget && sc.needsTarget !== 'none' && targetUid && !spellCardId.startsWith('BG20_GEM')) {
             const targetMinion = p.board.find((m) => m.uid === targetUid);
             if (targetMinion) {
               registry.minions[targetMinion.cardId]?.onTargetedBySpell?.(ctx, targetMinion, spellCardId);
@@ -521,14 +522,14 @@ export function buildRecruitContext(
           p.persistentData.totalDeathrattlesTriggered = Number(p.persistentData.totalDeathrattlesTriggered ?? 0) + 1;
         }
         if (sc?.onOutOfCombatDeathrattle) {
-          sc.onOutOfCombatDeathrattle(ctx, dead);
+          sc.onOutOfCombatDeathrattle(ctx, dead, idx);
         }
         for (const att of magDRs) {
           const attProxy: MinionInstance = { ...dead, cardId: att.cardId, isGolden: att.isGolden };
-          registry.minions[att.cardId]?.onOutOfCombatDeathrattle?.(ctx, attProxy);
+          registry.minions[att.cardId]?.onOutOfCombatDeathrattle?.(ctx, attProxy, idx);
         }
         for (const drCid of extraDrIds) {
-          registry.minions[drCid]?.onOutOfCombatDeathrattle?.(ctx, dead);
+          registry.minions[drCid]?.onOutOfCombatDeathrattle?.(ctx, dead, idx);
         }
         for (let i = 0; i < skelStacks; i++) {
           ctx.summonMinionInRecruit(p, 'BG_ICC_026t', false, idx);
@@ -604,7 +605,9 @@ export function buildRecruitContext(
           rebornMinion.rebornUsed = true;
         } else if (dead.magneticAttachments) {
           for (const att of dead.magneticAttachments) {
-            returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+            if (!att.isMirroredCopy) {
+              returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+            }
           }
         }
         const insertPos = Math.min(p.board.length, idx);
@@ -627,7 +630,9 @@ export function buildRecruitContext(
         }
         if (dead.magneticAttachments) {
           for (const att of dead.magneticAttachments) {
-            returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+            if (!att.isMirroredCopy) {
+              returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+            }
           }
         }
       }
@@ -639,6 +644,17 @@ export function buildRecruitContext(
       if (sc?.onEndOfTurn) {
         for (let i = 0; i < mult; i++) {
           sc.onEndOfTurn(ctx, target);
+        }
+      }
+      if (target.magneticAttachments && target.magneticAttachments.length > 0) {
+        for (const att of target.magneticAttachments) {
+          const attSc = registry.minions[att.cardId];
+          if (attSc?.onEndOfTurn) {
+            const attProxy: MinionInstance = { ...target, cardId: att.cardId, isGolden: att.isGolden };
+            for (let i = 0; i < mult; i++) {
+              attSc.onEndOfTurn(ctx, attProxy);
+            }
+          }
         }
       }
       const stacks = Number(target.customData.echoingRoarStacks ?? 0);
@@ -731,7 +747,9 @@ export function buildRecruitContext(
       const matchesTriple = (cid: string) => (isColorfulWhelp ? COLORFUL_WHELP_SET.has(cid) : cid === cardId);
       const isNormalTriple = () => {
         const boardMatches = p.board.filter((m) => matchesTriple(m.cardId) && !m.isGolden);
-        const handMatches = p.hand.filter((h) => h.kind === 'MINION' && h.minion && matchesTriple(h.minion.cardId) && !h.minion.isGolden);
+        const handMatches = p.hand.filter(
+          (h) => h.kind === 'MINION' && h.minion && !(h.lockedTurns && h.lockedTurns > 0) && matchesTriple(h.minion.cardId) && !h.minion.isGolden,
+        );
         return boardMatches.length + handMatches.length >= req;
       };
       if (!isNormalTriple()) return false;
@@ -753,7 +771,7 @@ export function buildRecruitContext(
         const takeFromHand: number[] = [];
         for (let i = 0; i < p.hand.length && collected.length < req; i++) {
           const h = p.hand[i];
-          if (h.kind === 'MINION' && h.minion && matchesTriple(h.minion.cardId) && !h.minion.isGolden) {
+          if (h.kind === 'MINION' && h.minion && !(h.lockedTurns && h.lockedTurns > 0) && matchesTriple(h.minion.cardId) && !h.minion.isGolden) {
             collected.push(h.minion);
             takeFromHand.push(i);
           }
@@ -761,12 +779,38 @@ export function buildRecruitContext(
         for (let i = takeFromHand.length - 1; i >= 0; i--) {
           p.hand.splice(takeFromHand[i], 1);
         }
+        // Prune stale queued Timewarped Zerus choices for consumed copies
+        const consumedUids = new Set(collected.map((c) => c.uid));
+        p.pendingChoices = p.pendingChoices.filter(
+          (ch) => !(ch.effectKey === 'TW_ZEUS_TRANSFORM' && consumedUids.has(String(ch.effectData?.zerusUid ?? ''))),
+        );
 
         const golden = createMinionInstance(makeUid(state, 'mg'), catalog, cardId, true, {
           grantsTripleReward: !isDoubleSpeed,
         });
         if (isDoubleSpeed) {
           golden.customData.twDoubleSpeedCoin = true;
+        }
+        // Preserve Timewarped Zerus base stat delta (e.g. 6/6 into smaller minion) & shifting marker
+        if (cardId !== 'BG34_Giant_671') {
+          const baseDef = getMinionDef(catalog, cardId);
+          for (const c of collected) {
+            if (c.customData.isTimewarpedZerus) {
+              const dAtk = c.baseAttack - (baseDef?.attack ?? 0);
+              const dHp = c.baseHealth - (baseDef?.health ?? 1);
+              if (dAtk !== 0 || dHp !== 0) {
+                golden.permanentEnchantments.push({
+                  id: makeUid(state, 'enc'),
+                  sourceName: '时空扭曲泽鲁斯',
+                  attack: dAtk,
+                  health: dHp,
+                });
+              }
+            }
+          }
+        }
+        if (cardId === 'BG34_Giant_671' || collected.every((c) => Boolean(c.customData.isTimewarpedZerus))) {
+          golden.customData.isTimewarpedZerus = true;
         }
         // Combine ALL permanent enchantments, magnetic attachments, customData & mission state (Q1/Q2)!
         const allAttachments: NonNullable<MinionInstance['magneticAttachments']> = [];
@@ -1587,7 +1631,9 @@ export function sellMinion(
   }
   if (sold.magneticAttachments) {
     for (const att of sold.magneticAttachments) {
-      returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+      if (!att.isMirroredCopy) {
+        returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+      }
     }
   }
 
@@ -1805,11 +1851,15 @@ export function playHandCard(
       const siblings = player.hand.filter((h) => h.linkedDiscardGroup === card.linkedDiscardGroup);
       for (const s of siblings) ctx.discardHandCard(player, s.uid, false);
     }
-    // Apply per-card bonus from 滑滑 (BG37_862)
+    // Apply per-card bonus from 滑滑 (BG37_862) and per-card piggy bonus from 招财小猪 (BG37_Giant_880)
     const prevTA = Number(player.persistentData._tempHandSpellAtk ?? 0);
     const prevTH = Number(player.persistentData._tempHandSpellHp ?? 0);
+    const prevPiggy = Number(player.persistentData._tempPiggyBonus ?? 0);
     if (card.spellBonusAtk) player.persistentData._tempHandSpellAtk = prevTA + card.spellBonusAtk;
     if (card.spellBonusHp) player.persistentData._tempHandSpellHp = prevTH + card.spellBonusHp;
+    if (card.cardId === 'BG37_Giant_880') {
+      player.persistentData._tempPiggyBonus = Number(card.customData?.piggyBonus ?? 0);
+    }
     try {
       ctx.castSpellEffect(player, card.cardId, opts?.targetUid, false);
       const customCoinValue = Number(card.customData?.coinValue ?? 0);
@@ -1829,6 +1879,7 @@ export function playHandCard(
     } finally {
       player.persistentData._tempHandSpellAtk = prevTA;
       player.persistentData._tempHandSpellHp = prevTH;
+      player.persistentData._tempPiggyBonus = prevPiggy;
     }
     player.turnCounters.playedCardsThisTurn = Number(player.turnCounters.playedCardsThisTurn ?? 0) + 1;
     registry.heroes[getEffectiveHeroId(player)]?.onSpellCast?.(ctx, card.cardId);
@@ -1903,6 +1954,11 @@ export function playHandCard(
         health: totalHp,
         keywords: transferKws,
       });
+      if (minion.magneticAttachments && minion.magneticAttachments.length > 0) {
+        for (const prevAtt of minion.magneticAttachments) {
+          host.magneticAttachments.push({ ...prevAtt, keywords: [...prevAtt.keywords] });
+        }
+      }
       applyTransferExtras(host);
       for (const kw of transferKws) {
         if ((BONUS_KEYWORD_POOL as readonly string[]).includes(kw)) {
@@ -1921,7 +1977,7 @@ export function playHandCard(
         registry.minions[ally.cardId]?.onMagneticAttached?.(ctx, ally, host);
       }
       registry.minions[minion.cardId]?.onMagneticAttached?.(ctx, minion, host);
-      // 极性B-Box拳手 (BG26_149): also magnetize onto self if not the host
+      // 极性B-Box拳手 (BG26_149): also magnetize onto self if not the host (marked mirrored so pool stays conserved)
       for (const boxer of player.board) {
         if (boxer.cardId === 'BG26_149' && boxer.uid !== host.uid) {
           const copies = boxer.isGolden ? 2 : 1;
@@ -1941,6 +1997,7 @@ export function playHandCard(
               attack: totalAtk,
               health: totalHp,
               keywords: transferKws,
+              isMirroredCopy: true,
             });
             applyTransferExtras(boxer);
           }
@@ -2546,7 +2603,7 @@ export function resolvePendingChoice(
     if (matchInDrawn) {
       opt = matchInDrawn;
       fromEligible = false;
-    } else {
+    } else if (opt.cardId in state.minionPoolMax) {
       if ((state.minionPool[opt.cardId] ?? 0) <= 0) {
         player.pendingChoices.unshift(choice);
         return { ok: false, error: '该随从在公共牌池中已无剩余' };
@@ -2558,6 +2615,9 @@ export function resolvePendingChoice(
         }
       }
       takeSpecificMinionFromPool(state.minionPool, opt.cardId, 1);
+      optionsForResolver = undefined;
+    } else {
+      // Non-pool minions (Timewarped / Tier 7 / Buddies): no shared pool entry to enforce
       optionsForResolver = undefined;
     }
   }
@@ -2609,7 +2669,6 @@ export function runEndOfTurnEffects(
   registry: CardScriptRegistry,
 ): void {
   const ctx = buildRecruitContext(state, player, catalog, registry);
-  const mult = getEndOfTurnMultiplier(player.board, player);
 
   registry.heroes[getEffectiveHeroId(player)]?.onEndOfTurn?.(ctx);
   runTrinketsEndOfTurn(ctx);
@@ -2617,16 +2676,6 @@ export function runEndOfTurnEffects(
 
   for (const m of player.board.slice()) {
     ctx.triggerMinionEndOfTurn(player, m);
-    if (m.magneticAttachments && m.magneticAttachments.length > 0) {
-      for (const att of m.magneticAttachments) {
-        const attSc = registry.minions[att.cardId];
-        if (attSc?.onEndOfTurn) {
-          for (let i = 0; i < mult; i++) {
-            attSc.onEndOfTurn(ctx, m);
-          }
-        }
-      }
-    }
   }
   const infCoins = Number(player.persistentData.infiniteCoinReturns ?? 0);
   if (infCoins > 0) {

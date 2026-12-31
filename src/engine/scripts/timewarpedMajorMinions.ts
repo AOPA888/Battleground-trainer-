@@ -1,5 +1,7 @@
 import {
   computeEffectiveStats,
+  getBattlecryMultiplier,
+  getDeathrattleMultiplier,
   getMinionDef,
   getMinionRaces,
   getMinionTechLevel,
@@ -336,13 +338,20 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         self.baseAttack = left.baseAttack;
         self.baseHealth = left.baseHealth;
       }
-      self.permanentEnchantments = left.permanentEnchantments.map((e) => ({ ...e }));
-      self.combatEnchantments = left.combatEnchantments.map((e) => ({ ...e }));
+      self.permanentEnchantments = left.permanentEnchantments.map((e) => ({ ...e, keywords: e.keywords ? [...e.keywords] : undefined }));
+      self.combatEnchantments = left.combatEnchantments.map((e) => ({ ...e, keywords: e.keywords ? [...e.keywords] : undefined }));
+      self.magneticAttachments = left.magneticAttachments?.map((a) => ({ ...a, keywords: [...a.keywords], isMirroredCopy: true }));
       self.baseKeywords = [...left.baseKeywords];
       self.tempKeywordsUntilNextTurn = [...left.tempKeywordsUntilNextTurn];
       self.damageTakenInCombat = left.damageTakenInCombat;
       self.divineShieldBroken = left.divineShieldBroken;
+      self.divineShieldLayers = left.divineShieldLayers;
       self.rebornUsed = left.rebornUsed;
+      self.rebornFullHealth = left.rebornFullHealth;
+      self.venomousConsumed = left.venomousConsumed;
+      self.stealthBroken = left.stealthBroken;
+      self.racesOverride = left.racesOverride ? [...left.racesOverride] : undefined;
+      self.techLevelOverride = left.techLevelOverride;
       self.customData = { ...left.customData };
       ctx.emit('BUFF', `时空扭曲变色龙：变形成为了左侧随从 (${st.attack}/${st.health}) 的复制！`, {
         side: ctx.side,
@@ -621,7 +630,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG34_Giant_370: {
     id: 'BG34_Giant_370',
     onStartOfCombat: (ctx, self) => {
-      const times = scale(1, self.isGolden);
+      const times = scale(1, self.isGolden) * getDeathrattleMultiplier(ctx.friendlyBoard);
       for (let t = 0; t < times; t++) {
         for (const m of [...ctx.friendlyBoard]) {
           if (m.uid === self.uid) continue;
@@ -641,8 +650,14 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onAnyMinionPlayed: (ctx, self, played) => {
       const sc = _twMajorAllScriptsRef[played.cardId];
       if (!sc?.onOutOfCombatDeathrattle) return;
-      for (let i = 0; i < scale(1, self.isGolden); i++) {
+      const reps = scale(1, self.isGolden) * getDeathrattleMultiplier(ctx.player.board);
+      for (let i = 0; i < reps; i++) {
         sc.onOutOfCombatDeathrattle(ctx, played);
+        ctx.player.persistentData.totalDeathrattlesTriggered =
+          Number(ctx.player.persistentData.totalDeathrattlesTriggered ?? 0) + 1;
+        for (const ally of ctx.player.board.slice()) {
+          _twMajorAllScriptsRef[ally.cardId]?.onDeathrattleTriggeredInRecruit?.(ctx, ally, played);
+        }
       }
     },
   },
@@ -897,12 +912,15 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG34_Giant_318: {
     id: 'BG34_Giant_318',
     onEndOfTurn: (ctx, self) => {
-      const times = scale(1, self.isGolden);
+      const times = scale(1, self.isGolden) * getBattlecryMultiplier(ctx.player.board, ctx.player);
       for (let t = 0; t < times; t++) {
         for (const m of [...ctx.player.board]) {
           const sc = _twMajorAllScriptsRef[m.cardId];
-          if (sc?.onBattlecry && !sc.needsTarget) {
-            sc.onBattlecry(ctx, m);
+          if (sc?.onBattlecry) {
+            sc.onBattlecry(ctx, m, undefined);
+            ctx.player.turnCounters.battlecriesTriggered += 1;
+            ctx.player.persistentData.totalBattlecriesTriggered =
+              Number(ctx.player.persistentData.totalBattlecriesTriggered ?? 0) + 1;
           }
         }
       }
@@ -1182,7 +1200,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     },
     onOutOfCombatDeathrattle: (ctx, self) => {
       if (ctx.player.hand.length < 2) return;
-      ctx.player.hand.splice(ctx.player.hand.length - 2, 2);
+      const rightTwo = ctx.player.hand.slice(-2).map((h) => h.uid);
+      for (const uid of rightTwo) {
+        ctx.discardHandCard(ctx.player, uid, false);
+      }
       ctx.summonMinionInRecruit(ctx.player, 'BG37_515', self.isGolden);
     },
   },
@@ -1395,7 +1416,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         { allowOverflow: true },
       );
     },
-    onBattlecry: (ctx) => {
+    onSelfPlayed: (ctx) => {
       ctx.addSpellToHand(
         ctx.player,
         'BG34_Giant_324t',
@@ -1495,7 +1516,10 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       );
       for (let i = 0; i < scale(4, self.isGolden); i++) {
         const p = pickRandom(ctx.rng, pirates);
-        if (p) ctx.addMinionToHand(ctx.player, p.id, false);
+        if (p) {
+          ctx.summonMinionInRecruit(ctx.player, p.id, false);
+          ctx.addMinionToHand(ctx.player, p.id, false);
+        }
       }
     },
   },
@@ -1537,9 +1561,30 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onCardDiscarded: (ctx, self, discarded) => {
       const used = Number(self.customData.cultistUsed ?? 0);
       if (used >= scale(3, self.isGolden)) return;
-      self.customData.cultistUsed = used + 1;
-      if (discarded.kind === 'MINION') ctx.addMinionToHand(ctx.player, discarded.cardId, false, { checkTriple: true });
-      else ctx.addSpellToHand(ctx.player, discarded.cardId);
+      let added = false;
+      if (discarded.kind === 'TRIPLE_REWARD') {
+        const tier = discarded.discoverTier ?? Math.min(6, ctx.player.tavernTier + 1);
+        added = ctx.addCardToHand(ctx.player, {
+          uid: ctx.nextUid('tr'),
+          kind: 'TRIPLE_REWARD',
+          cardId: 'TRIPLE_REWARD',
+          cost: 0,
+          discoverTier: tier,
+          nameOverride: '三连奖励',
+          textOverride: `发现一个等级 ${tier} 的随从。`,
+        });
+      } else if (discarded.kind === 'MINION') {
+        added = Boolean(
+          ctx.addMinionToHand(ctx.player, discarded.cardId, Boolean(discarded.minion?.isGolden), {
+            checkTriple: true,
+          }),
+        );
+      } else {
+        added = ctx.addSpellToHand(ctx.player, discarded.cardId);
+      }
+      if (added) {
+        self.customData.cultistUsed = used + 1;
+      }
     },
   },
 
@@ -1565,7 +1610,7 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
         );
         if (options.length === 0) break;
         ctx.enqueueChoice(ctx.player, {
-          kind: 'DARK_GIFT',
+          kind: 'DISCOVER_MINION',
           title: count > 1 ? `时空扭曲瓦洛：发现带有黑暗之赐的随从 (${i + 1}/${count})` : '时空扭曲瓦洛：发现带有黑暗之赐的随从',
           sourceCardId: self.cardId,
           sourceName: '时空扭曲瓦洛',
@@ -1582,6 +1627,8 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG34_Giant_677: {
     id: 'BG34_Giant_677',
     onMagneticAttached: (ctx, self, host) => {
+      // Only trigger when THIS minion itself is the one being magnetically attached (not sitting on board)
+      if (ctx.player.board.some((m) => m.uid === self.uid)) return;
       const st = computeEffectiveStats(host, ctx.player, ctx.player.board, false, ctx.catalog);
       const mult = self.isGolden ? 2 : 1;
       addPermBuff(ctx, host, st.attack * mult, st.maxHealth * mult, '时空扭曲战争机兵');
@@ -1594,12 +1641,15 @@ export const TIMEWARPED_MAJOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     onDeathrattle: (ctx, self, deathIndex) => {
       const idx = Math.max(0, deathIndex ?? 0);
       const adj = [ctx.friendlyBoard[idx - 1], ctx.friendlyBoard[idx]].filter(
-        (m): m is MinionInstance => !!m && m.cardId !== 'BG34_Giant_331' && !!_twMajorAllScriptsRef[m.cardId]?.onDeathrattle,
+        (m): m is MinionInstance => !!m && m.cardId !== 'BG34_Giant_331' && ctx.hasDeathrattle(m),
       );
       if (adj.length === 0) return;
       const targets = self.isGolden ? adj : [pickRandom(ctx.rng, adj)].filter((t): t is MinionInstance => !!t);
       for (const target of targets) {
-        _twMajorAllScriptsRef[target.cardId].onDeathrattle!(ctx, target, deathIndex);
+        const tIdx = ctx.friendlyBoard.indexOf(target);
+        if (tIdx >= 0) {
+          ctx.triggerDeathrattles(ctx.side, target, tIdx + 1, 1);
+        }
       }
     },
     onOutOfCombatDeathrattle: (ctx, self) => {

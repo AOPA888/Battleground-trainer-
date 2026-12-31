@@ -348,6 +348,8 @@ export function locChoiceTitle(title: string, lang: Language = currentLang): str
   if ((m = title.match(/发现一个等级\s*(\d).*随从/))) return `Discover a Tier ${m[1]} minion`;
   if ((m = title.match(/发现一张等级\s*(\d).*酒馆法术/))) return `Discover a Tier ${m[1]} Tavern spell`;
   if (/酒馆法术/.test(title)) return 'Discover a Tavern spell';
+  if (/^时空扭曲泽鲁斯.*金色/.test(title)) return 'Timewarped Zerus: Choose a Golden minion to transform into (keeps stats)';
+  if (/^时空扭曲泽鲁斯/.test(title)) return 'Timewarped Zerus: Choose a minion to transform into (keeps stats)';
   if (/选择|抉择/.test(title)) return 'Choose One';
   if (/弃掉/.test(title)) return 'Choose a card in hand to discard';
   if (/发现/.test(title)) return 'Discover';
@@ -433,7 +435,7 @@ export function locEngineMessage(zhMsg: string, lang: Language = currentLang): s
   if ((m = zhMsg.match(/^战斗结算出错：(.+)$/))) return `Combat error: ${m[1]}`;
   if ((m = zhMsg.match(/^开局初始化出错：(.+)$/))) return `Game init error: ${m[1]}`;
   if ((m = zhMsg.match(/^进入下回合出错：(.+)$/))) return `Next turn error: ${m[1]}`;
-  if ((m = zhMsg.match(/^⚡ 已开启新一轮 60 血试炼：(.+)$/))) return `⚡ New 60 HP trial started: ${m[1]}`;
+  if ((m = zhMsg.match(/^⚡ 已开启新一轮 60 血试炼：(.+)$/))) return `New drill round started: ${m[1]}`;
   return zhMsg;
 }
 

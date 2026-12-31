@@ -564,7 +564,8 @@ export function getDynamicSpellText(
   }
 
   if (cardId === 'BG37_Giant_880') { // 时空扭曲招财小猪
-    const gold = 2 + Number(pd.twPiggyBonus ?? 0);
+    const piggyBonus = Number(handCard?.customData?.piggyBonus ?? 0);
+    const gold = 2 + piggyBonus;
     return isEn
       ? `Gain ${gold} Gold. (Improves each turn!)`
       : `获得 ${gold} 枚铸币。（每回合都会提升！）`;

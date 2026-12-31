@@ -125,6 +125,7 @@ export const QUILBOAR_SCRIPTS: Record<string, MinionScript> = {
     onBloodGemAppliedInCombat: (ctx, self, recipient) => {
       if (recipient.uid !== self.uid || self.missionCompleted) return;
       self.missionProgress += 1;
+      const done = self.missionProgress >= 8;
       if (self.originUid) {
         ctx.addPermanentDelta(ctx.side, {
           originUid: self.originUid,
@@ -132,9 +133,10 @@ export const QUILBOAR_SCRIPTS: Record<string, MinionScript> = {
           addHealth: 0,
           sourceName: '顽强的棘刺女巫',
           addMissionProgress: 1,
+          setMissionCompleted: done ? true : undefined,
         });
       }
-      if (self.missionProgress >= 8) {
+      if (done) {
         self.missionCompleted = true;
         const b = scale(2, self.isGolden);
         ctx.friendlyPlayer.persistentData.bloodGemBonusAtk = Number(ctx.friendlyPlayer.persistentData.bloodGemBonusAtk ?? 0) + b;

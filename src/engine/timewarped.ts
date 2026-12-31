@@ -1,4 +1,4 @@
-import { HERO_TRIGGER_TURN_DEADLINE, NON_TRIPLABLE_CARD_IDS, SECOND_HP_TO_HERO_ID, isHeroLegalForLobby } from './constants';
+import { HERO_TRIGGER_TURN_DEADLINE, MAX_BOARD_SIZE, NON_TRIPLABLE_CARD_IDS, SECOND_HP_TO_HERO_ID, isHeroLegalForLobby } from './constants';
 import { createMinionInstance, extractKeywordsFromMechanics, getBattlecryMultiplier, getEffectiveHeroId, getMinionRaces, hasTribe } from './enchantments';
 import { nextInt, pickRandom, sampleWithoutReplacement } from './rng';
 import { addPermBuff, buffAllFriendly, buffTavernCurrent, buffTavernPermanent, findAnyMinionByUid, findMinionByUid, findOwnedMinionByUid } from './scripts/helpers';
@@ -1066,16 +1066,24 @@ export function useSecondHeroPower(
       const t =
         (targetUid ? findMinionByUid(player, targetUid) : null) ??
         player.board.find((m) => !!registry.minions[m.cardId]?.onBattlecry);
-      const bc = t ? registry.minions[t.cardId]?.onBattlecry : undefined;
+      const sc = t ? registry.minions[t.cardId] : undefined;
+      const bc = sc?.onBattlecry;
       if (t && bc) {
+        let bcTarget: string | undefined;
+        if (sc?.needsTarget && sc.needsTarget !== 'none') {
+          const excludeSelf = sc.needsTarget.startsWith('other_') || sc.needsTarget.startsWith('any_other_');
+          bcTarget =
+            player.board.find((m) => (!excludeSelf || m.uid !== t.uid) && isValidTarget(player, sc.needsTarget, m.uid, catalog))?.uid ??
+            player.shop.find((o) => o.kind === 'MINION' && o.minion && isValidTarget(player, sc.needsTarget, o.minion.uid, catalog))?.minion?.uid;
+        }
         const mult = getBattlecryMultiplier(player.board, player);
         for (let i = 0; i < mult; i++) {
-          bc(ctx, t, undefined);
+          bc(ctx, t, bcTarget);
           player.turnCounters.battlecriesTriggered += 1;
-          player.heroPowerCustomData.bcCnt = Number(player.heroPowerCustomData.bcCnt ?? 0) + 1;
+          player.persistentData.totalBattlecriesTriggered = Number(player.persistentData.totalBattlecriesTriggered ?? 0) + 1;
           for (const ally of player.board) {
             if (ally.cardId === 'BGS_041') {
-              const g = ally.isGolden ? 2 : 1;
+              const g = ally.isGolden ? 6 : 3;
               for (const dr of player.board) {
                 if (hasTribe(dr, 'DRAGON', catalog)) addPermBuff(ctx, dr, g, g, '卡雷苟斯');
               }
@@ -1157,10 +1165,34 @@ export function useSecondHeroPower(
       }
       break;
     }
-    case 'BG31_HERO_005p': { // 克隆展览: 限一次复制一个友方随从
+    case 'BG31_HERO_005p': { // 克隆展览: 限一次复制一个友方随从（完整保留身材/增益/关键字/变幻标记）
+      if (player.board.length >= MAX_BOARD_SIZE) break;
       const t = findMinionByUid(player, targetUid) ?? player.board[0];
       if (t) {
-        ctx.summonMinionInRecruit(player, t.cardId, t.isGolden);
+        const copy: MinionInstance = {
+          ...t,
+          uid: ctx.nextUid('zk'),
+          baseKeywords: [...t.baseKeywords],
+          tempKeywordsUntilNextTurn: [...(t.tempKeywordsUntilNextTurn ?? [])],
+          permanentEnchantments: t.permanentEnchantments.map((e) => ({
+            ...e,
+            keywords: e.keywords ? [...e.keywords] : undefined,
+          })),
+          combatEnchantments: [],
+          magneticAttachments: t.magneticAttachments?.map((a) => ({
+            ...a,
+            keywords: [...a.keywords],
+            isMirroredCopy: true,
+          })),
+          customData: { ...t.customData },
+          racesOverride: t.racesOverride ? [...t.racesOverride] : undefined,
+          grantsTripleReward: false,
+        };
+        const tIdx = player.board.indexOf(t);
+        player.board.splice(tIdx >= 0 ? tIdx + 1 : player.board.length, 0, copy);
+        if (!copy.isGolden && !NON_TRIPLABLE_CARD_IDS.has(copy.cardId)) {
+          ctx.checkAndResolveTriple(player, copy.cardId);
+        }
         cd.usedOnce = true;
         ok = true;
       }
@@ -1253,26 +1285,7 @@ export function resolveTimewarpChoice(
   }
 
   if (effectKey === 'TW_ZEUS_TRANSFORM' && option.cardId) {
-    const z = findMinionByUid(ctx.player, String(effectData?.zerusUid ?? ''));
-    if (z) {
-      const def = ctx.catalog.timewarpedMinionById[option.cardId];
-      if (def) {
-        const kws = extractKeywordsFromMechanics(def.mechanics);
-        z.cardId = def.id;
-        z.baseKeywords = kws;
-        z.divineShieldBroken = false;
-        z.divineShieldLayers = kws.includes('DIVINE_SHIELD') ? 1 : undefined;
-        z.rebornUsed = false;
-        z.venomousConsumed = false;
-        z.stealthBroken = false;
-        z.customData.activatedThisTurn = false;
-        z.racesOverride = undefined;
-        z.nameOverride = undefined;
-        z.customData.zerusTransformedThisTurn = true;
-        ctx.log(`时空扭曲泽鲁斯变形成为 ${def.name}（保留全部属性值）`);
-      }
-    }
-    return true;
+    return applyTimewarpedZerusTransform(ctx, ctx.player, String(effectData?.zerusUid ?? ''), option.cardId);
   }
 
   if (effectKey === 'TW_DISCOVER_CARD' && option.cardId) {
@@ -1303,7 +1316,8 @@ export function resolveTimewarpChoice(
 
   if (effectKey === 'TW_EVOLVE_T6' && option.cardId) {
     returnUnchosen();
-    const t = findAnyMinionByUid(ctx.player, String(effectData?.targetUid ?? ''));
+    const targetUidStr = String(effectData?.targetUid ?? '');
+    const t = findAnyMinionByUid(ctx.player, targetUidStr);
     if (t) {
       const def = ctx.catalog.minionById[option.cardId] ?? ctx.catalog.timewarpedMinionById[option.cardId];
       const kws = extractKeywordsFromMechanics(def?.mechanics);
@@ -1319,6 +1333,14 @@ export function resolveTimewarpChoice(
       t.racesOverride = undefined;
       t.nameOverride = undefined;
       t.permanentEnchantments = [];
+      delete t.customData.isTimewarpedZerus;
+      delete t.customData.zerusTransformedThisTurn;
+      const shopOffer = ctx.player.shop.find((o) => o.kind === 'MINION' && o.minion?.uid === targetUidStr);
+      if (shopOffer) {
+        shopOffer.cardId = option.cardId;
+      } else if (!t.isGolden && !NON_TRIPLABLE_CARD_IDS.has(option.cardId)) {
+        ctx.checkAndResolveTriple(ctx.player, option.cardId);
+      }
     }
     return true;
   }
@@ -1461,4 +1483,161 @@ export function getSecondHeroPowerTargetReq(hpId: string | null | undefined) {
 
 export function isTimewarpChoiceValidTarget(player: PlayerState, hpId: string, uid: string, catalog: ActiveCatalog) {
   return isValidTarget(player, getSecondHeroPowerTargetReq(hpId), uid, catalog);
+}
+
+/**
+ * Returns the legal Minor Timewarped minion pool for Timewarped Zerus (BG34_Giant_671).
+ * Excludes itself, Timewarped Sr. Scout (BG37_Giant_895), Mission minions,
+ * its current form, and any card illegal for this lobby/hero (e.g. Future Fighter HP ban).
+ */
+export function getEligibleZerusPool(
+  state: GameState,
+  player: PlayerState,
+  catalog: ActiveCatalog,
+  currentCardId?: string,
+): TimewarpedCardDef[] {
+  const effectiveHeroId = getEffectiveHeroId(player);
+  const currentHeroPowerId = catalog.heroById[effectiveHeroId]?.heroPowerId ?? null;
+  const secondHeroPowerId = player.secondHeroPowerId ?? null;
+  return catalog.timewarpedMinor.filter(
+    (c) =>
+      c.kind === 'MINION' &&
+      c.id !== 'BG34_Giant_671' &&
+      c.id !== 'BG37_Giant_895' &&
+      c.id !== currentCardId &&
+      !c.text.includes('使命') &&
+      isTimewarpedCardLegalForLobby(
+        c,
+        state.activeTribes,
+        Boolean(secondHeroPowerId),
+        currentHeroPowerId,
+        secondHeroPowerId,
+        state.turn,
+        player,
+      ),
+  );
+}
+
+/**
+ * Applies a Timewarped Zerus transformation either on board or in hand while preserving
+ * base stats, permanent enchantments, magnetic attachments, golden status, Dark Gifts,
+ * and the persistent `isTimewarpedZerus` shifting marker so it keeps transforming every turn.
+ */
+export function applyTimewarpedZerusTransform(
+  ctx: RecruitContext,
+  player: PlayerState,
+  zerusUid: string,
+  targetCardId: string,
+): boolean {
+  if (!zerusUid || !targetCardId) return false;
+  const def = ctx.catalog.timewarpedMinionById[targetCardId];
+  if (!def) return false;
+
+  let z: MinionInstance | null | undefined = findMinionByUid(player, zerusUid);
+  const handEntry = z
+    ? undefined
+    : player.hand.find((h) => h.kind === 'MINION' && h.minion?.uid === zerusUid);
+  if (!z && handEntry?.minion) {
+    z = handEntry.minion;
+  }
+  if (!z) return false;
+
+  const kws = extractKeywordsFromMechanics(def.mechanics);
+  const keepTorethLayers =
+    z.customData.darkGiftId === 'dg_toreths_blessing' ? Math.max(z.divineShieldLayers ?? 0, 3) : (z.divineShieldLayers ?? 0);
+  z.cardId = def.id;
+  z.baseKeywords = kws;
+  z.divineShieldBroken = false;
+  z.divineShieldLayers = Math.max(keepTorethLayers, kws.includes('DIVINE_SHIELD') ? 1 : 0) || undefined;
+  z.rebornUsed = false;
+  z.venomousConsumed = false;
+  z.stealthBroken = false;
+  z.customData.activatedThisTurn = false;
+  z.customData.isTimewarpedZerus = true;
+  z.customData.zerusTransformedThisTurn = true;
+  if (!handEntry && def.id === 'BG34_Giant_039') {
+    z.customData.twPrizeArmed = true;
+    z.customData.survivedLastCombat = 0;
+  } else {
+    delete z.customData.twPrizeArmed;
+    delete z.customData.survivedLastCombat;
+  }
+  z.missionCompleted = false;
+  z.missionProgress = 0;
+  z.avengeCounter = 0;
+  if (z.customData.darkGiftId !== 'dg_amalgamation') {
+    z.racesOverride = undefined;
+  }
+  z.nameOverride = undefined;
+
+  if (handEntry) {
+    handEntry.cardId = def.id;
+    delete handEntry.nameOverride;
+    delete handEntry.textOverride;
+  }
+
+  ctx.log(`时空扭曲泽鲁斯变形成为 ${def.name}（保留全部属性值）`);
+
+  if (!z.isGolden && !NON_TRIPLABLE_CARD_IDS.has(def.id)) {
+    ctx.checkAndResolveTriple(player, def.id);
+  }
+  return true;
+}
+
+/**
+ * Automatically triggers Timewarped Zerus start-of-turn 1-of-2 transformation for every
+ * Timewarped Zerus on board or unlocked in hand owned by `player`.
+ * Human players get queued TIMEWARP_DISCOVER modals; AI players auto-pick immediately.
+ */
+export function triggerTimewarpedZerusStartOfTurn(
+  ctx: RecruitContext,
+  player: PlayerState,
+): void {
+  const candidates: MinionInstance[] = [];
+  for (const m of player.board.slice()) {
+    if ((m.cardId === 'BG34_Giant_671' || Boolean(m.customData.isTimewarpedZerus)) && !m.customData.zerusTransformedThisTurn) {
+      candidates.push(m);
+    }
+  }
+  for (const hc of player.hand.slice()) {
+    if (
+      hc.kind === 'MINION' &&
+      hc.minion &&
+      (!hc.lockedTurns || hc.lockedTurns <= 0) &&
+      (hc.cardId === 'BG34_Giant_671' || hc.minion.cardId === 'BG34_Giant_671' || Boolean(hc.minion.customData.isTimewarpedZerus)) &&
+      !hc.minion.customData.zerusTransformedThisTurn
+    ) {
+      candidates.push(hc.minion);
+    }
+  }
+
+  for (const m of candidates) {
+    m.customData.isTimewarpedZerus = true;
+    const pool = getEligibleZerusPool(ctx.state, player, ctx.catalog, m.cardId);
+    const picks = sampleWithoutReplacement(ctx.rng, pool, 2);
+    if (picks.length === 0) continue;
+
+    if (player.isHuman) {
+      const toOpt = (c: TimewarpedCardDef, idx: number): ChoiceOption => ({
+        id: `zer_${c.id}_${idx}`,
+        kind: 'MINION' as const,
+        cardId: c.id,
+        label: m.isGolden ? `金色 ${c.name}` : c.name,
+        description: m.isGolden ? (c.goldenText ?? c.text) : c.text,
+        techLevel: c.techLevel,
+        attack: m.isGolden ? (c.goldenAttack ?? (c.attack ?? 0) * 2) : c.attack,
+        health: m.isGolden ? (c.goldenHealth ?? (c.health ?? 0) * 2) : c.health,
+      });
+      ctx.enqueueChoice(player, {
+        kind: 'TIMEWARP_DISCOVER',
+        title: m.isGolden ? '时空扭曲泽鲁斯：选择变形为金色随从（保留属性值）' : '时空扭曲泽鲁斯：选择变形（保留属性值）',
+        options: picks.map(toOpt),
+        allEligibleOptions: pool.map(toOpt),
+        effectKey: 'TW_ZEUS_TRANSFORM',
+        effectData: { zerusUid: m.uid, isGolden: m.isGolden },
+      });
+    } else {
+      applyTimewarpedZerusTransform(ctx, player, m.uid, picks[0].id);
+    }
+  }
 }

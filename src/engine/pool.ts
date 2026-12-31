@@ -251,7 +251,9 @@ export function returnEliminatedPlayerToPools(state: GameState, player: PlayerSt
     }
     if (m.magneticAttachments) {
       for (const att of m.magneticAttachments) {
-        returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+        if (!att.isMirroredCopy) {
+          returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+        }
       }
     }
   }
@@ -262,7 +264,9 @@ export function returnEliminatedPlayerToPools(state: GameState, player: PlayerSt
       }
       if (h.minion.magneticAttachments) {
         for (const att of h.minion.magneticAttachments) {
-          returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+          if (!att.isMirroredCopy) {
+            returnMinionToPool(state, att.cardId, att.isGolden ? 3 : 1);
+          }
         }
       }
     }
@@ -288,7 +292,7 @@ export function countCardInPlayAndPool(state: GameState, cardId: string): number
       if (!m.isToken && m.cardId === cardId) total += m.isGolden ? 3 : 1;
       if (m.magneticAttachments) {
         for (const att of m.magneticAttachments) {
-          if (att.cardId === cardId) total += att.isGolden ? 3 : 1;
+          if (!att.isMirroredCopy && att.cardId === cardId) total += att.isGolden ? 3 : 1;
         }
       }
     }

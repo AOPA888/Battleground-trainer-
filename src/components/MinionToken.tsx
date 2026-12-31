@@ -2,6 +2,7 @@ import React, { forwardRef, useId } from 'react';
 import {
   computeEffectiveStats,
   getAttachedDeathrattleDescriptions,
+  getMinionDef,
   getMinionName,
   getMinionRaces,
   getMinionTechLevel,
@@ -152,7 +153,8 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
     const hasCleave = kwSet.has('CLEAVE');
     const hasCantAttack = kwSet.has('CANT_ATTACK');
 
-    const def = catalog.minionById[cardId] ?? catalog.timewarpedMinionById[cardId] ?? catalog.tokenById[cardId];
+    const def = getMinionDef(catalog, cardId);
+    const isMorphedZerus = Boolean(minion?.customData.isTimewarpedZerus && cardId !== 'BG34_Giant_671');
     const mechanics = def?.mechanics ?? [];
     const attachedDRs = minion ? getAttachedDeathrattleDescriptions(minion, catalog) : [];
     const hasDeathrattle = mechanics.includes('DEATHRATTLE') || attachedDRs.length > 0;
@@ -427,6 +429,11 @@ export const MinionToken = forwardRef<HTMLDivElement, MinionTokenProps>(
         <div className="hs-token-name-ribbon" title={name}>
           {name}
         </div>
+        {isMorphedZerus && (
+          <div className="hs-token-shift-badge" title={t('变幻（时空扭曲泽鲁斯）：每回合开始时变形', 'Shifting (Timewarped Zerus): Transforms each turn')}>
+            {t('变幻', 'Shift')}
+          </div>
+        )}
 
         {/* Bottom-Center Multi-Medallion Keyword Bar */}
         {medallions.length > 0 && <div className="hs-token-medallion-row">{medallions}</div>}

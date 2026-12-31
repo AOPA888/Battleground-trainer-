@@ -1,4 +1,4 @@
-import { isHeroLegalForLobby } from '../constants';
+import { MAX_HAND_SIZE, isHeroLegalForLobby } from '../constants';
 import {
   computeEffectiveStats,
   createMinionInstance,
@@ -734,6 +734,7 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     heroPowerCost: 2,
     needsTarget: 'shop_minion',
     onHeroPower: (ctx, targetUid) => {
+      if (ctx.player.hand.length >= MAX_HAND_SIZE) return false;
       const idx = ctx.player.shop.findIndex((o) => o.kind === 'MINION' && o.minion?.uid === targetUid);
       if (idx < 0) return false;
       const offer = ctx.player.shop.splice(idx, 1)[0];
@@ -953,7 +954,8 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
   TB_BaconShop_HERO_42: {
     id: 'TB_BaconShop_HERO_42',
     heroPowerCost: 1,
-    getHeroPowerCost: (player, def) => def + Number(player.heroPowerCustomData.eliseUses ?? 0),
+    getHeroPowerCost: (player, def) =>
+      Math.max(0, def + Number(player.heroPowerCustomData.eliseUses ?? 0) - Number(player.heroPowerCustomData.eliseDiscount ?? 0)),
     onHeroPower: (ctx) => {
       const opts = buildDiscoverMinionOptions(
         ctx.state,
@@ -1155,6 +1157,7 @@ export const HERO_SCRIPTS_EXTRA_B: Record<string, HeroScript> = {
     heroPowerCost: 2,
     needsTarget: 'shop_minion',
     onHeroPower: (ctx, targetUid) => {
+      if (ctx.player.hand.length >= MAX_HAND_SIZE) return false;
       const idx = ctx.player.shop.findIndex((o) => o.kind === 'MINION' && o.minion?.uid === targetUid);
       if (idx < 0) return false;
       const offer = ctx.player.shop.splice(idx, 1)[0];

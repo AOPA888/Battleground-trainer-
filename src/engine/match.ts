@@ -1,8 +1,8 @@
-import { APM_BANNED_HERO_IDS, BASE_HERO_HEALTH, START_GOLD, TAVERN_UPGRADE_BASE_COST, getBaseMaxGoldForTurn, isHeroLegalForLobby } from './constants';
+import { APM_BANNED_HERO_IDS, BASE_HERO_HEALTH, NON_TRIPLABLE_CARD_IDS, START_GOLD, TAVERN_UPGRADE_BASE_COST, getBaseMaxGoldForTurn, isHeroLegalForLobby } from './constants';
 import { computeEffectiveStats, createMinionInstance, getEffectiveHeroId, getMinionDef, getMinionName, getMinionRaces, getMinionTechLevel } from './enchantments';
 import { NOOP_SEASONAL_PLUGIN, type SeasonalMechanicPlugin } from './plugins/seasonalPlugin';
-import { initPools, isMinionLegalForLobby, returnEliminatedPlayerToPools, returnShopToPools } from './pool';
-import { buildRecruitContext, createDefaultTurnCounters, makeUid, rollShopOffers, runEndOfTurnEffects } from './recruit';
+import { initPools, isMinionLegalForLobby, returnEliminatedPlayerToPools, returnMinionToPool, returnShopToPools, takeSpecificMinionFromPool } from './pool';
+import { applyTavernBuffsToMinion, buildRecruitContext, createDefaultTurnCounters, makeUid, rollShopOffers, runEndOfTurnEffects } from './recruit';
 import { createRngState, pickRandom, sampleWithoutReplacement, shuffleInPlace } from './rng';
 import { simulateCombat } from './combat';
 import { advanceOrGrantLockedChest, openLockedChestInHand } from './scripts/pirates';
@@ -13,6 +13,7 @@ import {
   openTimewarpSession,
   resolveTimewarpChoice,
   runAiTimewarp,
+  triggerTimewarpedZerusStartOfTurn,
 } from './timewarped';
 import { runTrinketsStartOfTurn } from './trinkets';
 import type { CardScriptRegistry } from './scripts/registry';
@@ -97,6 +98,7 @@ export function createMatch(
       triplesCount: 0,
       winStreak: 0,
       lastOpponentId: null,
+      recentCombats: [],
       lastKnownBoard: null,
       scoutedByHumanBoard: null,
       eliminatedTurn: null,
@@ -639,10 +641,21 @@ export function startRecruitTurn(
       p.turnCounters.nextRefreshFreeCount += perTurnFreeRefreshes;
     }
 
-    // Unlock locked hand cards (搜寻时光 BG34_330)
+    // Unlock locked hand cards (搜寻时光 BG34_330), tick per-card piggy bonus & reset hand Timewarped Zerus turn flag
+    const newlyUnlockedCardIds: string[] = [];
     for (const hc of p.hand) {
       if (hc.lockedTurns && hc.lockedTurns > 0) {
         hc.lockedTurns = Math.max(0, hc.lockedTurns - 1);
+        if (hc.lockedTurns === 0 && hc.kind === 'MINION' && hc.minion && !hc.minion.isGolden && !NON_TRIPLABLE_CARD_IDS.has(hc.minion.cardId)) {
+          newlyUnlockedCardIds.push(hc.minion.cardId);
+        }
+      }
+      if (hc.cardId === 'BG37_Giant_880') {
+        hc.customData = hc.customData ?? {};
+        hc.customData.piggyBonus = Number(hc.customData.piggyBonus ?? 0) + 1;
+      }
+      if (hc.minion) {
+        hc.minion.customData.zerusTransformedThisTurn = false;
       }
     }
 
@@ -697,8 +710,11 @@ export function startRecruitTurn(
       }
     }
 
-    // Tick 上锁宝箱 in hand
+    // Tick 上锁宝箱 in hand & re-check Triples for minions unlocked this turn
     const ctx = buildRecruitContext(state, p, catalog, registry);
+    for (const unlockedCid of newlyUnlockedCardIds) {
+      ctx.checkAndResolveTriple(p, unlockedCid);
+    }
     for (let i = p.hand.length - 1; i >= 0; i--) {
       const hc = p.hand[i];
       if (hc.cardId === 'BG36_520t') {
@@ -736,9 +752,6 @@ export function startRecruitTurn(
     }
 
     // 6b) Repeating Timewarped start-of-turn effects
-    if (state.turn > 1) {
-      p.persistentData.twPiggyBonus = Number(p.persistentData.twPiggyBonus ?? 0) + 1;
-    }
     const evolveStacks = Number(p.persistentData.twEvolveEachTurn ?? 0);
     if (evolveStacks > 0) {
       for (const offer of p.shop) {
@@ -747,9 +760,13 @@ export function startRecruitTurn(
           const nextTier = Math.min(6, curTier + evolveStacks);
           const pick = pickRandom(state.rng, catalog.minions.filter((m) => m.techLevel === nextTier && isMinionLegalForLobby(m, state.activeTribes)));
           if (pick) {
+            if (!offer.minion.isToken) returnMinionToPool(state, offer.cardId, 1);
+            takeSpecificMinionFromPool(state.minionPool, pick.id, 1);
             offer.cardId = pick.id;
             offer.frozen = false;
-            offer.minion = createMinionInstance(makeUid(state, 'sm'), catalog, pick.id, false);
+            const fresh = createMinionInstance(makeUid(state, 'sm'), catalog, pick.id, false);
+            applyTavernBuffsToMinion(p, fresh, catalog);
+            offer.minion = fresh;
           }
         }
       }
@@ -810,11 +827,15 @@ export function startRecruitTurn(
       registry.minions[m.cardId]?.onStartOfTurn?.(ctx, m);
       if (m.magneticAttachments && m.magneticAttachments.length > 0) {
         for (const att of m.magneticAttachments) {
-          registry.minions[att.cardId]?.onStartOfTurn?.(ctx, m);
+          const attProxy = { ...m, cardId: att.cardId, isGolden: att.isGolden };
+          registry.minions[att.cardId]?.onStartOfTurn?.(ctx, attProxy);
         }
       }
     }
     ctx.checkMissions(p, 'START_OF_TURN', 1);
+
+    // 7b) Timewarped Zerus automatic start-of-turn 1-of-2 transformation (board & unlocked hand)
+    triggerTimewarpedZerusStartOfTurn(ctx, p);
 
     // 8) Season 15 Timewarped Tavern triggers (Turn 6 Minor, Turn 8 Murozond/Buttons, Turn 9 Major)
     // 倒转练习模式不触发大小时空（开局已可自由挑选时空酒馆随从）
@@ -906,11 +927,11 @@ function captureBoardSummary(state: GameState, player: PlayerState, catalog: Act
   };
 }
 
-export function applyHeroCombatDamage(player: PlayerState, dmg: number): boolean {
-  if (dmg <= 0 || player.infiniteHealth) return false;
+export function applyHeroCombatDamage(player: PlayerState, dmg: number): { lethal: boolean; damageDealt: number } {
+  if (dmg <= 0 || player.infiniteHealth) return { lethal: false, damageDealt: 0 };
   if (player.persistentData.iceBlockActive && dmg >= player.health + player.armor) {
     player.persistentData.iceBlockActive = false;
-    return false;
+    return { lethal: false, damageDealt: 0 };
   }
   // Armor damage also counts as hero damage taken (e.g., 痛苦汇集者 BG37_007)
   player.persistentData.totalHeroDamageTaken = Number(player.persistentData.totalHeroDamageTaken ?? 0) + dmg;
@@ -921,7 +942,7 @@ export function applyHeroCombatDamage(player: PlayerState, dmg: number): boolean
     player.armor = 0;
     player.health = Math.max(0, player.health - rem);
   }
-  return player.health <= 0;
+  return { lethal: player.health <= 0, damageDealt: dmg };
 }
 
 function applyPermanentDeltas(
@@ -1091,6 +1112,50 @@ export function endHumanRecruitAndRunCombats(
       activeTribes: state.activeTribes,
     });
 
+    const outcomeA: 'WIN' | 'TIE' | 'LOSS' =
+      result.winnerId === null ? 'TIE' : result.winnerId === sideA.id ? 'WIN' : 'LOSS';
+    const outcomeB: 'WIN' | 'TIE' | 'LOSS' =
+      result.winnerId === null ? 'TIE' : result.winnerId === sideB.id ? 'WIN' : 'LOSS';
+
+    // Apply hero damage FIRST so Ice Block (0 actual damage) is accurately reflected in combat history
+    let actualDamage = result.cappedDamage;
+    if (result.winnerId === sideA.id && !isGhost) {
+      const dmgRes = applyHeroCombatDamage(sideB, result.cappedDamage);
+      actualDamage = dmgRes.damageDealt;
+      if (dmgRes.lethal) eliminatedThisTurn.push(sideB);
+    } else if (result.winnerId !== null && result.winnerId !== sideA.id) {
+      const dmgRes = applyHeroCombatDamage(sideA, result.cappedDamage);
+      actualDamage = dmgRes.damageDealt;
+      if (dmgRes.lethal) eliminatedThisTurn.push(sideA);
+    } else if (result.winnerId === null) {
+      actualDamage = 0;
+    }
+
+    sideA.recentCombats = [
+      {
+        turn: state.turn,
+        opponentName: isGhost ? pairing.ghostName ?? sideB.name : sideB.name,
+        opponentHeroId: sideB.heroId,
+        isGhost,
+        outcome: outcomeA,
+        damage: actualDamage,
+      },
+      ...(sideA.recentCombats ?? []),
+    ].slice(0, 3);
+    if (!isGhost) {
+      sideB.recentCombats = [
+        {
+          turn: state.turn,
+          opponentName: sideA.name,
+          opponentHeroId: sideA.heroId,
+          isGhost: false,
+          outcome: outcomeB,
+          damage: actualDamage,
+        },
+        ...(sideB.recentCombats ?? []),
+      ].slice(0, 3);
+    }
+
     if (isHumanMatch) {
       sideB.scoutedByHumanBoard = captureBoardSummary(state, combatSideB, catalog);
       state.lastHumanCombat = result;
@@ -1098,8 +1163,9 @@ export function endHumanRecruitAndRunCombats(
         turn: state.turn,
         opponentName: isGhost ? pairing.ghostName ?? sideB.name : sideB.name,
         opponentHeroId: sideB.heroId,
-        outcome: result.winnerId === null ? 'TIE' : result.winnerId === sideA.id ? 'WIN' : 'LOSS',
-        damage: result.cappedDamage,
+        isGhost,
+        outcome: outcomeA,
+        damage: actualDamage,
       });
     }
 
@@ -1204,18 +1270,12 @@ export function endHumanRecruitAndRunCombats(
       if (!isGhost) {
         sideB.turnCounters.wonLastCombat = false;
         sideB.winStreak = 0;
-        sideB.turnCounters.damageTakenLastCombat = result.cappedDamage;
-        if (applyHeroCombatDamage(sideB, result.cappedDamage)) {
-          eliminatedThisTurn.push(sideB);
-        }
+        sideB.turnCounters.damageTakenLastCombat = actualDamage;
       }
     } else {
       sideA.turnCounters.wonLastCombat = false;
       sideA.winStreak = 0;
-      sideA.turnCounters.damageTakenLastCombat = result.cappedDamage;
-      if (applyHeroCombatDamage(sideA, result.cappedDamage)) {
-        eliminatedThisTurn.push(sideA);
-      }
+      sideA.turnCounters.damageTakenLastCombat = actualDamage;
       if (!isGhost) {
         sideB.turnCounters.wonLastCombat = true;
         sideB.winStreak += 1;

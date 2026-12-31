@@ -1,7 +1,7 @@
 import { BONUS_KEYWORD_POOL } from '../constants';
-import { getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
-import { getLegalTier7Minions, isMinionLegalForLobby } from '../pool';
-import { buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
+import { getEffectiveHeroId, getMinionName, getMinionRaces, hasKeyword, hasTribe } from '../enchantments';
+import { getLegalTier7Minions, isMinionLegalForLobby, returnMinionToPool, takeSpecificMinionFromPool } from '../pool';
+import { applyTavernBuffsToMinion, buildDiscoverMinionOptions, buildDiscoverSpellOptions } from '../recruit';
 import { pickRandom, sampleWithoutReplacement } from '../rng';
 import {
   applyDarkGiftToMinion,
@@ -63,8 +63,20 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BG34_Treasure_301: { // 时空扭曲豆茎: 发现一张来自大型时空扭曲的消耗为（1）的卡牌，锁入你的手牌1个回合
     id: 'BG34_Treasure_301',
     onCast: (ctx) => {
+      const effHeroId = getEffectiveHeroId(ctx.player);
+      const curHpId = ctx.catalog.heroById[effHeroId]?.heroPowerId ?? null;
       const pool = ctx.catalog.timewarpedMajor.filter(
-        (c) => c.cost === 1 && isTimewarpedCardLegalForLobby(c, ctx.state.activeTribes, Boolean(ctx.player.secondHeroPowerId)),
+        (c) =>
+          c.cost === 1 &&
+          isTimewarpedCardLegalForLobby(
+            c,
+            ctx.state.activeTribes,
+            Boolean(ctx.player.secondHeroPowerId),
+            curHpId,
+            ctx.player.secondHeroPowerId,
+            ctx.state.turn,
+            ctx.player,
+          ),
       );
       const picks = sampleWithoutReplacement(ctx.rng, pool, 3);
       if (picks.length === 0) return;
@@ -110,11 +122,13 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
             ctx.catalog.minions.filter((m) => m.techLevel === nextTier && isMinionLegalForLobby(m, ctx.state.activeTribes)),
           );
           if (pick) {
+            if (!offer.minion.isToken) returnMinionToPool(ctx.state, offer.cardId, 1);
+            takeSpecificMinionFromPool(ctx.state.minionPool, pick.id, 1);
+            const fresh = ctx.createMinion(pick.id, false);
+            applyTavernBuffsToMinion(ctx.player, fresh, ctx.catalog);
             offer.cardId = pick.id;
             offer.frozen = false;
-            offer.minion.cardId = pick.id;
-            offer.minion.baseAttack = pick.attack;
-            offer.minion.baseHealth = pick.health;
+            offer.minion = fresh;
           }
         }
       }
@@ -147,7 +161,7 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
   BG37_Giant_880: { // 时空扭曲招财小猪: 获得2枚铸币（每回合都会提升！）
     id: 'BG37_Giant_880',
     onCast: (ctx) => {
-      const gold = 2 + Number(ctx.player.persistentData.twPiggyBonus ?? 0);
+      const gold = 2 + Number(ctx.player.persistentData._tempPiggyBonus ?? 0);
       ctx.player.gold += gold;
       ctx.log(`时空扭曲招财小猪：获得 ${gold} 枚铸币！`);
     },
@@ -538,7 +552,10 @@ export const TIMEWARPED_SPELL_SCRIPTS: Record<string, SpellScript> = {
         );
         const pick = pickRandom(ctx.rng, pool);
         if (pick) {
+          if (!offer.minion.isToken) returnMinionToPool(ctx.state, offer.cardId, 1);
+          takeSpecificMinionFromPool(ctx.state.minionPool, pick.id, 1);
           const fresh = ctx.createMinion(pick.id, false);
+          applyTavernBuffsToMinion(ctx.player, fresh, ctx.catalog);
           offer.cardId = pick.id;
           offer.frozen = false;
           offer.minion = fresh;

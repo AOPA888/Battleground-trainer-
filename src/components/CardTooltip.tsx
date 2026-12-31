@@ -139,13 +139,15 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
   const m = payload.minion;
   const def = lookupMinionDef(catalog, m.cardId);
   const zhGoldenText = def && 'goldenText' in def ? def.goldenText : '';
+  const plainText = lang === 'en' ? locCardText(m.cardId, def?.text ?? '', false, lang) : (def?.text ?? '');
   const goldenText = lang === 'en' ? locCardText(m.cardId, zhGoldenText, true, lang) : zhGoldenText;
   const st = computeEffectiveStats(m, payload.player, payload.player?.board, false, catalog);
   const attachedDRs = getAttachedDeathrattleDescriptions(m, catalog, lang);
   const rem = state.minionPool[m.cardId];
   const max = state.minionPoolMax[m.cardId];
   const hasSide =
-    (!m.isGolden && goldenText && goldenText !== def?.text) ||
+    Boolean(m.customData.isTimewarpedZerus) ||
+    (!m.isGolden && goldenText && goldenText !== plainText) ||
     attachedDRs.length > 0 ||
     m.permanentEnchantments.length > 0 ||
     st.keywords.length > 0 ||
@@ -160,7 +162,12 @@ export const CardTooltip: React.FC<CardTooltipProps> = ({ payload, x, y, state, 
       <HearthstoneCard kind="MINION" cardId={m.cardId} minion={m} player={payload.player} catalog={catalog} size="preview" />
       {hasSide && (
         <div className="hs-tooltip-side">
-          {!m.isGolden && goldenText && goldenText !== def?.text && (
+          {Boolean(m.customData.isTimewarpedZerus) && (
+            <div style={{ color: '#fde047', marginBottom: 6, fontWeight: 700, lineHeight: 1.4 }}>
+              {t('变幻（时空扭曲泽鲁斯）：每回合开始时选择新的变形并保留属性值', 'Shifting (Timewarped Zerus): Transforms at the start of each turn, keeping stats')}
+            </div>
+          )}
+          {!m.isGolden && goldenText && goldenText !== plainText && (
             <div style={{ color: '#fde68a', marginBottom: 6 }}>
               <b>✦ {t('金色：', 'Golden: ')}</b>{goldenText}
             </div>

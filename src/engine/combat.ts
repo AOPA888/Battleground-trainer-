@@ -1206,17 +1206,22 @@ export function simulateCombat(
     runTrinketsStartOfCombat(makeCtx(s), registry);
     runDenathriusRewardStartOfCombat(makeCtx(s));
   }
+  const hasPendingDeaths = (): boolean =>
+    boardA.some((x) => x.markedForDeath || computeEffectiveStats(x, pA, boardA, true, catalog).health <= 0) ||
+    boardB.some((x) => x.markedForDeath || computeEffectiveStats(x, pB, boardB, true, catalog).health <= 0);
+
   for (const s of socOrder) {
     for (const m of getBoard(s).slice()) {
       const curBoard = getBoard(s);
       const mIdx = curBoard.indexOf(m);
       if (mIdx < 0) continue;
+      if (m.markedForDeath || computeEffectiveStats(m, getPlayer(s), curBoard, true, catalog).health <= 0) continue;
       const sc = registry.minions[m.cardId];
       if (sc?.onStartOfCombat) {
         emit('START_OF_COMBAT', `战斗开始：${getMinionName(m, catalog)} 触发效果`, { side: s, actorUid: m.uid });
         sc.onStartOfCombat(makeCtx(s), m);
-        // Resolve immediate Start-of-Combat deaths (e.g. Stitched Salvager devouring adjacent minion) right away
-        if (boardA.some((x) => x.markedForDeath) || boardB.some((x) => x.markedForDeath)) {
+        // Resolve immediate Start-of-Combat deaths (lethal damage OR markedForDeath) right away
+        if (hasPendingDeaths()) {
           resolveDeaths();
         }
       }
@@ -1253,6 +1258,17 @@ export function simulateCombat(
     }
   }
   resolveDeaths();
+
+  // Trigger Start-of-Combat board-space-opened hooks when starting with < 7 minions (e.g. 原型制造机 / 饥饿的觅食者)
+  for (const s of socOrder) {
+    const curBoard = getBoard(s);
+    if (curBoard.length < MAX_BOARD_SIZE) {
+      for (const ally of curBoard.slice()) {
+        if (getBoard(s).length >= MAX_BOARD_SIZE) break;
+        registry.minions[ally.cardId]?.onBoardSpaceOpened?.(makeCtx(s), ally);
+      }
+    }
+  }
 
   // Check if any persistent battle spells exist (诺兹多姆的子嗣 / 优势压制)
   for (const s of ['A', 'B'] as const) {

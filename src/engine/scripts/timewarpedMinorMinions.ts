@@ -1,13 +1,15 @@
 import { BONUS_KEYWORD_POOL } from '../constants';
 import {
   computeEffectiveStats,
+  getBattlecryMultiplier,
+  getEffectiveHeroId,
   getMinionDef,
   getMinionKeywords,
   getMinionRaces,
   hasKeyword,
   hasTribe,
 } from '../enchantments';
-import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby } from '../pool';
+import { getLegalTier7Minions, isMinionLegalForLobby, isSpellLegalForLobby, returnMinionToPool } from '../pool';
 import { getLegalEtcBuddies } from './buddies';
 import { advanceOrGrantLockedChest } from './pirates';
 import { buildDiscoverMinionOptions, buildDiscoverSpellOptions, hasAnyValidTarget, isValidTarget } from '../recruit';
@@ -233,12 +235,24 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
   BG37_Giant_300: { // 时空扭曲双头飞龙: 嘲讽，亡语触发相邻战吼
     id: 'BG37_Giant_300',
     onDeathrattle: () => {},
-    onOutOfCombatDeathrattle: (ctx, self) => {
-      const idx = ctx.player.board.indexOf(self);
-      const neighbors = [ctx.player.board[idx - 1], ctx.player.board[idx + 1]].filter(Boolean);
+    onOutOfCombatDeathrattle: (ctx, self, deathIndex) => {
+      const idx = deathIndex !== undefined ? deathIndex : ctx.player.board.indexOf(self);
+      const neighbors =
+        deathIndex !== undefined
+          ? [ctx.player.board[idx - 1], ctx.player.board[idx]].filter(Boolean)
+          : [ctx.player.board[idx - 1], ctx.player.board[idx + 1]].filter(Boolean);
+      const bcMult = getBattlecryMultiplier(ctx.player.board, ctx.player);
+      const reps = scale(1, self.isGolden) * bcMult;
       for (const n of neighbors) {
         const bc = _twMinorAllScriptsRef[n.cardId]?.onBattlecry;
-        if (bc) for (let i = 0; i < scale(1, self.isGolden); i++) bc(ctx, n, undefined);
+        if (bc) {
+          for (let i = 0; i < reps; i++) {
+            bc(ctx, n, undefined);
+            ctx.player.turnCounters.battlecriesTriggered += 1;
+            ctx.player.persistentData.totalBattlecriesTriggered =
+              Number(ctx.player.persistentData.totalBattlecriesTriggered ?? 0) + 1;
+          }
+        }
       }
     },
   },
@@ -345,6 +359,12 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const st = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
       const idx = ctx.player.board.indexOf(t);
       if (idx >= 0) ctx.player.board.splice(idx, 1);
+      if (!t.isToken) returnMinionToPool(ctx.state, t.cardId, t.isGolden ? 3 : 1);
+      if (t.magneticAttachments) {
+        for (const att of t.magneticAttachments) {
+          if (!att.isMirroredCopy) returnMinionToPool(ctx.state, att.cardId, att.isGolden ? 3 : 1);
+        }
+      }
       const mult = scale(1, self.isGolden);
       addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲吞噬者');
       ctx.player.gold += scale(3, self.isGolden);
@@ -387,13 +407,17 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       );
       addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲挑食魔犬', bonusKws);
       ctx.player.shop.splice(idx, 1);
+      if (!offer.minion.isToken) returnMinionToPool(ctx.state, offer.cardId, offer.minion.isGolden ? 3 : 1);
+      for (const ally of ctx.player.board.slice()) {
+        _twMinorAllScriptsRef[ally.cardId]?.onAnyMinionConsumed?.(ctx, ally, st.attack, st.maxHealth);
+      }
       return true;
     },
   },
   BG34_Giant_300: { // 时空扭曲回溯者: 回溯伤害并使恶魔获得+1生命值
     id: 'BG34_Giant_300',
-    onAfterHeroDamage: (ctx, self, dmg) => {
-      ctx.player.health = Math.min(ctx.player.maxHealth, ctx.player.health + dmg);
+    onBeforeHeroDamage: () => true,
+    onAfterHeroDamage: (ctx, self) => {
       buffAllFriendly(ctx, ctx.player, 0, scale(1, self.isGolden), '时空扭曲回溯者', (m) => hasTribe(m, 'DEMON', ctx.catalog));
     },
   },
@@ -411,10 +435,19 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
     id: 'BG34_Giant_041',
     isRally: true,
     onAttack: (ctx, self) => {
-      const right = ctx.friendlyBoard[ctx.friendlyBoard.length - 1];
-      if (!right) return;
-      const dr = _twMinorAllScriptsRef[right.cardId]?.onDeathrattle;
-      if (dr) for (let i = 0; i < scale(1, self.isGolden); i++) dr(ctx, right, ctx.friendlyBoard.length - 1);
+      let targetIdx = -1;
+      for (let i = ctx.friendlyBoard.length - 1; i >= 0; i--) {
+        if (ctx.hasDeathrattle(ctx.friendlyBoard[i])) {
+          targetIdx = i;
+          break;
+        }
+      }
+      if (targetIdx < 0) return;
+      const right = ctx.friendlyBoard[targetIdx];
+      const reps = scale(1, self.isGolden);
+      for (let i = 0; i < reps; i++) {
+        ctx.triggerDeathrattles(ctx.side, right, targetIdx + 1, 1);
+      }
     },
   },
   BG37_Giant_306: { // 时空扭曲混响幼龙: 发动(0): 对本随从和另一个友方随从施放回响咆哮
@@ -472,7 +505,20 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       const st = computeEffectiveStats(t, ctx.player, ctx.player.board, false, ctx.catalog);
       const idx = ctx.player.board.indexOf(t);
       if (idx >= 0) ctx.player.board.splice(idx, 1);
+      if (!t.isToken) returnMinionToPool(ctx.state, t.cardId, t.isGolden ? 3 : 1);
+      if (t.magneticAttachments) {
+        for (const att of t.magneticAttachments) {
+          if (!att.isMirroredCopy) returnMinionToPool(ctx.state, att.cardId, att.isGolden ? 3 : 1);
+        }
+      }
       ctx.player.gold += 1;
+      ctx.player.turnCounters.minionsSold += 1;
+      _twMinorAllScriptsRef[t.cardId]?.onSell?.(ctx, t);
+      for (const ally of ctx.player.board.slice()) {
+        _twMinorAllScriptsRef[ally.cardId]?.onAnyMinionSold?.(ctx, ally, t);
+      }
+      ctx.registry.heroes[getEffectiveHeroId(ctx.player)]?.onAnyMinionSold?.(ctx, t);
+      ctx.checkMissions(ctx.player, 'SELL_MINION', 1);
       const mult = scale(1, self.isGolden);
       const kws = st.keywords.filter((k) => BONUS_KEYWORD_POOL.includes(k as (typeof BONUS_KEYWORD_POOL)[number]));
       addPermBuff(ctx, self, st.attack * mult, st.maxHealth * mult, '时空扭曲雪崩召唤者', kws.length ? kws : undefined);
@@ -983,37 +1029,10 @@ export const TIMEWARPED_MINOR_MINION_SCRIPTS: Record<string, MinionScript> = {
       self.customData.twPrizeArmed = true;
     },
   },
-  BG34_Giant_671: { // 时空扭曲泽鲁斯: 每回合从2个小时空随从选1变形（排除 BG37_Giant_895 与使命卡）
+  BG34_Giant_671: { // 时空扭曲泽鲁斯: 每回合开始时自动触发从2个小时空随从选1变形并保留属性值（排除 BG37_Giant_895 与使命卡）
     id: 'BG34_Giant_671',
-    activateCost: 0,
-    onActivate: (ctx, self) => {
-      const pool = ctx.catalog.timewarpedMinor.filter(
-        (c) =>
-          c.kind === 'MINION' &&
-          c.id !== 'BG34_Giant_671' &&
-          c.id !== 'BG37_Giant_895' &&
-          !c.text.includes('使命') &&
-          isTimewarpedCardLegalForLobby(c, ctx.state.activeTribes, true),
-      );
-      const picks = sampleWithoutReplacement(ctx.rng, pool, 2);
-      if (picks.length === 0) return false;
-      ctx.enqueueChoice(ctx.player, {
-        kind: 'TIMEWARP_DISCOVER',
-        title: self.isGolden ? '时空扭曲泽鲁斯：选择变形为金色随从（保留属性值）' : '时空扭曲泽鲁斯：选择变形（保留属性值）',
-        options: picks.map((c, i) => ({
-          id: `zer_${i}`,
-          kind: 'MINION' as const,
-          cardId: c.id,
-          label: self.isGolden ? `金色 ${c.name}` : c.name,
-          description: self.isGolden ? (c.goldenText ?? c.text) : c.text,
-          techLevel: c.techLevel,
-          attack: self.isGolden ? (c.goldenAttack ?? (c.attack ?? 0) * 2) : c.attack,
-          health: self.isGolden ? (c.goldenHealth ?? (c.health ?? 0) * 2) : c.health,
-        })),
-        effectKey: 'TW_ZEUS_TRANSFORM',
-        effectData: { zerusUid: self.uid },
-      });
-      return true;
+    onSelfPlayed: (_ctx, self) => {
+      self.customData.isTimewarpedZerus = true;
     },
   },
   BG37_Giant_825: { // 时空扭曲盗墓贼: 发动(0): 消灭另一个友方随从直到下回合获得召唤它的亡语

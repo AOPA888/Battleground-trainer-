@@ -1920,12 +1920,13 @@ export default function App() {
           {audioMenuOpen && (
             <div
               style={{
-                position: 'absolute',
-                top: 34,
-                right: 0,
+                position: 'fixed',
+                top: 40,
+                right: 12,
                 width: 224,
                 background: 'rgba(22, 14, 9, 0.96)',
                 border: '1.5px solid #c59642',
+                zIndex: 220,
                 borderRadius: 10,
                 padding: '10px 12px',
                 boxShadow: '0 12px 28px rgba(0,0,0,0.8)',
@@ -1933,7 +1934,6 @@ export default function App() {
                 flexDirection: 'column',
                 gap: 8,
                 fontSize: 11.5,
-                zIndex: 130,
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -3037,7 +3037,7 @@ export default function App() {
             saveAutosave(next);
             setHasAutosave(true);
             const nextOppPlayer = next.players.find((p) => !p.isHuman);
-            showToast(`⚡ 已开启新一轮 60 血试炼：${nextOppPlayer?.name ?? '强敌'}`);
+            showToast(t(`已继续无限血量试炼：${nextOppPlayer?.name ?? '强敌'}`, `Continuing infinite-HP drill vs ${nextOppPlayer?.name ?? 'Boss'}`));
           } : undefined}
         />
       )}
